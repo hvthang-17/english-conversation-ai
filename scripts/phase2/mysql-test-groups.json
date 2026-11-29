@@ -1,0 +1,48 @@
+{
+  "conversation": [
+    "vn.englishconversation.conversation.ConversationHistoryMysqlTest",
+    "vn.englishconversation.conversation.PracticeMysqlTest",
+    "vn.englishconversation.conversation.AssistantHelpMysqlTest",
+    "vn.englishconversation.conversation.PracticeHttpMysqlTest"
+  ],
+  "review": [
+    "vn.englishconversation.review.ReviewIntegrationMysqlTest"
+  ],
+  "ai": [
+    "vn.englishconversation.ai.AiRequestCoordinatorMysqlTest"
+  ],
+  "auth": [
+    "vn.englishconversation.auth.RegistrationIntegrationMysqlTest",
+    "vn.englishconversation.auth.AccountDeletionIntegrationMysqlTest"
+  ],
+  "profile": [
+    "vn.englishconversation.profile.ProfileAvatarMysqlTest"
+  ],
+  "support": [
+    "vn.englishconversation.support.SupportIntegrationMysqlTest"
+  ],
+  "admin": [
+    "vn.englishconversation.admin.AdminIntegrationMysqlTest"
+  ],
+  "progress": [
+    "vn.englishconversation.learning.ProgressIntegrationMysqlTest"
+  ],
+  "reminder": [
+    "vn.englishconversation.mail.ReminderIntegrationMysqlTest"
+  ],
+  "learning_plan": [
+    "vn.englishconversation.learning.LearningPlanIntegrationMysqlTest"
+  ],
+  "recommendation": [
+    "vn.englishconversation.learning.RecommendationIntegrationMysqlTest"
+  ],
+  "feedback": [
+    "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest"
+  ],
+  "voice": [
+    "vn.englishconversation.voice.VoicePracticeMysqlTest"
+  ],
+  "statistics": [
+    "vn.englishconversation.statistics.LearningStatisticsIntegrationMysqlTest"
+  ]
+}

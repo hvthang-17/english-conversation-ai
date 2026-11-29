@@ -9,6 +9,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
     "lint": "eslint . --max-warnings 0",
+    "check:ui": "node scripts/check-ui-consistency.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
