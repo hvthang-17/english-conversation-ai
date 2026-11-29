@@ -31,3 +31,23 @@ TypeScript, ESLint và Vite production build chạy thành công. Playwright dù
 - Đã xem ảnh catalog desktop, làm bài desktop và kết quả mobile. Ảnh cục bộ ở `.playwright-mcp/listening-catalog-desktop.png`, `listening-attempt-desktop.png`, `listening-result-desktop.png`, `listening-result-mobile.png` tại gốc repo.
 
 Chưa xác minh backend/storage, chất lượng audio thật, SMTP, screen reader hoặc thiết bị thật; chưa chạy công khai đề admin/provider. Mock không chứng minh tính đúng đắn chấm điểm hoặc tích hợp đầu cuối. Không thêm dependency, cấu hình hoặc migration.
+
+
+## Nâng cấp card bài nghe 27/11/2026
+
+Dùng frontend-design, giữ Be Vietnam Pro và token teal của dự án. Phần đầu card gồm tai nghe, sóng âm trang trí tĩnh (ẩn với screen reader) và trình độ; A2 dùng primary-soft, B1 dùng warning-soft. Tên bài, hướng dẫn và nút bắt đầu xếp thành các hàng subgrid để thẳng nhau khi nội dung dài ngắn khác nhau. Dùng cùng ListeningExerciseCard cho danh sách Luyện nghe và bài nghe trong chi tiết bài học. Không bổ sung thông tin thời lượng/số câu không có từ API; không đổi logic bắt đầu/tiếp tục, request ID hoặc phân trang.
+
+Kiểm chứng: TypeScript, ESLint, check:ui và build đạt (còn cảnh báo bundle trên 500 kB). Browser API giả: hai card A2/B1 cùng chiều cao, tiêu đề và footer cùng tọa độ; không tràn trang/card ở 320/360/768/1440px; lỗi mở bài hiển thị và nút cho thử lại. Đã rà ảnh desktop. Không gọi API/provider thật.
+
+
+## Lịch sử gọn và phân trang
+
+Lịch sử dùng danh sách hàng thay card rời: tên bài và thời gian bên trái, trình độ/trạng thái/điểm bên phải. Toàn hàng mở đúng lượt luyện; điểm 0 vẫn hiển thị, mục chưa có điểm dùng nhãn chữ. Thanh meter bổ trợ điểm số, trạng thái có icon và chữ. Mặc định 5 lượt/trang, chọn 5/10/20 gửi size đến API phân trang sẵn có và về trang đầu. Khung danh sách cao tối đa 400px desktop, 420px mobile, cuộn riêng có hỗ trợ focus bàn phím; pagination nằm ngoài khung. Đổi trang hoặc size tạo lại vùng cuộn để về đầu.
+
+Kiểm chứng browser bằng API giả 23 lượt, ba trạng thái, điểm 0/3 và 3/3: đổi 5→10 và sang trang 2 hiển thị 11–20; 10 hàng cao 800px được cuộn trong vùng 398px; không tràn 320/360/768/1440px. Đã rà ảnh desktop. TypeScript, ESLint, check:ui đạt. Không đổi backend/schema, không gọi provider thật.
+
+## Màn hình làm bài nghe
+Bố cục hai cột: player có điểm nhấn tai nghe và nền primary-soft; câu hỏi có nhãn dạng bài, tiến độ số câu đã điền (không phải điểm đúng). Mobile một cột, player không sticky. Nhóm lưu nháp/nộp/bỏ dở trong thanh riêng. Giữ logic request, draftVersion, xác nhận bỏ dở và chấm điểm. TypeScript, ESLint, check:ui và production build đạt; cảnh báo bundle trên 500 kB còn tồn tại. Chưa hoàn tất kiểm chứng browser do phiên và fixture không tải được màn hình làm bài.
+
+## Rà soát ngày 28/11/2026
+Đã bỏ sóng âm trang trí, chỉnh sticky player, phân cấp kết quả và đáp án, đóng lời thoại mặc định, xử lý câu bỏ trống và khóa thao tác đang gửi. Đã kiểm chứng browser bằng API giả và chạy TypeScript/ESLint/UI/build. Xem [báo cáo chi tiết](../../../../../docs/development/ui/listening-review-upgrade.md).

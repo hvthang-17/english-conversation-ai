@@ -7,7 +7,7 @@ export type Question = {
   prompt: string; options: { code: string; text: string }[]
 }
 export type Answer = string | string[]
-export type Answers = Record<string, Answer>
+export type Answers = Partial<Record<string, Answer>>
 export type Result = {
   score: number; maxScore: number; transcriptEn: string; translationVi: string | null
   details: { questionCode: string; answerValue: Answer | null; pointsAwarded: number; accepted: string[]; explanationVi: string }[]
