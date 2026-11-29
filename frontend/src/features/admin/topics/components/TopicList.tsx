@@ -13,8 +13,8 @@ export function TopicList({ rows, disabled, onEdit, onAction }: {
     <colgroup><col className="topic-col-name" /><col className="topic-col-description" /><col className="topic-col-order" /><col className="topic-col-status" /><col className="topic-col-actions" /></colgroup>
     <thead><tr><th scope="col">Chủ đề</th><th scope="col">Mô tả</th><th scope="col">Thứ tự</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead>
     <tbody>{rows.map(row => <tr key={row.id}>
-      <th scope="row"><strong>{String(row.name)}</strong></th>
-      <td data-label="Mô tả" className="admin-topic-description">{row.description ? String(row.description) : 'Chưa có mô tả.'}</td>
+      <th scope="row"><div className="admin-topic-identity"><span className="admin-topic-symbol" aria-hidden="true"><Icon name="topics" size={20} /></span><strong>{String(row.name)}</strong></div></th>
+      <td data-label="Mô tả" className="admin-topic-description"><span className="admin-topic-description-text" title={row.description ? String(row.description) : undefined}>{row.description ? String(row.description) : 'Chưa có mô tả.'}</span></td>
       <td data-label="Thứ tự"><span className="admin-topic-order">{String(row.sort_order)}</span></td>
       <td data-label="Trạng thái"><span className={`status-badge ${row.status === 'ACTIVE' ? 'status-success' : row.status === 'DRAFT' ? 'status-warning' : ''}`}>{statuses[row.status]}</span></td>
       <td><div className="admin-row-actions">
