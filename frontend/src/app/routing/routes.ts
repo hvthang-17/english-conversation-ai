@@ -1,6 +1,6 @@
 export const accountPages = ['account', 'data', 'profile']
 export const catalogPages = ['lessons', 'lesson', 'saved-lessons', 'scenarios', 'scenario']
-export const laterPages = ['practice', 'admin', 'review', 'history', 'stats']
+export const laterPages = ['practice', 'admin', 'review', 'history', 'stats', 'today', 'notifications', 'support']
 export const listeningPages = ['listening', 'listening-attempt']
 export const protectedPages = [...accountPages, ...catalogPages, 'notebook', 'pronunciation', ...listeningPages, ...laterPages]
 const namedPages = ['forgot-password', 'reset-password', 'register',

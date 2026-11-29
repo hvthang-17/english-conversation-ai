@@ -2,14 +2,15 @@ import { AuthPanel } from '../features/auth/components/AuthPanel'
 import { accountPages, catalogPages, laterPages, listeningPages, protectedPages, route, startPage } from './routing/routes'
 import { userResponse, type User } from '../features/auth/model/user'
 import { LearningWorkspace } from './workspace/LearningWorkspace'
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getJson, mutateJson } from '../shared/api/client'
 import { AppFrame } from './layouts/AppFrame'
 import { PublicLayout } from './layouts/PublicLayout'
 import { RecoveryPanel } from '../features/auth/components/RecoveryPanel'
 import { LearningDataPanel } from '../features/learning/components/LearningDataPanel'
 import { Icon } from '../shared/ui/Icon'
-import { AdminWorkspace } from '../features/admin/components/AdminWorkspace'
+const AdminWorkspace = lazy(async () => ({ default: (await import('../features/admin/components/AdminWorkspace')).AdminWorkspace }))
+
 export function App() {
   const [page, setPage] = useState(() => route())
   const [location, setLocation] = useState(window.location.hash)
@@ -125,9 +126,13 @@ export function App() {
   }
   const onSessionExpired = useCallback(() => { if (protectedPages.includes(route())) returnTo.current = window.location.hash; setUser(null); window.location.hash = '/login'; setMessage('Phiên đã hết hạn hoặc bị thu hồi. Vui lòng đăng nhập lại.') }, [])
   if (loading) return <div className="session-loading" role="status"><Icon name="conversation" /><p>Đang mở không gian của bạn…</p></div>
-  if (user?.role === 'ADMIN') return <AdminWorkspace key={user.id} accountId={user.id} email={user.email}
-    pending={pending} actionError={error} onLogout={() => void logout()} onSessionExpired={onSessionExpired} />
-  if (page === 'forgot-password' || page === 'reset-password') return <PublicLayout compact><RecoveryPanel key={`${page}:${recoveryRevision}`} mode={page} onReset={() => setUser(null)} /></PublicLayout>
+  if (user?.role === 'ADMIN') return (
+    <Suspense fallback={<div className="session-loading" role="status">Đang mở trang quản trị…</div>}>
+      <AdminWorkspace key={user.id} accountId={user.id} email={user.email} pending={pending}
+        actionError={error} onLogout={() => void logout()} onSessionExpired={onSessionExpired} />
+    </Suspense>
+  )
+  if (page === 'forgot-password' || page === 'reset-password') return <PublicLayout compact={page === 'reset-password'}><RecoveryPanel key={`${page}:${recoveryRevision}`} mode={page} onReset={() => setUser(null)} /></PublicLayout>
   if (user && page === 'data') return <AppFrame page="data" email={user.email} isAdmin={false}
     learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} pending={pending} onLogout={() => void logout()}>
     <LearningDataPanel learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} onSessionExpired={onSessionExpired} />

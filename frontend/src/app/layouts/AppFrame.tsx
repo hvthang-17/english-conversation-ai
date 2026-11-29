@@ -64,13 +64,14 @@ export function AppFrame({ page, email, isAdmin, pending, learningAvailable = tr
           <button className="sidebar-toggle" type="button" aria-controls="app-navigation" aria-expanded={!collapsed} aria-label={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} title={collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng'} onClick={toggleSidebar}><Icon name={collapsed ? 'panelOpen' : 'panelClose'} /></button>
         </div>
         {learningAvailable || lessonCatalogAvailable || lessonMaterialsAvailable || listeningAvailable || pronunciationAvailable ? <div className="nav-group">
+          {learningAvailable ? link('today', 'Hôm nay', 'target') : null}
           {lessonCatalogAvailable ? <>{link('lessons', 'Khám phá bài học', 'book')}{link('saved-lessons', 'Bài đã lưu', 'bookmark')}</> : null}
           {lessonMaterialsAvailable ? link('notebook', 'Sổ tay ôn tập', 'notebook') : null}
           {listeningAvailable ? link('listening', 'Luyện nghe', 'headphones') : null}
           {pronunciationAvailable ? link('pronunciation', 'Luyện phát âm', 'microphone') : null}
           {learningAvailable || lessonCatalogAvailable ? link('scenarios', 'Tình huống', 'conversation') : null}
         </div> : null}
-        {learningAvailable ? <div className="nav-group"><p className="nav-label">Theo dõi học tập</p>{link('review', 'Ôn tập', 'cards')}{link('history', 'Lịch sử', 'history')}{link('stats', 'Thống kê', 'chart')}</div> : null}
+        {learningAvailable ? <div className="nav-group"><p className="nav-label">Theo dõi học tập</p>{link('review', 'Ôn tập', 'cards')}{link('history', 'Lịch sử', 'history')}{link('stats', 'Thống kê', 'chart')}{link('notifications', 'Thông báo', 'conversation')}{link('support', 'Hỗ trợ', 'support')}</div> : null}
         <div className="nav-group"><p className="nav-label">Cá nhân</p>{link('profile', 'Hồ sơ học tập', 'profile')}{link('data', 'Dữ liệu học tập', 'database')}{link('account', 'Tài khoản', 'settings')}</div>
         {isAdmin && learningAvailable ? <div className="nav-group"><p className="nav-label">Quản lý</p>{link('admin', 'Quản trị hệ thống', 'shield')}</div> : null}
       </nav>
