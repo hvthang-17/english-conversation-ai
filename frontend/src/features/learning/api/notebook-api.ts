@@ -4,29 +4,30 @@ import type { ReviewStatus } from '../../review/types'
 export type NotebookCard = {
   id: string; sourceLanguageItemId: string | null; itemType: 'VOCABULARY' | 'PHRASE'
   expression: string; meaningVi: string; exampleEn: string | null; ipa: string | null
-  status: ReviewStatus; lastReviewedAt: string | null
+  status: ReviewStatus; lastReviewedAt: string | null; partOfSpeech?: string | null
 }
 
 export type ReviewAttempt = {
-  id: string; mode: 'FLASHCARD' | 'QUICK_QUIZ'; result: ReviewStatus | null
+  id: string; mode: 'FLASHCARD' | 'QUICK_QUIZ' | 'SPACED_REVIEW'; result: ReviewStatus | null
   correct: boolean | null; reviewedAt: string
+  rating: Rating | null; nextReviewAt: string | null; scheduleVersion: number | null
 }
 
-export type Quiz = {
-  id: string; expression: string; options: { id: string; meaningVi: string }[]; expiresAt: string
+export type Rating = 'AGAIN' | 'HARD' | 'GOOD' | 'EASY'
+export type ScheduledCard = { card: NotebookCard; nextReviewAt: string | null; scheduleVersion: number }
+export type ReviewQueue = {
+  dueCount: number; newCount: number; newEligibleCount: number; newRemainingToday: number
+  nextDueAt: string | null; nextLocalDayAt: string; timeZone: string; items: ScheduledCard[]
 }
 
 type ReviewInput = { mode: 'FLASHCARD'; result: ReviewStatus; clientRequestId: string }
-  | { mode: 'QUICK_QUIZ'; optionId: string; clientRequestId: string }
+  | ScheduledReviewInput
+export type ScheduledReviewInput = { mode: 'SPACED_REVIEW'; rating: Rating; scheduleVersion: number; clientRequestId: string }
 
 export const notebookPath = 'learning/notebook'
 
 export function saveLanguageItem(id: string) {
   return mutateJson(`${notebookPath}/from-language-item/${id}`) as Promise<NotebookCard>
-}
-
-export function openQuiz(cardId: string) {
-  return mutateJson(`${notebookPath}/${cardId}/quiz`) as Promise<Quiz>
 }
 
 export function submitReview(cardId: string, input: ReviewInput) {
