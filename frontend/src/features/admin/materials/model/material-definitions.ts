@@ -1,8 +1,10 @@
+import { partOfSpeechLabels } from '../../../../shared/lib/part-of-speech'
+
 export type Material = { id: string; status: keyof typeof statuses } & Record<string, unknown>
 export type Field = { name: string; label: string; options?: readonly string[]; optional?: boolean; example?: object[]; multiline?: boolean }
 export const statuses = { DRAFT: 'Bản nháp', ACTIVE: 'Công khai', ARCHIVED: 'Đã ẩn' }
 export const voices = ['en-us-voice-a-v1', 'en-us-voice-b-v1']
-const lesson = { name: 'lesson_id', label: 'ID bài học' }
+const lesson = { name: 'lesson_id', label: 'Bài học' }
 const order = { name: 'sort_order', label: 'Thứ tự hiển thị' }
 const title = { name: 'title', label: 'Tiêu đề' }
 const dialogueExample = [
@@ -20,14 +22,15 @@ export const definitions = {
     { name: 'description', label: 'Mô tả', multiline: true, optional: true }, order,
   ] },
   LESSONS: { label: 'Bài học', labelField: 'title', fields: [
-    { name: 'topic_id', label: 'ID chủ đề' }, { name: 'level', label: 'Cấp độ', options: ['A2', 'B1'] },
-    { name: 'scenario_id', label: 'ID tình huống gợi ý', optional: true }, title,
+    { name: 'topic_id', label: 'Chủ đề' }, { name: 'level', label: 'Cấp độ', options: ['A2', 'B1'] },
+    { name: 'scenario_id', label: 'Tình huống gợi ý', optional: true }, title,
     { name: 'summary', label: 'Tóm tắt', multiline: true }, { name: 'objective_code', label: 'Mã mục tiêu' },
     { name: 'learning_objective', label: 'Mục tiêu học', multiline: true },
   ] },
   WORDS: { label: 'Từ và mẫu câu', labelField: 'expression', fields: [
     lesson, { name: 'kind', label: 'Loại', options: ['WORD', 'PHRASE'] },
     { name: 'expression', label: 'Từ hoặc mẫu câu tiếng Anh' }, { name: 'ipa', label: 'IPA · ví dụ /həˈloʊ/', optional: true },
+    { name: 'part_of_speech', label: 'Từ loại', options: ['', ...Object.keys(partOfSpeechLabels).filter(code => code !== 'UNKNOWN')], optional: true },
     { name: 'meaning_vi', label: 'Nghĩa tiếng Việt' }, { name: 'example_en', label: 'Ví dụ tiếng Anh', optional: true },
     { name: 'example_vi', label: 'Bản dịch ví dụ', optional: true }, order,
   ] },
