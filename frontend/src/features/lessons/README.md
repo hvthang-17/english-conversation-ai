@@ -1,8 +1,20 @@
 # Lessons
 
+## Review 28/11/2026
+
+Xem [đánh giá UI/UX, rà anti-slop và kiểm chứng](../../../../docs/development/ui/lessons-review-upgrade.md). Catalog căn hàng bằng subgrid có fallback, bộ lọc/tab rõ hơn, mục tiêu chi tiết nhấn teal. Lưu dấu cập nhật riêng trạng thái để giữ tab và học liệu; lưu từ mở đúng thẻ trong sổ tay. Parser API bỏ non-const assertions và giữ validation. Anti-slop được rà thủ công từ skill, chưa cài/chạy Oxlint; ESLint/TypeScript/UI consistency/build đã kiểm tra riêng.
+
 Catalog, bài đã lưu và chi tiết nằm trong `LessonCatalog.tsx`; học liệu nằm trong `LessonMaterialsPanel.tsx`. `lesson-api.ts` kiểm tra response và giữ hợp đồng Session/CSRF hiện có. Tuân thủ [quy chuẩn UI](../../../../docs/development/interface-design-standard.md), [API bài học](../../../../docs/api/lessons.md) và [API học liệu](../../../../docs/api/lesson-materials.md).
 
 ## Thiết kế 25/11/2026
+
+### Cập nhật Khám phá nội dung 27/11/2026
+
+Chi tiết bài học có ba tab Từ vựng (WORD), Mẫu câu (PHRASE), Hội thoại mẫu thay cho việc hiển thị đồng thời tất cả. Mỗi tab có số lượng và empty state riêng; tablist dùng aria-selected/controls và phím mũi tên/Home/End. Từ/mẫu câu dùng lưới hai cột desktop, một cột mobile, nghe cạnh từ và lưu sổ tay bằng icon có tên truy cập. Panel được giữ mounted nhưng hidden khi không chọn để giữ trạng thái lưu, chỉ một panel hiển thị.
+
+Hội thoại mẫu có bộ chọn đoạn khi nhiều hơn một, chỉ hiển thị một đoạn. Giữ lựa chọn lời tiếng Anh, bản dịch, tốc độ/nghe lặp. Đổi tab/đoạn gọi speech.stop; không đổi API, cờ tính năng, quyền hoặc quy tắc lưu thẻ. Không thêm thư viện/tab router, tab nội bộ không sửa URL.
+
+TypeScript, ESLint, check:ui và build đạt; vẫn có cảnh báo bundle chính trên 500 kB. Browser API giả kiểm tra WORD/PHRASE riêng, POST lưu đúng item và giữ trạng thái sau đổi tab, bộ chọn hội thoại, bàn phím, empty/error/retry. 12 ca reflow tại 320/360/768/1440px không tràn ngang. SpeechSynthesis được stub để xác minh cancel khi đổi tab/đoạn, không phải xác minh giọng đọc thật. Đã rà ảnh từ vựng/hội thoại desktop và mẫu câu mobile. Chưa kiểm thử backend/provider hoặc screen reader đầy đủ.
 
 Giữ teal, sáu màu nền tảng, Be Vietnam Pro và token chung. So sánh hàng văn bản kèm nút bên cạnh với thẻ bài có phân cấp: chọn thẻ hai cột cho các bài ngang cấp, tên/mô tả/mục tiêu rồi đến dấu cá nhân. Chỉ tiêu đề dẫn tới bài, các nút Yêu thích/Học sau là hai hành động độc lập, có icon và trạng thái chữ. Không thêm số liệu học tập, ảnh trang trí hoặc dữ liệu runtime giả.
 

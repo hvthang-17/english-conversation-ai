@@ -16,19 +16,31 @@ export type AvailableLesson = Marks & {
 export type Lesson = AvailableLesson | (Marks & { available: false })
 
 function lesson(value: unknown): Lesson {
-  const data = value as (Omit<Partial<AvailableLesson>, 'available'> & { available?: boolean }) | null
-  if (!data || typeof data.id !== 'string' || typeof data.available !== 'boolean' ||
+  if (!value || typeof value !== 'object' || !('id' in value) || !('available' in value) ||
+    !('favorite' in value) || !('savedForLater' in value)) {
+    throw new Error('Phản hồi bài học không hợp lệ.')
+  }
+  const data = value
+  if (typeof data.id !== 'string' || typeof data.available !== 'boolean' ||
     typeof data.favorite !== 'boolean' || typeof data.savedForLater !== 'boolean') {
     throw new Error('Phản hồi bài học không hợp lệ.')
   }
   if (!data.available) return { id: data.id, available: false, favorite: data.favorite, savedForLater: data.savedForLater }
+  if (!('title' in data) || !('summary' in data) || !('topicName' in data) || !('level' in data) ||
+    !('learningObjective' in data) || !('scenarioId' in data) || !('scenarioTitle' in data)) {
+    throw new Error('Phản hồi bài học không hợp lệ.')
+  }
   if (typeof data.title !== 'string' || typeof data.summary !== 'string' || typeof data.topicName !== 'string' ||
     !isLevel(data.level) || typeof data.learningObjective !== 'string' ||
     !(data.scenarioId === null || typeof data.scenarioId === 'string') ||
     !(data.scenarioTitle === null || typeof data.scenarioTitle === 'string')) {
     throw new Error('Phản hồi bài học không hợp lệ.')
   }
-  return data as AvailableLesson
+  return {
+    id: data.id, available: true, favorite: data.favorite, savedForLater: data.savedForLater,
+    title: data.title, summary: data.summary, topicName: data.topicName, level: data.level,
+    learningObjective: data.learningObjective, scenarioId: data.scenarioId, scenarioTitle: data.scenarioTitle,
+  }
 }
 
 export type LessonPage = { items: Lesson[]; page: number; size: number; total: number }
@@ -36,12 +48,14 @@ export type LessonPage = { items: Lesson[]; page: number; size: number; total: n
 export async function getLessons(query: URLSearchParams, kind: BookmarkKind | null, signal: AbortSignal) {
   const search = new URLSearchParams(query)
   if (kind) search.set('kind', kind)
-  const value = await getJson(`lessons${kind ? '/saved' : ''}?${search}`, signal) as LessonPage | null
-  if (!value || !Array.isArray(value.items) || !Number.isInteger(value.page) ||
-    !Number.isInteger(value.size) || !Number.isInteger(value.total)) {
+  const value = await getJson(`lessons${kind ? '/saved' : ''}?${search}`, signal)
+  if (!value || typeof value !== 'object' || !('items' in value) || !('page' in value) ||
+    !('size' in value) || !('total' in value) || !Array.isArray(value.items) ||
+    typeof value.page !== 'number' || typeof value.size !== 'number' || typeof value.total !== 'number' ||
+    !Number.isInteger(value.page) || !Number.isInteger(value.size) || !Number.isInteger(value.total)) {
     throw new Error('Danh sách bài học không hợp lệ.')
   }
-  return { ...value, items: value.items.map(lesson) }
+  return { page: value.page, size: value.size, total: value.total, items: value.items.map(lesson) }
 }
 
 export async function getLesson(id: string, signal: AbortSignal) {
