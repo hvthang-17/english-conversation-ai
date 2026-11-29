@@ -37,14 +37,13 @@ function showFailure(failure: unknown, onExpired: () => void) {
   return failure instanceof Error ? failure.message : 'Có lỗi khi xử lý yêu cầu.'
 }
 
-export function PronunciationScreen({ onSessionExpired, lessonId }: {
-  onSessionExpired: () => void; lessonId?: string
+export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillId }: {
+  onSessionExpired: () => void; lessonId?: string; selectedDrillId?: string
 }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [history, setHistory] = useState<History | null>(null)
   const [page, setPage] = useState(0)
   const [reload, setReload] = useState(0)
-  const [drillId, setDrillId] = useState<number>()
   const [attemptId, setAttemptId] = useState<number>()
   const [catalogError, setCatalogError] = useState('')
   const [historyError, setHistoryError] = useState('')
@@ -75,7 +74,10 @@ export function PronunciationScreen({ onSessionExpired, lessonId }: {
   }, [page, reload])
 
   const drills = catalog?.drills.filter(item => !lessonId || item.lessonId.toString() === lessonId) ?? []
-  const drill = drills.find(item => item.id === drillId)
+  const drill = drills.find(item => item.id.toString() === selectedDrillId)
+  const lessonGroups = [...new Map(drills.map(item => [item.lessonId, { id: item.lessonId, title: item.lessonTitle }])).values()]
+  const selectedLesson = lessonGroups.find(item => item.id.toString() === lessonId)
+  const choices = drills.filter(item => item.lessonId === selectedLesson?.id)
   function refresh() {
     setCatalogError('')
     setHistoryError('')
@@ -83,28 +85,33 @@ export function PronunciationScreen({ onSessionExpired, lessonId }: {
   }
 
   return <section className="pronunciation-screen" aria-labelledby="pronunciation-title">
-    <PageHeading id="pronunciation-title" title="Luyện phát âm" description="Nghe một câu mẫu, thử đọc bằng giọng của bạn và luyện lại từng từ." />
-    <div className="pronunciation-layout"><div className="pronunciation-main"><div className="pronunciation-picker">
-    {lessonId ? <p><a href="#/pronunciation">Xem tất cả bài phát âm</a></p> : null}
+    {lessonId ? <a className="back-link" href={selectedDrillId ? `#/pronunciation?lesson=${lessonId}` : '#/pronunciation'}><Icon name="back" />{selectedDrillId ? 'Về danh sách mẫu câu' : 'Về chủ đề phát âm'}</a> : null}
+    <PageHeading id="pronunciation-title" title={lessonId ? selectedLesson?.title ?? 'Bài luyện phát âm' : 'Luyện phát âm'} description={selectedDrillId ? drill ? modeName(drill.mode) : 'Luyện câu mẫu đã chọn.' : lessonId ? 'Chọn câu mẫu và kiểu luyện để bắt đầu.' : 'Chọn chủ đề, nghe câu mẫu và luyện bằng giọng của bạn.'} />
+    <div className="pronunciation-layout"><div className="pronunciation-main">{!selectedDrillId && <div className="pronunciation-picker">
     {catalogError ? <p role="alert">{catalogError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
     {!catalog && !catalogError ? <p role="status">Đang tải bài phát âm…</p> : null}
     {catalog ? <>
-      <label className="pronunciation-picker-label">Chọn bài luyện
-        <select value={drillId ?? ''} onChange={event => {
-          speech.stop()
-          mic.discard()
-          setAttemptId(undefined)
-          setDrillId(event.currentTarget.value ? Number(event.currentTarget.value) : undefined)
-        }}>
-          <option value="">Chọn câu bạn muốn luyện</option>
-          {drills.map(item => <option key={item.id} value={item.id}>
-            {item.lessonTitle} ({item.level}) — {modeName(item.mode)}: {item.referenceText.slice(0, 38)}
-          </option>)}
-        </select>
-      </label>
+      {!lessonId ? <>
+      <header className="pronunciation-catalog-heading"><h2>Chọn chủ đề luyện</h2><span>{lessonGroups.length} chủ đề</span></header>
+      <PronunciationTopics lessons={lessonGroups} />
+      </> : null}
       {!drills.length ? <p>Chưa có bài phát âm khả dụng.</p> : null}
-      {!drill && drills.length > 0 ? <p className="pronunciation-help">Chọn một bài để nghe mẫu và bắt đầu. Bạn có thể nghe lại trước khi thu âm.</p> : null}
-    </> : null}</div>
+      {lessonId && <section className="pronunciation-drill-choices" aria-label="Các bài luyện">
+        {selectedLesson ? <>
+          <h2>Chọn câu mẫu</h2>
+          <ul>{choices.map(item => <li key={item.id}>
+            <a className="pronunciation-drill-option" href={`#/pronunciation?lesson=${item.lessonId}&drill=${item.id}`}>
+              <span className="pronunciation-option-heading"><span className="pronunciation-option-mode"><Icon name={item.mode === 'SHADOWING' ? 'headphones' : 'microphone'} size={20} />{modeName(item.mode)}</span><span className="level-badge">{item.level}</span></span>
+              <strong className="pronunciation-option-sentence" lang="en">{item.referenceText}</strong>
+              <span className="pronunciation-option-footer" aria-hidden="true"><Icon name="chevron" size={20} /></span>
+            </a>
+          </li>)}</ul>
+        </> : null}
+      </section>}
+    </> : null}</div>}
+      {selectedDrillId && !catalog && !catalogError ? <p role="status">Đang tải bài luyện…</p> : null}
+      {selectedDrillId && catalogError ? <p role="alert">{catalogError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
+      {selectedDrillId && catalog && !drill ? <p role="status">Mẫu câu không còn khả dụng. Hãy quay lại để chọn mẫu câu khác.</p> : null}
       {drill && catalog ? <DrillRecorder key={drill.id} drill={drill} scoringAvailable={catalog.scoringAvailable} mic={mic} speech={speech} preview={preview}
         onSessionExpired={() => expired.current()} onSubmitted={id => {
           setAttemptId(id)
@@ -115,20 +122,43 @@ export function PronunciationScreen({ onSessionExpired, lessonId }: {
     {attemptId !== undefined ? <AttemptResult key={attemptId} id={attemptId}
       onSessionExpired={() => expired.current()} onFinished={refresh}
       speech={speech} canPlay={mic.phase === 'idle'} onPlay={() => preview.current?.pause()} /> : null}
-    </div><aside className="pronunciation-history" aria-labelledby="pronunciation-history-title">
+    </div>{!lessonId && <section className="pronunciation-history" aria-labelledby="pronunciation-history-title">
       <header className="pronunciation-section-heading"><Icon name="history" /><h2 id="pronunciation-history-title">Lịch sử phát âm</h2></header><p className="pronunciation-help">Mở một lượt để xem lại nhận xét.</p>
       {historyError ? <p role="alert">{historyError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
       {!history && !historyError ? <p role="status">Đang tải lịch sử…</p> : null}
       {history?.attempts.length === 0 ? <p className="pronunciation-history-empty">Chưa có lượt chấm trên trang này. Nghe mẫu và gửi một bản ghi để bắt đầu.</p> : null}
-      {history?.attempts.length ? <ul className="pronunciation-history-list">{history.attempts.map(item => <li key={item.id}>
-        <button type="button" aria-pressed={attemptId === item.id} onClick={() => setAttemptId(item.id)}>
-          <span lang="en-US">{item.referenceText.slice(0, 54)}</span><small>{statusText(item.status, item.errorCode)}</small>
+      {history?.attempts.length ? <div className="pronunciation-history-scroll" key={history.page} tabIndex={0} role="region" aria-label="Danh sách lịch sử phát âm"><ul className="pronunciation-history-list">{history.attempts.map(item => <li key={item.id}>
+        <button className="pronunciation-history-row" type="button" aria-pressed={attemptId === item.id} onClick={() => setAttemptId(item.id)}>
+          <span className={`pronunciation-history-icon ${item.status === 'SUCCEEDED' ? 'is-complete' : ''}`}><Icon name={item.status === 'SUCCEEDED' ? 'check' : 'microphone'} size={20} /></span>
+          <span className="pronunciation-history-copy"><strong lang="en">{item.referenceText}</strong><small>{modeName(item.drillMode)}</small></span>
+          <span className={`status-badge ${item.status === 'SUCCEEDED' ? 'status-success' : 'status-warning'}`} title={statusText(item.status, item.errorCode)}>{item.status === 'SUCCEEDED' ? 'Đã chấm' : inProgress(item.status) ? 'Đang xử lý' : 'Chưa có kết quả'}</span>
+          <span className="pronunciation-history-score">{item.overall !== null ? <><strong>{item.overall}<small>/100 điểm</small></strong><meter min={0} max={100} value={item.overall} aria-label="Tổng điểm phát âm" /></> : <small>Chưa có điểm</small>}</span>
+          <Icon name="chevron" size={20} />
         </button>
-      </li>)}</ul> : null}
-      <nav className="pronunciation-pagination" aria-label="Phân trang lịch sử phát âm"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button>{' '}
-      <button type="button" disabled={!history?.hasNext || page !== history.page} onClick={() => setPage(page + 1)}>Trang sau</button></nav>
-    </aside></div>
+      </li>)}</ul></div> : null}
+      {history && (history.attempts.length > 0 || page > 0) ? <nav className="pronunciation-pagination" aria-label="Phân trang lịch sử phát âm"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang {page + 1}</span>
+      <button type="button" disabled={!history.hasNext || page !== history.page} onClick={() => setPage(page + 1)}>Trang sau</button></nav> : null}
+
+    </section>}</div>
   </section>
+}
+
+function PronunciationTopics({ lessons }: { lessons: { id: number; title: string }[] }) {
+  const [page, setPage] = useState(0)
+  const pageCount = Math.max(1, Math.ceil(lessons.length / 9))
+  const currentPage = Math.min(page, pageCount - 1)
+  const visibleLessons = lessons.slice(currentPage * 9, (currentPage + 1) * 9)
+
+  return <div className="pronunciation-topic-pages">
+    <div className="pronunciation-topic-carousel">
+      <button className="pronunciation-topic-arrow is-previous" type="button" aria-label="Xem chủ đề trước" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><Icon name="chevron" size={20} /></button>
+      <ul className="pronunciation-topic-grid" aria-label="Các chủ đề luyện phát âm">
+        {visibleLessons.map(item => <li key={item.id}><a className="pronunciation-topic-card" href={`#/pronunciation?lesson=${item.id}`}><strong>{item.title}</strong><Icon name="chevron" size={20} /></a></li>)}
+      </ul>
+      <button className="pronunciation-topic-arrow" type="button" aria-label="Xem chủ đề tiếp theo" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}><Icon name="chevron" size={20} /></button>
+    </div>
+    {pageCount > 1 ? <p className="pronunciation-topic-page" role="status">Trang {currentPage + 1}/{pageCount}</p> : null}
+  </div>
 }
 
 function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired, mic, speech, preview }: {
@@ -170,7 +200,7 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
     }
   }
 
-  return <section className="pronunciation-practice" aria-label="Bài luyện đã chọn">
+  return <section className="pronunciation-practice" data-study-recording={mic.phase === 'recording'} aria-label="Bài luyện đã chọn">
     <div className="pronunciation-drill-meta"><span className="level-badge">{drill.level}</span><span>{drill.lessonTitle}</span></div>
     <h2>{modeName(drill.mode)}</h2>
     <p>{drill.mode === 'SHADOWING' ? 'Nghe mẫu, dừng phát rồi thu âm lời bạn vừa nghe.' : 'Đọc từ hoặc đoạn dưới đây bằng giọng của bạn.'}</p>

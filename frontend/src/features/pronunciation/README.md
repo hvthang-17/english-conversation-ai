@@ -28,3 +28,18 @@ TypeScript, ESLint và Vite production build chạy thành công. Browser dùng 
 - Ảnh cục bộ tại `.playwright-mcp/pronunciation-practice-desktop.png`, `pronunciation-result-desktop.png`, `pronunciation-mobile.png` ở gốc repo.
 
 Chưa xác minh chất lượng giọng đọc cục bộ, microphone vật lý, chấm Azure thật, toàn bộ screen reader hoặc mọi trạng thái polling/quota. Kết quả mock không chứng minh tích hợp backend/provider hoặc chất lượng chấm. Không thêm dependency, cấu hình hay migration.
+
+## Đồng bộ lịch sử với Luyện nghe
+
+Lịch sử chuyển từ sidebar xuống dưới khu vực luyện, chiều ngang đầy đủ. Mỗi hàng có câu mẫu đầy đủ, kiểu luyện, trạng thái ngắn gọn (giải thích chi tiết qua title), điểm và meter. Giữ chọn lượt để xem kết quả, aria-pressed, request và phân trang page/hasNext sẵn có. Danh sách cuộn riêng tối đa 400px desktop/420px mobile; phân trang bên ngoài, đổi trang tạo lại khung để cuộn về đầu. Không tự thêm thời gian, tổng số lượt hay size vì API chưa trả/hỗ trợ các trường này. TypeScript, ESLint, check:ui và build đạt; chưa kiểm chứng trực quan trình duyệt trong lần sửa này.
+
+## Chọn bài bằng card
+Thay select bằng lưới card 3/2/1 cột theo màn hình. Card hiển thị tên bài, câu mẫu đầy đủ, trình độ, kiểu luyện; button có aria-pressed để nhận biết bài được chọn. Giữ thao tác dừng speech, bỏ bản ghi nháp và xóa kết quả đang xem khi chọn bài. Các hàng nội dung dùng subgrid để căn đều theo độ dài thực. TypeScript, ESLint và check:ui đạt; chưa kiểm tra trực quan trình duyệt trong lần sửa này.
+
+## Điều hướng ba bước
+
+Card đầu chỉ hiển thị tên nhóm bài (gom theo lessonId/lessonTitle từ API). Bấm mở #/pronunciation?lesson={id}, trang này chỉ hiện các câu mẫu và kiểu luyện. Chọn một mẫu mở #/pronunciation?lesson={id}&drill={id}, trang luyện chỉ hiện bộ ghi âm và kết quả, có liên kết trở lại danh sách mẫu câu. Dùng hash routing và key theo location sẵn có để dọn speech/recorder khi đổi trang. Lịch sử đặt trên trang danh sách chủ đề. Không đổi backend hoặc dữ liệu; nhóm bài dùng thông tin có sẵn trong catalog.
+
+Card chủ đề giữ tên và mũi tên điều hướng, nền primary-soft và viền nhấn teal; lưới 3/2/1 cột. Trang mẫu câu dùng card 2/1 cột, nhóm kiểu luyện/trình độ trên đầu, câu mẫu nền nhẹ, icon mở bài phía dưới. Subgrid căn đều tiêu đề/câu mẫu/footer theo hàng; giữ luồng ba trang. Kiểm tra TypeScript, ESLint, check:ui đạt. Browser fixture xác nhận hai card cao bằng nhau và câu mẫu/footer cùng vị trí, không tràn 320/768/1440px; đã rà ảnh trang mẫu câu.
+
+Danh sách chủ đề chuyển thành một dải card ngang: 3/2/1 card theo viewport, nút trước/tiếp hai bên, vuốt ngang trên mobile. Card không thêm hàng khi nhiều chủ đề. Scroll snap, trạng thái nút cập nhật theo scroll/resize, tôn trọng reduced motion; card vẫn là liên kết sang trang riêng và có thể truy cập bằng bàn phím. TypeScript, ESLint và check:ui đạt; chưa kiểm tra trình duyệt cho dải ngang trong lần sửa này.

@@ -1,12 +1,12 @@
 .pronunciation-screen { max-width: 1160px; overflow-wrap: anywhere; }
-.pronunciation-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 24px; align-items: start; }
+.pronunciation-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
 .pronunciation-main { display: grid; gap: 24px; min-width: 0; }
 .pronunciation-picker, .pronunciation-practice, .pronunciation-result, .pronunciation-history { min-width: 0; padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); }
 .pronunciation-screen h2 { font-size: 1.25rem; margin: 0 0 12px; }
-.pronunciation-picker-label { display: grid; gap: 12px; font-weight: 600; font-size: .875rem; }
+.pronunciation-picker-label { display: grid; gap: 12px; font-weight: 600; font-size: var(--font-size-meta); }
 .pronunciation-picker-label select { min-width: 0; max-width: 100%; font-size: 1rem; font-weight: 400; }
-.pronunciation-screen .pronunciation-help { color: var(--text-muted); font-size: .875rem; line-height: 1.65; margin: 12px 0 0; }
-.pronunciation-drill-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; font-size: .875rem; color: var(--text-muted); }
+.pronunciation-screen .pronunciation-help { color: var(--text-muted); font-size: var(--font-size-meta); line-height: 1.65; margin: 12px 0 0; }
+.pronunciation-drill-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; font-size: var(--font-size-meta); color: var(--text-muted); }
 .pronunciation-practice > p { color: var(--text-muted); }
 .pronunciation-sample { margin: 24px 0 20px; padding: 24px; border-left: 3px solid var(--primary); background: var(--primary-soft); border-radius: 0 8px 8px 0; font-size: clamp(1.25rem, 2vw, 1.5rem); line-height: 1.65; }
 .pronunciation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
@@ -14,7 +14,7 @@
 .pronunciation-sample-lines li { padding: 8px 0; }
 .pronunciation-sample-lines button { margin: 8px 0 0 8px; }
 .pronunciation-line-details { margin-top: 16px; }
-.pronunciation-line-details summary { min-height: 44px; padding-block: 10px; color: var(--primary); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.pronunciation-line-details summary { min-height: 44px; padding-block: 10px; color: var(--primary); font-size: var(--font-size-meta); font-weight: 600; cursor: pointer; }
 .pronunciation-recording-area { margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border); }
 .pronunciation-recording-area h3 { display: flex; align-items: center; gap: 8px; }
 .pronunciation-recording-area h3 .icon { color: var(--primary); }
@@ -23,28 +23,24 @@
 .pronunciation-preview { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
 .pronunciation-preview > p:first-child { font-weight: 600; }
 .pronunciation-preview audio { display: block; width: 100%; max-width: 100%; margin-bottom: 16px; }
-.pronunciation-preview > p:not(:first-child) { color: var(--text-muted); font-size: .875rem; }
+.pronunciation-preview > p:not(:first-child) { color: var(--text-muted); font-size: var(--font-size-meta); }
 .pronunciation-section-heading { display: flex; align-items: center; gap: 8px; }
 .pronunciation-section-heading .icon { color: var(--primary); }
 .pronunciation-section-heading h2 { margin: 0; }
-.pronunciation-history-list { list-style: none; margin: 20px 0; padding: 0; display: grid; gap: 8px; }
-.pronunciation-history-list button { display: grid; gap: 8px; width: 100%; text-align: left; justify-content: stretch; padding: 12px; background: var(--surface); border-color: var(--border); color: var(--text); }
-.pronunciation-history-list button[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); }
-.pronunciation-history-list small { font-size: .875rem; font-weight: 400; line-height: 1.6; color: var(--text-muted); }
-.pronunciation-history-empty { padding-block: 24px; margin: 0; color: var(--text-muted); font-size: .875rem; }
+.pronunciation-history-empty { padding-block: 24px; margin: 0; color: var(--text-muted); font-size: var(--font-size-meta); }
 .pronunciation-pagination { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
 .pronunciation-scores { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 24px 0; gap: 0 24px; }
 .pronunciation-scores > div { padding-block: 16px; border-bottom: 1px solid var(--border); }
-.pronunciation-scores dt { font-size: .875rem; color: var(--text-muted); }
+.pronunciation-scores dt { font-size: var(--font-size-meta); color: var(--text-muted); }
 .pronunciation-scores dd { margin: 8px 0 0; font-size: 1.5rem; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
 .pronunciation-words { list-style: none; padding: 0; margin: 24px 0 0; }
 .pronunciation-words > li { padding-block: 20px; border-top: 1px solid var(--border); }
 .pronunciation-word-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
 .pronunciation-word-heading > strong { font-size: 1.125rem; }
-.pronunciation-word-score { margin-left: auto; color: var(--text-muted); font-size: .875rem; }
-.pronunciation-words p { color: var(--text-muted); font-size: .875rem; margin: 12px 0 0; }
+.pronunciation-word-score { margin-left: auto; color: var(--text-muted); font-size: var(--font-size-meta); }
+.pronunciation-words p { color: var(--text-muted); font-size: var(--font-size-meta); margin: 12px 0 0; }
 .pronunciation-result-text { margin-block: 20px; }
-.pronunciation-result-text h3 { margin: 0 0 8px; font-size: .875rem; color: var(--text-muted); }
+.pronunciation-result-text h3 { margin: 0 0 8px; font-size: var(--font-size-meta); color: var(--text-muted); }
 .pronunciation-result-text p { margin: 0; }
 @media (min-width: 1200px) and (max-height: 800px) {
   .pronunciation-screen .page-heading { margin-bottom: 24px; }
@@ -63,4 +59,75 @@
   .pronunciation-actions button { flex: 1 1 auto; }
   .pronunciation-scores { gap: 0 16px; }
   .pronunciation-scores dd { font-size: 1.25rem; }
+}
+
+.pronunciation-history-scroll { max-height: 400px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; border-block: 1px solid var(--border); margin-top: 20px; }
+.pronunciation-history-list { list-style: none; margin: 0; padding: 0; }
+.pronunciation-history-list > li + li { border-top: 1px solid var(--border); }
+.pronunciation-history-list .pronunciation-history-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto 120px 20px; align-items: center; gap: 16px; width: 100%; border: 0; border-radius: 0; padding: 14px 8px; text-align: left; background: var(--surface); color: var(--text); }
+.pronunciation-history-row:hover { background: var(--surface-muted); }
+.pronunciation-history-list .pronunciation-history-row[aria-pressed="true"] { background: var(--primary-soft); box-shadow: inset 3px 0 var(--primary); }
+.pronunciation-history-row:focus-visible { outline-offset: -3px; }
+.pronunciation-history-icon { display: inline-flex; justify-content: center; align-items: center; width: 36px; height: 36px; background: var(--primary-soft); color: var(--primary); border-radius: var(--radius-control); }
+.pronunciation-history-icon.is-complete { background: var(--success-soft); color: var(--success); }
+.pronunciation-history-copy { min-width: 0; }
+.pronunciation-history-copy strong { display: block; font-size: 1rem; line-height: 1.5; }
+.pronunciation-history-copy small { display: block; margin-top: 4px; }
+.pronunciation-history-row small { color: var(--text-muted); font-size: var(--font-size-meta); font-weight: 400; }
+.pronunciation-history-row > .icon { color: var(--primary); }
+.pronunciation-history-score { display: grid; gap: 6px; }
+.pronunciation-history-score strong { color: var(--primary); font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.pronunciation-history-score meter { width: 100%; height: 8px; border: 0; border-radius: 4px; background: var(--primary-soft); }
+.pronunciation-history-score meter::-webkit-meter-bar { background: var(--primary-soft); border: 0; border-radius: 4px; }
+.pronunciation-history-score meter::-webkit-meter-optimum-value { background: var(--primary); border-radius: 4px; }
+.pronunciation-history-score meter::-moz-meter-bar { background: var(--primary); border-radius: 4px; }
+.pronunciation-pagination { align-items: center; justify-content: space-between; border-top: 0; padding-top: 0; }
+.pronunciation-pagination span { font-size: var(--font-size-meta); color: var(--text-muted); }
+@media (max-width: 767px) {
+  .pronunciation-history-scroll { max-height: 420px; }
+  .pronunciation-history-list .pronunciation-history-row { grid-template-columns: minmax(0, 1fr) auto 16px; gap: 10px; padding: 12px 4px; }
+  .pronunciation-history-icon { display: none; }
+  .pronunciation-history-copy { grid-column: 1 / 3; }
+  .pronunciation-history-row > .icon { grid-column: 3; grid-row: 1; }
+  .pronunciation-history-row > .status-badge { grid-column: 1; justify-self: start; }
+  .pronunciation-history-score { grid-column: 2; min-width: 100px; }
+}
+
+
+.pronunciation-catalog-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+.pronunciation-catalog-heading h2 { margin: 0; }
+.pronunciation-catalog-heading > span { color: var(--text-muted); font-size: var(--font-size-meta); }
+.pronunciation-topic-carousel { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pronunciation-topic-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1; gap: 16px; min-width: 0; margin: 0; padding: 4px; list-style: none; }
+.pronunciation-topic-page { margin: 12px 0 0; text-align: center; color: var(--text-muted); font-size: var(--font-size-meta); }
+.pronunciation-topic-arrow { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; min-height: 32px; padding: 5px; border-color: var(--primary); background: var(--primary-soft); color: var(--primary); border-radius: 50%; }
+.pronunciation-topic-arrow.is-previous > .icon { transform: rotate(180deg); }
+.pronunciation-topic-arrow:disabled { opacity: .35; }
+.pronunciation-topic-card:focus-visible { outline-offset: -3px; }
+.pronunciation-topic-grid > li { display: flex; min-width: 0; }
+.pronunciation-topic-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; width: 100%; padding: 14px 16px; text-decoration: none; border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: var(--radius-control); color: var(--text); background: var(--primary-soft); }
+.pronunciation-topic-card strong { font-size: 1rem; line-height: 1.6; overflow-wrap: anywhere; }
+.pronunciation-topic-card > .icon { flex-shrink: 0; color: var(--primary); }
+.pronunciation-topic-card:hover { border-color: var(--primary); background: var(--surface); }
+.pronunciation-drill-choices { margin: 0; }
+.pronunciation-drill-choices ul { padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; list-style: none; }
+.pronunciation-drill-choices li { align-self: stretch; display: grid; grid-row: span 3; grid-template-rows: subgrid; min-width: 0; }
+.pronunciation-drill-option { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 10px; width: 100%; min-width: 0; padding: 12px; text-align: left; text-decoration: none; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); color: var(--text); }
+.pronunciation-option-heading { grid-row: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 12px; min-height: 32px; }
+.pronunciation-option-mode { min-width: 0; padding-block: 5px; display: inline-flex; align-items: center; gap: 8px; color: var(--primary); font-size: var(--font-size-meta); font-weight: 600; }
+.pronunciation-option-mode > .icon { flex-shrink: 0; }
+.pronunciation-option-sentence { grid-row: 2; align-self: stretch; min-height: calc(3.2em + 20px); display: block; margin: 0; padding: 10px 12px; background: var(--primary-soft); border-radius: var(--radius-control); font-size: 1rem; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.pronunciation-option-footer { grid-row: 3; align-self: end; display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 8px; color: var(--primary); }
+.pronunciation-option-footer > .icon { width: 24px; height: 24px; padding: 4px; border-radius: 50%; background: var(--primary-soft); }
+.pronunciation-drill-option:hover { border-color: var(--primary); }
+.pronunciation-drill-option:hover .pronunciation-option-footer > .icon { background: var(--primary); color: var(--surface); }
+@media (max-width: 1199px) {
+  .pronunciation-topic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .pronunciation-topic-grid { grid-template-columns: minmax(0, 1fr); }
+  .pronunciation-drill-choices ul { grid-template-columns: minmax(0, 1fr); }
+  .pronunciation-topic-carousel { gap: 6px; }
+  .pronunciation-topic-card { min-height: 76px; padding: 12px 14px; }
+  .pronunciation-topic-card strong, .pronunciation-option-sentence { font-size: 1rem; }
 }
