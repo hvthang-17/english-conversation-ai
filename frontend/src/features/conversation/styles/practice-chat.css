@@ -1,61 +1,60 @@
 .practice-chat { width: 100%; max-width: 960px; min-width: 0; margin-inline: auto; }
 .practice-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 24px; }
-.practice-turn-count { color: var(--text-muted); font-size: .875rem; margin-left: auto; font-variant-numeric: tabular-nums; }
+.practice-turn-count { color: var(--text-muted); font-size: var(--font-size-meta); margin-left: auto; font-variant-numeric: tabular-nums; }
 .practice-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-.practice-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px 24px; min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
+.practice-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px 24px; min-width: 0; padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface-muted); }
 .practice-context h2 { grid-column: 1 / -1; font-size: 1rem; line-height: 1.5; margin: 0; }
 .practice-roles { margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.practice-roles dt { color: var(--text-muted); font-size: .875rem; margin-bottom: 4px; }
+.practice-roles dt { color: var(--text-muted); font-size: var(--font-size-meta); margin-bottom: 4px; }
 .practice-roles dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.practice-roles > div:first-child dd { color: var(--primary); }
 .practice-goal { margin: 0; padding-left: 24px; border-left: 1px solid var(--border); }
 .practice-goal h3 { display: flex; align-items: center; gap: 8px; font-size: 1rem; margin-bottom: 8px; }
 .practice-goal .icon { color: var(--primary); }
-.practice-goal p { font-size: .875rem; margin: 0; }
-.practice-context details { grid-column: 1 / -1; margin: 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: .875rem; }
-.practice-context summary, .pronunciation-details summary { min-height: 44px; padding-block: 10px; cursor: pointer; color: var(--primary); }
+.practice-goal p { font-size: var(--font-size-meta); margin: 0; }
+.practice-context details { grid-column: 1 / -1; margin: 0; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--font-size-meta); }
+.practice-context summary, .practice-chat .pronunciation-details summary { min-height: 44px; padding-block: 10px; cursor: pointer; color: var(--primary); }
 .practice-context details p { color: var(--text-muted); margin: 8px 0 0; }
-.practice-main { min-width: 0; }
-.practice-transcript { list-style: none; padding: 0; margin: 0 0 24px; display: grid; gap: 20px; }
-.practice-transcript > li { min-width: 0; padding: 16px 20px; border: 1px solid var(--border); border-radius: var(--radius-panel); max-width: min(92%, 70ch); overflow-wrap: anywhere; }
-.practice-transcript > .practice-assistant { background: var(--surface); justify-self: start; border-bottom-left-radius: 4px; }
-.practice-transcript > .practice-learner { background: var(--primary-soft); justify-self: end; border-color: var(--primary-soft); border-bottom-right-radius: 4px; }
 .practice-transcript p { margin: 8px 0 0; white-space: pre-wrap; }
-.practice-speaker { font-size: .875rem; color: var(--text-muted); }
+.practice-speaker { font-size: var(--font-size-meta); color: var(--text-muted); }
 .practice-message-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.practice-message-heading > span { color: var(--text-muted); font-size: .875rem; }
-.practice-listen-instruction { color: var(--text-muted); font-size: .875rem; }
-.practice-transcript .voice-playback { gap: 8px; margin: 16px 0 0; }
+.practice-message-heading > span { color: var(--text-muted); font-size: var(--font-size-meta); }
+.practice-listen-instruction { color: var(--text-muted); font-size: var(--font-size-meta); }
+.practice-transcript .voice-playback { gap: 6px; margin: 12px 0 0; align-items: center; }
+.voice-playback > .practice-report { margin-left: auto; }
+.practice-transcript .voice-playback > button:not(.practice-icon-button) { min-height: 36px; padding: 6px 10px; }
+.practice-transcript .voice-playback .practice-icon-button { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 7px; }
+.voice-playback > .message-explanation { margin: 0; }
+.voice-playback > .message-explanation > button { padding: 10px; }
+.voice-playback > .message-explanation:has(.message-explanation-panel:not([hidden])) { flex-basis: 100%; }
 .practice-caption { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 8px; }
-.practice-processing { color: var(--primary); padding: 16px; background: var(--primary-soft); border-radius: var(--radius-control); }
+.practice-processing { display: flex; align-items: center; gap: 10px; color: var(--primary); padding: 12px 16px; background: var(--primary-soft); border-radius: var(--radius-control); font-size: var(--font-size-meta); }
+.practice-processing .icon { flex: none; }
+.practice-audio-notice { padding: 12px 16px; background: var(--warning-soft); color: var(--warning); border-radius: var(--radius-control); font-size: var(--font-size-meta); }
+.practice-main > .form-error { padding: 12px 16px; background: var(--danger-soft); border-left: 3px solid var(--danger); border-radius: var(--radius-control); font-size: var(--font-size-meta); }
+.practice-main > .practice-hint { padding: 16px; background: var(--warning-soft); color: var(--text); border: 1px solid #e8d8ab; border-radius: var(--radius-control); }
+.practice-hint > strong { color: var(--warning); }
 .practice-hint > strong { display: flex; align-items: center; gap: 8px; }
-.practice-composer { padding: 20px; background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-panel); }
-.practice-composer .form-field { margin-bottom: 12px; }
-.practice-composer textarea { min-height: 96px; }
-.practice-composer .actions { margin: 0; }
-.practice-session-actions { padding-top: 16px; border-top: 1px solid var(--border); margin-top: 24px; }
 .practice-keyboard { margin-block: 16px; }
 .practice-new-line:empty { margin: 0; }
-.practice-new-line:not(:empty) { color: var(--primary); font-size: .875rem; }
+.practice-new-line:not(:empty) { color: var(--primary); font-size: var(--font-size-meta); }
 .practice-chat > .session-feedback { width: 100%; max-width: none; margin-left: 0; }
-.pronunciation-details { margin-top: 12px; font-size: .875rem; }
-.pronunciation-details ol { padding-left: 20px; margin: 8px 0 0; }
-.pronunciation-details ol li { padding-block: 8px; }
+.practice-chat .pronunciation-details { margin-top: 12px; font-size: var(--font-size-meta); }
+.practice-chat .pronunciation-details ol { padding-left: 20px; margin: 8px 0 0; }
+.practice-chat .pronunciation-details ol li { padding-block: 8px; }
 .message-explanation { margin-top: 16px; }
 .message-explanation > button { padding-inline: 0; }
 .message-explanation-panel { padding: 16px; margin-top: 12px; border-top: 1px solid var(--border); background: var(--surface-muted); border-radius: var(--radius-control); }
 .message-explanation-panel button { margin-top: 12px; }
 .voice-turn { padding: 20px; background: var(--surface); border: 1px solid var(--control-border); border-radius: var(--radius-panel); }
-.voice-turn h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; font-size: 1.125rem; }
-.voice-turn h3 .icon { color: var(--primary); }
 .voice-turn audio { display: block; width: 100%; max-width: 100%; margin: 20px 0 16px; }
 .voice-turn textarea { width: 100%; }
 .voice-turn .actions { gap: 8px; margin-block: 16px 0; }
-.voice-privacy { margin-bottom: 16px; padding: 12px 16px; background: var(--surface-muted); border-radius: var(--radius-control); font-size: .875rem; }
-.voice-privacy summary { cursor: pointer; min-height: 44px; padding-block: 10px; color: var(--primary); font-weight: 600; }
-.voice-privacy p { color: var(--text-muted); margin: 12px 0 0; }
-.voice-turn > p { font-size: .875rem; margin: 16px 0 0; }
+.voice-turn .voice-controls { margin: 0; gap: 12px 20px; }
+.voice-limit { color: var(--text-muted); font-size: var(--font-size-meta); line-height: 1.6; }
+.voice-turn > p { font-size: var(--font-size-meta); margin: 16px 0 0; }
 .voice-turn > p:not([role="alert"]) { color: var(--text-muted); }
-.voice-turn .voice-timer { font-variant-numeric: tabular-nums; color: var(--danger); padding: 8px 12px; background: var(--danger-soft); border-radius: var(--radius-control); font-size: .875rem; }
+.voice-turn .voice-timer { font-variant-numeric: tabular-nums; color: var(--danger); padding: 8px 12px; background: var(--danger-soft); border-radius: var(--radius-control); font-size: var(--font-size-meta); }
 .voice-confirmation { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 @media (max-width: 767px) {
   .practice-turn-count { margin-left: 0; }
@@ -65,6 +64,97 @@
   .practice-roles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .practice-context { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .practice-goal { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border); }
-  .practice-composer .actions > .button-primary { width: 100%; }
-  .voice-privacy { padding: 8px 12px; }
+}
+
+/* Messaging layout, with independent scrollback and a compact composer. */
+.practice-main { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); padding: 24px; }
+.practice-thread-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; border-bottom: 1px solid var(--border); margin-bottom: 20px; padding-bottom: 16px; }
+.practice-thread-heading h2 { display: flex; align-items: center; gap: 10px; font-size: 1rem; margin: 0; }
+.practice-thread-heading h2 .icon { color: var(--primary); }
+.practice-thread-status { font-size: var(--font-size-meta); color: var(--text-muted); }
+.practice-thread-status.is-active { color: var(--primary); }
+.practice-scroll-actions { display: flex; justify-content: center; margin: -8px 0 16px; }
+.practice-scroll-actions button { min-height: 36px; padding: 6px 12px; background: var(--primary-soft); }
+.practice-scroll-actions .icon { width: 18px; height: 18px; transform: rotate(90deg); }
+.practice-transcript { list-style: none; margin: 0 0 20px; display: grid; align-content: start; max-height: min(60vh, 640px); overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; padding: 4px 12px 16px 4px; gap: 16px; }
+.practice-transcript > li { min-width: 0; padding: 16px 20px; border: 1px solid var(--border); overflow-wrap: anywhere; border-radius: 18px; max-width: min(85%, 65ch); }
+.practice-transcript > .practice-assistant { justify-self: start; background: var(--primary-soft); border-color: var(--border); border-bottom-left-radius: 4px; }
+.practice-transcript > .practice-learner { justify-self: end; background: var(--primary); color: var(--surface); border-color: var(--primary); border-bottom-right-radius: 4px; }
+.practice-transcript > .practice-learner .practice-speaker,
+.practice-transcript > .practice-learner .pronunciation-details summary { color: var(--surface); }
+.practice-transcript > .practice-learner .pronunciation-details { padding-top: 8px; border-top: 1px solid var(--primary-soft); }
+.practice-transcript .practice-speaker { font-size: var(--font-size-meta); }
+.practice-composer { border: 1px solid var(--control-border); border-radius: var(--radius-panel); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding: 12px; background: var(--surface-muted); }
+.practice-composer .form-field { margin-bottom: 12px; margin: 0; min-width: 0; }
+.practice-composer .form-field textarea { min-height: 64px; max-height: 200px; border-color: transparent; background: var(--surface); resize: vertical; }
+.practice-composer:focus-within { border-color: var(--primary); }
+.practice-composer .actions { margin: 0; align-self: end; margin-bottom: 2px; flex-wrap: nowrap; }
+.practice-icon-button { width: 44px; min-width: 44px; height: 44px; padding: 10px; border-radius: 50%; }
+.practice-main > .voice-turn { background: var(--primary-soft); border-color: var(--border); padding: 20px; }
+.practice-main > .voice-turn[data-study-recording="true"] { background: var(--danger-soft); border-color: var(--danger); }
+.practice-main > .voice-turn .actions > .button-primary { min-width: 180px; }
+.practice-main > .practice-keyboard { margin: 8px 0 0; padding-inline: 0; border-color: transparent; background: transparent; }
+.practice-session-actions { border-top: 1px solid var(--border); margin-bottom: 0; gap: 8px 12px; padding-top: 20px; margin-top: 20px; }
+.practice-session-actions > button:last-child { margin-left: auto; }
+@media (max-width: 767px) {
+  .practice-main { padding: 16px 12px; }
+  .practice-transcript { max-height: 60vh; padding-right: 4px; }
+  .practice-transcript > li { max-width: 94%; padding: 12px 16px; }
+  .practice-composer { padding: 10px; gap: 8px; }
+  .practice-composer .actions > .practice-icon-button { width: 44px; }
+  .practice-main > .voice-turn { padding: 16px; }
+  .practice-main > .voice-turn .actions > .button-primary { min-width: 0; width: 100%; }
+  .voice-controls .voice-limit { flex-basis: 100%; }
+  .practice-main .practice-session-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; }
+  .practice-session-actions > button { min-width: 0; padding-inline: 8px; }
+  .practice-session-actions > button:last-child { margin-left: 0; }
+}
+
+.practice-chat .pronunciation-score-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 12px 0 0; max-width: 360px; }
+.practice-chat .pronunciation-score-summary > div { padding: 8px 10px; border-radius: var(--radius-control); background: var(--surface); color: var(--text); }
+.practice-chat .pronunciation-score-summary dt { font-size: var(--font-size-meta); color: var(--text-muted); margin-bottom: 4px; }
+.practice-chat .pronunciation-score-summary dd { margin: 0; font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.practice-chat .pronunciation-score-summary small, .practice-chat .pronunciation-word-score small { font-size: var(--font-size-caption); font-weight: 400; margin-left: 3px; color: var(--text-muted); }
+.practice-chat .pronunciation-breakdown { padding: 16px; background: var(--surface); color: var(--text); border-radius: var(--radius-control); margin-top: 8px; }
+.practice-chat .pronunciation-recognized { padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.practice-chat .pronunciation-recognized > strong { font-size: var(--font-size-meta); color: var(--text-muted); }
+.practice-chat .pronunciation-details .pronunciation-words { list-style: none; margin: 0; padding: 0; }
+.practice-chat .pronunciation-details .pronunciation-words > li { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.practice-chat .pronunciation-details .pronunciation-words > li:last-child { border-bottom: 0; padding-bottom: 0; }
+.practice-chat .pronunciation-word-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.practice-chat .pronunciation-word-heading > strong { font-size: 1.125rem; }
+.practice-chat .pronunciation-word-score { flex-shrink: 0; font-size: 1.125rem; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.practice-chat .pronunciation-word-note { display: flex; align-items: flex-start; gap: 8px; color: var(--warning); font-size: var(--font-size-meta); }
+.practice-chat .pronunciation-word-note > svg { flex-shrink: 0; }
+.practice-chat .pronunciation-ipa-label { color: var(--text-muted); font-size: var(--font-size-meta); }
+.practice-chat .pronunciation-phonemes { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 8px 0 0; list-style: none; }
+.practice-chat .pronunciation-phonemes > li { display: flex; align-items: center; gap: 12px; padding: 6px 10px; background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; font-variant-numeric: tabular-nums; }
+.practice-chat .pronunciation-phonemes > li > span:first-child { font-weight: 600; }
+.practice-chat .pronunciation-phonemes small { color: var(--text-muted); font-size: var(--font-size-caption); }
+.practice-pronunciation-review { margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); overflow-wrap: anywhere; }
+.practice-review-heading { display: flex; align-items: flex-start; gap: 16px; padding: 24px; background: var(--primary-soft); border-bottom: 1px solid var(--border); border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.practice-review-heading > .icon { color: var(--primary); flex-shrink: 0; margin-top: 4px; }
+.practice-review-heading h2 { margin: 0 0 8px; font-size: 1.5rem; }
+.practice-review-heading p { margin: 0; color: var(--text-muted); font-size: var(--font-size-meta); }
+.practice-pronunciation-review > .notice { margin: 20px 24px; }
+.practice-scored-turns { list-style: none; padding: 0 24px; margin: 0; }
+.practice-scored-turns > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 324px); gap: 16px 24px; padding-block: 24px; }
+.practice-scored-turns > li + li { border-top: 1px solid var(--border); }
+.practice-scored-content { min-width: 0; }
+.practice-scored-content h3 { font-size: var(--font-size-meta); color: var(--text-muted); margin: 0 0 8px; }
+.practice-scored-content p { margin: 0; line-height: 1.7; }
+.practice-chat .practice-scored-turns .pronunciation-score-summary { margin: 0; align-self: start; }
+.practice-chat .practice-scored-turns .pronunciation-score-summary > div { background: var(--surface-muted); border: 1px solid var(--border); }
+.practice-chat .practice-scored-turns .pronunciation-details { grid-column: 1 / -1; margin: 0; }
+.practice-chat .practice-scored-turns .pronunciation-details summary { font-weight: 600; }
+@media (max-width: 767px) {
+  .practice-review-heading { padding: 20px 16px; }
+  .practice-scored-turns { padding-inline: 16px; }
+  .practice-scored-turns > li { grid-template-columns: minmax(0, 1fr); padding-block: 20px; }
+}
+@media (max-width: 479px) {
+  .practice-chat .pronunciation-score-summary { grid-template-columns: minmax(0, 1fr); }
+  .practice-chat .pronunciation-score-summary > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .practice-chat .pronunciation-score-summary dt { margin: 0; }
+  .practice-chat .pronunciation-breakdown { padding: 12px; }
 }

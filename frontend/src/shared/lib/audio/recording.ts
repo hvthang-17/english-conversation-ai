@@ -7,11 +7,11 @@ export function recordingType() {
   return ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(type => MediaRecorder.isTypeSupported(type))
 }
 
-export async function toWave(recording: Blob) {
+export async function toWave(recording: Blob, limitSeconds = maxRecordingSeconds) {
   const context = new OfflineAudioContext(1, sampleRate, sampleRate)
   // decodeAudioData resamples to the context sample rate.
   const decoded = await context.decodeAudioData(await recording.arrayBuffer())
-  const frames = Math.min(decoded.length, sampleRate * maxRecordingSeconds)
+  const frames = Math.min(decoded.length, sampleRate * limitSeconds)
   if (!frames) throw new Error('Bản ghi trống. Hãy ghi lại.')
   const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i))
   const dataSize = frames * 2

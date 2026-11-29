@@ -75,12 +75,13 @@ export function MessageExplanation({ sessionId, messageId, disabled, onBusy, onS
   }
 
   return <div className="message-explanation">
-    <button className="button-quiet" type="button" aria-controls={panel} aria-expanded={open}
+    <button className="button-quiet practice-icon-button" type="button" aria-controls={panel} aria-expanded={open}
+      title={open ? 'Đóng giải thích' : 'Giải thích câu này'} aria-label={open ? 'Đóng giải thích' : 'Giải thích câu này'}
       disabled={!open && ((!data && !error) || (disabled && data?.status === 'NOT_STARTED'))}
       onClick={() => {
         if (!open && data?.status === 'NOT_STARTED' && !error) void generate(false)
         else setOpen(value => !value)
-      }}><Icon name="lightbulb" size={20} />{open ? 'Đóng giải thích' : 'Giải thích câu này'}</button>
+      }}><Icon name="lightbulb" size={20} /></button>
     <div className="message-explanation-panel" id={panel} hidden={!open} aria-busy={working}>
       {open ? <>
         {working || (!data && !error) ? <p role="status">{working ? 'Đang giải thích…' : 'Đang tải giải thích…'}</p> : null}

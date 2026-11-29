@@ -11,6 +11,8 @@ import { MessageExplanation } from './MessageExplanation'
 import '../styles/practice-chat.css'
 
 type Operation = { id: string; task: string; status: string; errorCode: string | null; retryable: boolean; retryNotBefore: string | null }
+type Hint = { messageId: string; operationId: string | null; status: string; hint: string | null
+  errorCode: string | null; retryable: boolean; retryNotBefore: string | null }
 type PronunciationWord = {
   word: string; accuracy: number | null; errorCode: string | null
   phonemes: { expectedIpa: string; accuracy: number | null }[]
@@ -30,17 +32,29 @@ const wordNotes: Record<string, string> = {
 function PronunciationDetails({ result }: { result: Pronunciation }) {
   return <details className="pronunciation-details">
     <summary>Xem chi tiết phát âm</summary>
-    {result.recognizedText ? <p>Azure nghe được <span lang="en">{result.recognizedText}</span></p> : null}
-    {result.words?.length ? <ol aria-label="Điểm phát âm từng từ">
-      {result.words.map((word, index) => <li key={index}>
-        <strong lang="en">{word.word}</strong>
-        {word.accuracy !== null ? <> · {word.accuracy}/100</> : null}
-        {word.errorCode && wordNotes[word.errorCode] ? <> · {wordNotes[word.errorCode]}</> : null}
-        {word.phonemes.length ? <p>Âm vị IPA {word.phonemes.map(sound =>
-          `/${sound.expectedIpa}/${sound.accuracy === null ? '' : ` ${sound.accuracy}/100`}`).join(' · ')}</p> : null}
+    <div className="pronunciation-breakdown">
+    {result.recognizedText ? <div className="pronunciation-recognized"><strong>Nội dung nhận diện</strong><p lang="en">{result.recognizedText}</p></div> : null}
+    {result.words?.length ? <ol className="pronunciation-words" aria-label="Điểm phát âm từng từ">
+      {result.words.map((word, index) => <li key={index} className={word.errorCode && wordNotes[word.errorCode] ? 'pronunciation-word-needs-practice' : undefined}>
+        <div className="pronunciation-word-heading"><strong lang="en">{word.word}</strong><span className="pronunciation-word-score">{scoreLabel(word.accuracy)}<small>/100</small></span></div>
+        {word.errorCode && wordNotes[word.errorCode] ? <p className="pronunciation-word-note"><Icon name="lightbulb" size={20} />{wordNotes[word.errorCode]}</p> : null}
+        {word.phonemes.length ? <><p className="pronunciation-ipa-label">Âm IPA</p><ul className="pronunciation-phonemes" aria-label={`Điểm âm IPA của ${word.word}`}>{word.phonemes.map((sound, soundIndex) =>
+          <li key={soundIndex}><span lang="en">/{sound.expectedIpa}/</span><span>{scoreLabel(sound.accuracy)}<small>/100</small></span></li>)}</ul></> : null}
       </li>)}
     </ol> : <p>Lượt này chưa có dữ liệu chấm theo từ.</p>}
+    </div>
   </details>
+}
+
+function scoreLabel(value: number | null) {
+  return value !== null && Number.isFinite(value) ? value.toLocaleString('vi-VN', { maximumFractionDigits: 1 }) : '—'
+}
+
+function PronunciationScoreSummary({ result }: { result: Pronunciation }) {
+  return <dl className="pronunciation-score-summary" aria-label="Điểm phát âm của lượt nói">
+    {([['Tổng điểm', result.overall], ['Chính xác', result.accuracy], ['Trôi chảy', result.fluency]] as const).map(([label, value]) =>
+      <div key={label}><dt>{label}</dt><dd>{scoreLabel(value)}{value !== null && <small>/100</small>}</dd></div>)}
+  </dl>
 }
 
 function pronunciationScores(result: Pronunciation) {
@@ -51,13 +65,25 @@ function pronunciationScores(result: Pronunciation) {
   ].filter(Boolean).join(' · ')
 }
 
+function pronunciationPending(result: Pronunciation) {
+  return ['PENDING_PREPARATION', 'PENDING', 'RUNNING'].includes(result.status)
+}
+
 function pronunciationStatus(result: Pronunciation) {
-  if (result.status === 'PENDING' || result.status === 'RUNNING') return 'Đang chấm phát âm…'
+  if (pronunciationPending(result)) return 'Đang chấm phát âm. Bạn có thể tiếp tục hội thoại.'
+  if (result.status === 'NOT_RECORDED') return 'Chưa có thông tin chấm phát âm cho lượt này.'
   if (result.status === 'INSUFFICIENT_EVIDENCE') return 'Azure chưa nhận được đủ tiếng nói để chấm. Hãy thử ở lượt tiếp theo.'
   switch (result.errorCode) {
     case 'AZURE_QUOTA': return 'Đã chạm hạn mức chấm phát âm. Hãy thử sau.'
+    case 'TOO_LONG': return 'Bản ghi vượt giới hạn chấm phát âm 30 giây.'
+    case 'AUDIO_EXPIRED': return 'Bản ghi đã hết hạn để chấm phát âm.'
+    case 'ASSESSMENT_DISABLED': return 'Chấm phát âm đang tắt hoặc chưa khả dụng.'
+    case 'ASSESSMENT_NOT_REQUESTED': return 'Lượt này chưa yêu cầu chấm phát âm.'
+    case 'PREPARATION_FAILED':
+    case 'ASSESSMENT_UNAVAILABLE': return 'Chưa thể chuẩn bị lượt chấm phát âm.'
+    case 'AUDIO_MISSING':
     case 'AUDIO_UNAVAILABLE':
-    case 'PROCESSING_EXPIRED': return 'Bản ghi không còn khả dụng để chấm. Bạn có thể thu mới ở lượt tiếp theo.'
+      return 'Không tìm thấy bản ghi để chấm phát âm.'
     case 'AZURE_INVALID_RESULT': return 'Azure trả kết quả chấm thiếu hoặc sai định dạng.'
     case 'AZURE_REJECTED':
     case 'AZURE_SDK_UNAVAILABLE':
@@ -71,7 +97,7 @@ type Practice = {
   pronunciationAvailable: boolean
   messages: { id: string; sender: string; content: string; pronunciation?: Pronunciation | null }[]
   turns: { clientRequestId: string; requestId: string; turnNo: number; status: string }[]
-  operation: Operation | null; hint: string | null; hintAlreadyConsumed: boolean
+  operation: Operation | null; hint: Hint | null
 }
 
 function practice(value: unknown): Practice {
@@ -96,23 +122,38 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   const [pending, setPending] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [draft, setDraft] = useState('')
-  const [hint, setHint] = useState('')
   const [ack, setAck] = useState(false)
+  const [hintAck, setHintAck] = useState<string | null>(null)
   const [voiceBusy, setVoiceBusy] = useState(false)
   const [explainBusy, setExplainBusy] = useState(false)
   const [capturing, setCapturing] = useState(false)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
+  const [following, setFollowing] = useState(true)
   const keyboardField = useRef<HTMLTextAreaElement>(null)
+  const sending = useRef(false)
+  const transcript = useRef<HTMLOListElement>(null)
+  const followMessages = useRef(true)
   const speech = useSpeech()
   const draftKey = useRef<{ text: string; id: string } | null>(null)
-  const hintKey = useRef<string | null>(null)
+  const hintKey = useRef<{ messageId: string; clientRequestId: string } | null>(null)
   const busy = data?.operation?.status === 'RUNNING' || data?.operation?.status === 'PENDING'
 
-  const scoring = data?.messages.some(line => line.pronunciation?.status === 'PENDING' || line.pronunciation?.status === 'RUNNING') ?? false
+  const assessments = data?.messages.flatMap(line => line.pronunciation ? [line.pronunciation] : []) ?? []
+  const scoringCount = assessments.filter(pronunciationPending).length
+  const scoring = scoringCount > 0
+  useEffect(() => {
+    if (followMessages.current && transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
+  }, [data?.messages.length])
   const scored = data?.messages.flatMap(line => {
     const scores = line.pronunciation?.status === 'SUCCEEDED' ? pronunciationScores(line.pronunciation) : ''
-    return scores ? [{ id: line.id, content: line.content, scores }] : []
+    return scores && line.pronunciation ? [{ id: line.id, content: line.content, result: line.pronunciation }] : []
   }) ?? []
+  const missingScores = new Map<string, number>()
+  for (const assessment of assessments) {
+    if (pronunciationPending(assessment) || (assessment.status === 'SUCCEEDED' && pronunciationScores(assessment))) continue
+    const reason = pronunciationStatus(assessment)
+    missingScores.set(reason, (missingScores.get(reason) ?? 0) + 1)
+  }
 
   useEffect(() => {
     if (keyboardOpen) keyboardField.current?.focus()
@@ -141,8 +182,6 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
     try {
       const next = practice(await mutateJson(`practice-sessions/${id}/${path}`, body))
       setData(next)
-      if (next.hint) setHint(next.hint)
-      if (next.hintAlreadyConsumed) setHint(previous => previous || 'Gợi ý trước đã được tạo. Bạn có thể yêu cầu gợi ý mới.')
       return next
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
@@ -154,26 +193,34 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const text = draft.trim()
-    if (!canSend || voiceBusy || capturing || !text) return
+    if (!canSend || voiceBusy || capturing || !text || sending.current) return
     if (draftKey.current?.text !== text) draftKey.current = { text, id: crypto.randomUUID() }
     const key = draftKey.current.id
-    const next = await action('turns', 'Đang gửi câu và chờ AI…', { content: text, clientRequestId: key })
+    sending.current = true
+    const next = await action('turns', 'Đang gửi câu và chờ phản hồi…', { content: text, clientRequestId: key }).finally(() => { sending.current = false })
     if (next?.turns.some(turn => turn.clientRequestId === key)) {
-      setDraft(''); setHint(''); setKeyboardOpen(false); draftKey.current = null
+      setDraft(''); setKeyboardOpen(false); draftKey.current = null
     }
   }
 
-  async function getHint() {
-    hintKey.current ??= crypto.randomUUID()
-    setHint('')
-    const next = await action('hints', 'Đang chờ gợi ý…', { clientRequestId: hintKey.current })
-    if (next) hintKey.current = null
+  async function getHint(messageId: string) {
+    if (pending) return
+    if (hintKey.current?.messageId !== messageId) hintKey.current = { messageId, clientRequestId: crypto.randomUUID() }
+    setError(''); setPending('Đang chờ gợi ý…')
+    try {
+      const result = await mutateJson(`practice-sessions/${id}/hints`, hintKey.current) as Hint
+      setData(current => current && current.messages.filter(line => line.sender === 'ASSISTANT').at(-1)?.id === result.messageId
+        ? { ...current, hint: result } : current)
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
+      else setError(failure instanceof Error ? failure.message : 'Không tải được gợi ý.')
+    } finally { setPending('') }
   }
 
   const assistantMessages = data?.messages.filter(line => line.sender === 'ASSISTANT') ?? []
   const listenFirst = data?.status === 'ACTIVE' && data.mode === 'VOICE'
   const announcement = <p role="status" aria-atomic="true" className="practice-new-line">
-    {listenFirst && assistantMessages.length ? `Có câu AI mới · Câu ${assistantMessages.length}` : ''}
+    {listenFirst && assistantMessages.length ? `Có lời người đối thoại · Câu ${assistantMessages.length}` : ''}
   </p>
   if (!data) return <section className="practice-chat">{announcement}{error ? <><p role="alert">{error}</p><button onClick={() => { setError(''); setRefresh(r => r + 1) }}>Tải lại</button></> : <p role="status">Đang tải buổi luyện…</p>}</section>
   const operation = data.operation
@@ -185,6 +232,9 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   const canSend = active && !busy && !pending && !explainBusy && opening?.status === 'SUCCEEDED' &&
     latest?.status !== 'FAILED' && data.learnerTurns < data.maxLearnerTurns && operation?.status !== 'UNKNOWN'
   const canHint = canSend
+  const hint = data.hint
+  const latestAssistantId = assistantMessages.at(-1)?.id
+  const hintAcknowledged = hintAck === hint?.operationId
 
   return <section className="practice-chat" aria-labelledby="practice-title">
     {announcement}
@@ -196,27 +246,36 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
       <div className="practice-goal"><h3><Icon name="target" size={20} />Mục tiêu</h3><p>{data.communicationGoal}</p></div>
       <details><summary>Bối cảnh tình huống</summary><p>{data.contextDescription}</p></details>
     </aside><div className="practice-main">
-    <ol className="practice-transcript" aria-label="Tin nhắn hội thoại">
+    <header className="practice-thread-heading"><h2><Icon name="conversation" size={20} />Cuộc trò chuyện</h2><span className={`practice-thread-status${active ? ' is-active' : ''}`}>{active ? 'Đang luyện tập' : data.status === 'COMPLETED' ? 'Đã hoàn thành' : 'Đã đóng'}</span></header>
+    <ol ref={transcript} className="practice-transcript" aria-label="Tin nhắn hội thoại" tabIndex={0} onScroll={event => {
+      const element = event.currentTarget
+      followMessages.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80
+      setFollowing(followMessages.current)
+    }}>
       {data.messages.map(line => line.sender === 'LEARNER'
         ? <li key={line.id} className="practice-learner"><strong className="practice-speaker">Bạn</strong><p lang="en">{line.content}</p>
-            {line.pronunciation ? <p>{line.pronunciation.status === 'SUCCEEDED'
-              ? pronunciationScores(line.pronunciation) || 'Chưa đủ dữ liệu chấm'
-              : pronunciationStatus(line.pronunciation)}</p> : null}
+            {line.pronunciation ? line.pronunciation.status === 'SUCCEEDED'
+              ? <PronunciationScoreSummary result={line.pronunciation} />
+              : <p>{pronunciationStatus(line.pronunciation)}</p> : null}
             {line.pronunciation?.status === 'SUCCEEDED'
               ? <PronunciationDetails result={line.pronunciation} /> : null}
           </li>
-        : <AssistantMessage key={line.id} id={line.id} content={line.content} role={data.aiRole}
+        : <AssistantMessage key={line.id} id={line.id} sessionId={id} content={line.content} role={data.aiRole}
           index={assistantMessages.indexOf(line) + 1} listenFirst={listenFirst} capturing={capturing} speech={speech}>
           {active && assistantMessages.at(-1)?.id === line.id ? <MessageExplanation sessionId={id} messageId={line.id}
             disabled={busy || Boolean(pending) || voiceBusy || capturing}
             onBusy={setExplainBusy} onSessionExpired={onSessionExpired} /> : null}
         </AssistantMessage>)}
     </ol>
-    {audioUnavailable ? <p role="status">{speech.speechError || 'Trình duyệt chưa hỗ trợ nghe câu AI.'}
+    {!following ? <div className="practice-scroll-actions"><button type="button" onClick={() => {
+      if (transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
+      followMessages.current = true; setFollowing(true); transcript.current?.focus({ preventScroll: true })
+    }}>Về tin mới nhất<Icon name="chevron" size={20} /></button></div> : null}
+    {audioUnavailable ? <p className="practice-audio-notice" role="status">{speech.speechError || 'Trình duyệt chưa hỗ trợ phát giọng đọc.'}
       {listenFirst ? ' Bạn có thể mở phụ đề trên từng câu.' : ' Bạn có thể đọc câu trả lời trên màn hình.'}</p> : null}
     {error ? <p role="alert" className="form-error">{error}</p> : null}
-    {pending || busy ? <p className="practice-processing" role="status">{pending || 'AI đang xử lý…'}</p> : null}
-    {active && needsAction && operation && !busy ? <div className="notice">
+    {pending || busy ? <p className="practice-processing" role="status"><Icon name="conversation" size={20} />{pending || 'Đang chuẩn bị phản hồi…'}</p> : null}
+    {active && needsAction && operation && operation.task !== 'HINT' && !busy ? <div className="notice">
       <p>{operation.status === 'UNKNOWN' ? 'Chưa biết Gemini đã xử lý yêu cầu trước hay chưa. Gọi lại có thể dùng thêm hạn mức AI.' : operationError(operation.errorCode)}</p>
       {operation.retryable && operation.status === 'UNKNOWN' ? <label><input type="checkbox" checked={ack} onChange={event => setAck(event.target.checked)} /> Tôi đồng ý gọi lại</label> : null}
       {operation.retryable ? <button disabled={Boolean(pending) || operation.status === 'UNKNOWN' && !ack}
@@ -224,39 +283,59 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
       {operation.id !== opening?.requestId ? <button disabled={Boolean(pending)}
         onClick={() => void action(`operations/${operation.id}/skip`, 'Đang bỏ qua…')}>Bỏ qua phản hồi</button> : null}
     </div> : null}
-    {hint ? <aside className="notice practice-hint" role="status"><strong><Icon name="lightbulb" size={20} />Gợi ý khi bí câu</strong><p lang="en">{hint}</p></aside> : null}
+    {active && hint?.hint && <aside className="notice practice-hint" role="status"><strong><Icon name="lightbulb" size={20} />Gợi ý khi bí câu</strong><p lang="en">{hint.hint}</p></aside>}
+    {active && hint && (hint.status === 'FAILED' || hint.status === 'UNKNOWN') && <aside className="notice practice-hint">
+      <p role="status">{hint.status === 'UNKNOWN' ? 'Chưa rõ kết quả lần xin gợi ý trước. Gọi lại có thể dùng thêm hạn mức.'
+        : operationError(hint.errorCode)}</p>
+      {hint.retryable && hint.status === 'UNKNOWN' && <label><input type="checkbox" checked={hintAcknowledged}
+        onChange={event => setHintAck(event.target.checked ? hint.operationId : null)} /> Tôi đồng ý gọi lại để xin gợi ý</label>}
+      {hint.retryable && hint.operationId && <button type="button"
+        disabled={!canHint || voiceBusy || capturing || (hint.status === 'UNKNOWN' && !hintAcknowledged)}
+        onClick={() => { void action(`operations/${hint.operationId}/retry`, 'Đang thử tạo gợi ý…',
+          { acknowledgeUnknown: hintAcknowledged }).then(() => setHintAck(null)) }}>Thử lại gợi ý</button>}
+    </aside>}
     {active ? <>
       {listenFirst ? <VoiceTurn key={id} sessionId={id} pronunciationAvailable={data.pronunciationAvailable} disabled={!canSend || keyboardOpen}
         onSessionExpired={onSessionExpired} onBusy={setVoiceBusy} onRecording={speech.stop}
         onCapture={setCapturing} onUseKeyboard={() => setKeyboardOpen(true)}
-        onConfirmed={next => { setData(practice(next)); setHint(''); setKeyboardOpen(false) }} /> : null}
+        onConfirmed={next => { setData(practice(next)); setKeyboardOpen(false) }} /> : null}
       {listenFirst && !keyboardOpen ? <button type="button" className="practice-keyboard" disabled={capturing || voiceBusy}
         onClick={() => setKeyboardOpen(true)}>Nhập câu trả lời bằng bàn phím</button> : null}
       {!listenFirst || keyboardOpen ? <form className="practice-composer" onSubmit={event => void send(event)}>
-        <div className="form-field"><label htmlFor="practice-message">Câu tiếng Anh của bạn</label>
+        <div className="form-field"><label className="sr-only" htmlFor="practice-message">Câu tiếng Anh của bạn</label>
           <textarea id="practice-message" ref={keyboardField} value={draft} onChange={event => setDraft(event.target.value)}
-            disabled={Boolean(pending)} maxLength={1000} rows={3} lang="en" placeholder="Viết câu trả lời của bạn…" required />
+            disabled={Boolean(pending)} maxLength={1000} rows={2} lang="en" placeholder="Viết câu trả lời của bạn…" required onKeyDown={event => {
+              if (event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229) {
+                event.preventDefault()
+                event.currentTarget.form?.requestSubmit()
+              }
+            }} />
         </div>
-        <div className="actions"><button className="button-primary" disabled={!canSend || voiceBusy || capturing || !draft.trim()}><Icon name="send" size={20} />Gửi câu</button>
-          {listenFirst ? <button type="button" disabled={Boolean(pending)} onClick={() => setKeyboardOpen(false)}>Đóng ô gõ</button> : null}
+        <div className="actions"><button className="button-primary practice-icon-button" title="Gửi tin nhắn" aria-label="Gửi tin nhắn" disabled={!canSend || voiceBusy || capturing || !draft.trim()}><Icon name="send" size={20} /></button>
+          {listenFirst ? <button className="practice-icon-button" type="button" title="Đóng ô gõ" aria-label="Đóng ô gõ" disabled={Boolean(pending)} onClick={() => setKeyboardOpen(false)}><Icon name="close" size={20} /></button> : null}
         </div>
       </form> : null}
       <div className="actions practice-session-actions">
-        <button type="button" disabled={!canHint || voiceBusy || capturing} onClick={() => void getHint()}><Icon name="lightbulb" size={20} />Xin gợi ý</button>
+        {latestAssistantId && (!hint || hint.status === 'NOT_STARTED') && <button type="button" disabled={!canHint || voiceBusy || capturing}
+          onClick={() => void getHint(latestAssistantId)}><Icon name="lightbulb" size={20} />Xin gợi ý</button>}
         <button type="button" disabled={Boolean(pending) || busy || voiceBusy || explainBusy}
           onClick={() => { speech.stop(); void action('finish', 'Đang kết thúc…') }}>Kết thúc buổi</button>
-        <button className="button-quiet" type="button" disabled={Boolean(pending)} onClick={() => { setError(''); setRefresh(r => r + 1) }}>Tải lại trạng thái</button>
+        <button className="button-quiet practice-icon-button" type="button" title="Tải lại trạng thái" aria-label="Tải lại trạng thái" disabled={Boolean(pending)} onClick={() => { setError(''); setRefresh(r => r + 1) }}><Icon name="history" size={20} /></button>
       </div>
       {data.learnerTurns >= data.maxLearnerTurns ? <p>Đã đủ 20 lượt. Bạn có thể kết thúc buổi.</p> : null}
     </> : <p role="status" className="notice">{data.status === 'COMPLETED' ? 'Đã hoàn thành buổi luyện.' :
       'Buổi luyện đã đóng. Để hoàn thành, cần ít nhất một lượt bạn gửi câu và AI phản hồi thành công. Bạn vẫn có thể xem lại hội thoại đã lưu.'}</p>}
     </div></div>
-    {data.status === 'COMPLETED' && (scored.length > 0 || scoring) ? <section aria-label="Tổng kết phát âm">
-      <h2>Phát âm</h2>
-      {scoring ? <p role="status">Một số lượt vẫn đang được chấm.</p> : null}
-      <p>{scored.length} lượt có điểm phát âm.</p>
-      {scored.length ? <ol>{scored.map(line => <li key={line.id}><span lang="en">{line.content}</span> · {line.scores}</li>)}</ol> : null}
+    {!active && assessments.length > 0 ? <section className="practice-pronunciation-review" aria-labelledby="pronunciation-review-title">
+      <header className="practice-review-heading"><Icon name="microphone" size={24} /><div><h2 id="pronunciation-review-title">Phát âm</h2><p>{scored.length} lượt có điểm · {scoringCount} đang chấm · {assessments.length - scored.length - scoringCount} thiếu điểm</p></div></header>
+      {missingScores.size > 0 && <ul aria-label="Lý do thiếu điểm">{[...missingScores].map(([reason, count]) =>
+        <li key={reason}>{count} lượt · {reason}</li>)}</ul>}
+      {scored.length ? <ol className="practice-scored-turns">{scored.map((line, index) => <li key={line.id}>
+        <div className="practice-scored-content"><h3>Câu đã chấm {index + 1}</h3><p lang="en">{line.content}</p></div>
+        <PronunciationScoreSummary result={line.result} />
+        <PronunciationDetails result={line.result} />
+      </li>)}</ol> : null}
     </section> : null}
-    {data.status === 'COMPLETED' ? <SessionFeedback id={id} onSessionExpired={onSessionExpired} /> : null}
+    {data.status === 'COMPLETED' ? <SessionFeedback id={id} messages={data.messages} speech={speech} onSessionExpired={onSessionExpired} /> : null}
   </section>
 }
