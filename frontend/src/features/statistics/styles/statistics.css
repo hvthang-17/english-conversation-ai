@@ -1,39 +1,131 @@
 @import '../../../shared/styles/learning-content.css';
 
-.learning-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); margin: 0 0 32px; padding: 24px 0; }
-.learning-metrics > div { padding: 4px 24px; border-right: 1px solid var(--border); }
-.learning-metrics > div:last-child { border: 0; }
-.learning-metrics dt { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: .875rem; }
+.learning-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 24px; padding: 0; }
+.learning-metrics > div { padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); }
+.stats-page > .learning-metrics > div:nth-child(1) { background: var(--success-soft); border-color: #badbcc; }
+.stats-page > .learning-metrics > div:nth-child(2) { background: #edf3ff; border-color: #c8d8f2; }
+.stats-page > .learning-metrics > div:nth-child(3) { background: var(--warning-soft); border-color: #e8d8ab; }
+.learning-metrics dt { display: flex; align-items: center; gap: 8px; color: var(--text-muted); font-size: var(--font-size-meta); }
 .learning-metrics dt .icon { color: var(--primary); }
 .learning-metrics dd { margin: 16px 0 0; font-size: 2.25rem; letter-spacing: -.04em; font-weight: 600; }
 .stats-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.stats-progress-content { display: grid; gap: 24px; }
+.stats-progress-columns { align-items: stretch; }
+.stats-column { display: grid; gap: 24px; align-content: start; min-width: 0; }
+.stats-progress-columns > .stats-column:first-child { align-content: stretch; }
+.stats-column > .stats-section { min-height: 0; }
 .stats-section { padding: 24px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-panel); min-width: 0; }
-.stats-section h2 { font-size: 1.25rem; line-height: 1.4; }
+.stats-section h2 { display: flex; align-items: center; gap: 10px; font-size: 1.125rem; line-height: 1.4; margin: 0 0 16px; }
+.stats-section h2 .icon { color: var(--primary); flex: none; }
 .activity-days, .stat-rows, .recommendation-list { list-style: none; padding: 0; margin: 20px 0 0; }
-.activity-days li { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: .875rem; margin-bottom: 14px; }
+.activity-days li { display: grid; grid-template-columns: minmax(80px, auto) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: var(--font-size-meta); margin-bottom: 14px; }
 .activity-days li > span { text-align: right; color: var(--text-muted); }
 .activity-days meter { width: 100%; height: 16px; accent-color: var(--primary); }
 .activity-days meter::-webkit-meter-bar { background: var(--primary-soft); border: 0; }
 .activity-days meter::-webkit-meter-optimum-value { background: var(--primary); }
 .activity-days meter::-moz-meter-bar { background: var(--primary); }
-.stat-rows li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding: 14px 0; font-size: .875rem; }
+.stat-rows li { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding: 14px 0; font-size: var(--font-size-meta); }
 .stat-rows li:first-child { padding-top: 0; }
 .stat-rows li:last-child { border: 0; padding-bottom: 0; }
 .stat-rows li > span { color: var(--text-muted); }
 .recommendation-list li { padding: 16px 0; border-bottom: 1px solid var(--border); }
 .recommendation-list li:first-child { padding-top: 0; }
 .recommendation-list li:last-child { border: 0; padding-bottom: 0; }
-.recommendation-list a { font-size: .875rem; font-weight: 600; margin-left: 10px; }
-.recommendation-list p { font-size: .875rem; color: var(--text-muted); margin: 8px 0 0; }
+.recommendation-list a { font-size: var(--font-size-meta); font-weight: 600; margin-left: 10px; }
+.recommendation-list p { font-size: var(--font-size-meta); color: var(--text-muted); margin: 8px 0 0; }
+.stats-page { overflow-wrap: anywhere; }
+.stats-progress { margin-bottom: 40px; }
+.stats-progress-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 24px; margin-bottom: 24px; }
+.stats-daily-goal { display: flex; align-items: center; gap: 24px; padding: 28px; background: var(--primary); color: white; border: 1px solid var(--primary); border-radius: var(--radius-panel); min-width: 0; }
+.stats-daily-goal h2 { font-size: 1.125rem; margin: 0 0 12px; }
+.stats-daily-goal p { margin: 0; color: #e0f0f4; font-size: var(--font-size-meta); }
+.stats-daily-goal a { display: inline-flex; align-items: center; min-height: 44px; color: white; text-decoration: underline; font-size: var(--font-size-meta); }
+.stats-daily-goal a:focus-visible { outline-color: white; }
+.stats-daily-goal .stats-goal-value { color: white; font-size: 2rem; font-weight: 600; font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+.stats-goal-value span { font-size: 1rem; font-weight: 400; }
+.stats-daily-goal .stats-goal-met { color: white; margin-top: 8px; font-weight: 600; }
+.stats-goal-ring { width: 128px; height: 128px; flex: 0 0 128px; display: grid; place-items: center; }
+.stats-goal-ring svg, .stats-goal-ring strong { grid-area: 1 / 1; }
+.stats-goal-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.stats-goal-ring circle { fill: none; stroke-width: 9; }
+.stats-ring-track { stroke: #3e8290; }
+.stats-ring-value { stroke: #a2e6d4; stroke-linecap: round; }
+.stats-goal-ring strong { font-size: 1.5rem; color: white; font-variant-numeric: tabular-nums; }
+.stats-progress-overview .learning-metrics { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stats-progress-overview .learning-metrics > div { border: 0; padding: 16px; }
+.stats-progress-overview .learning-metrics > div:first-child { grid-column: span 2; background: #edf3ff; color: #244e83; }
+.learning-metrics dd small { font-size: var(--font-size-meta); font-weight: 400; letter-spacing: normal; }
+.stats-progress-overview .learning-metrics dd { font-size: 1.5rem; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.stats-section-wide { grid-column: 1 / -1; }
+.stats-section > h3 { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--border); }
+.stats-group-heading { margin: 0 0 24px; padding-top: 32px; border-top: 1px solid var(--border); }
+.stats-group-heading h2 { margin: 0 0 8px; }
+.stats-group-heading p { margin: 0; color: var(--text-muted); font-size: var(--font-size-meta); }
+.stats-chart-unit { color: var(--text-muted); font-size: var(--font-size-meta); margin: 0 0 16px; }
+.stats-chart-summary { display: flex; flex-wrap: wrap; gap: 12px 40px; padding: 0 0 16px; margin: 16px 0 8px; border-bottom: 1px solid var(--border); }
+.stats-chart-summary dt { color: var(--text-muted); font-size: var(--font-size-meta); }
+.stats-chart-summary dd { margin: 4px 0 0; font-size: 1.375rem; font-weight: 600; color: var(--primary); font-variant-numeric: tabular-nums; }
+.stats-chart-summary dd span { font-size: var(--font-size-meta); font-weight: 400; }
+.stats-chart-scroll { overflow-x: auto; padding: 8px 4px 12px; }
+.stats-day-chart { display: flex; gap: 12px; list-style: none; margin: 0; padding: 0; min-width: min-content; }
+.stats-day-chart > li { flex: 1 0 38px; min-width: 38px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: var(--font-size-meta); font-variant-numeric: tabular-nums; }
+.stats-bar-value { color: var(--text); font-weight: 600; white-space: nowrap; }
+.stats-bar-track { display: flex; align-items: flex-end; width: 100%; max-width: 36px; height: 144px; background: var(--surface-muted); border-radius: 4px 4px 0 0; border-bottom: 1px solid var(--control-border); }
+.stats-bar-track > span { display: block; width: 100%; background: #397ca0; border-radius: 4px 4px 0 0; }
+.stats-day-peak .stats-bar-track > span { background: var(--primary); }
+.stats-day-chart time { color: var(--text-muted); white-space: nowrap; }
+.stats-chart-data { border-top: 1px solid var(--border); margin-top: 8px; }
+.stats-chart-data summary, .stats-section > details > summary { min-height: 44px; padding-block: 12px; color: var(--primary); cursor: pointer; font-size: var(--font-size-meta); font-weight: 600; }
+.stats-chart-data .stat-rows { margin-top: 12px; }
+.stats-level-filter { display: flex; align-items: center; gap: 12px; font-size: var(--font-size-meta); color: var(--text-muted); margin-bottom: 20px; }
+.stats-level-filter select { width: 100px; }
+.stats-topic-progress li, .stats-error-bars li { gap: 8px 16px; }
+.stats-topic-progress progress, .stats-error-track { flex-basis: 100%; width: 100%; height: 10px; border: 0; border-radius: 4px; overflow: hidden; background: var(--primary-soft); }
+.stats-topic-progress progress { accent-color: var(--primary); }
+.stats-topic-progress progress::-webkit-progress-bar { background: var(--primary-soft); }
+.stats-topic-progress progress::-webkit-progress-value { background: var(--primary); }
+.stats-topic-progress progress::-moz-progress-bar { background: var(--primary); }
+.stats-error-track > span { display: block; height: 100%; background: var(--warning); border-radius: 4px; }
+.stats-badges { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; padding: 0; margin: 0; }
+.stats-badges li { padding: 8px 12px; border: 1px solid #e8d8ab; border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); font-weight: 600; font-size: var(--font-size-meta); }
+.stats-practice-focus { border-left: 3px solid var(--warning); }
+.stats-score-layout { align-items: start; }
+.stats-score-section { border-top: 3px solid var(--primary); }
+.stats-score-section:last-child { border-top-color: #397ca0; }
+.stats-score-group { border-top: 1px solid var(--border); }
+.stats-score-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.stats-score-group > summary::before { content: '›'; flex: none; font-size: 1.25rem; }
+.stats-score-group[open] > summary::before { transform: rotate(90deg); }
+.stats-score-group > summary > span:first-of-type { flex: 1; }
+.stats-result-count { flex: none; font-size: var(--font-size-caption); font-weight: 400; border-radius: 6px; background: var(--primary-soft); padding: 4px 8px; }
+.stats-score-scroll { max-height: 280px; overflow-y: auto; overscroll-behavior: contain; padding-inline: 4px 12px; scrollbar-gutter: stable; }
+.stats-score-scroll li { flex-wrap: nowrap; align-items: center; }
+.stats-score-scroll li > span { min-width: 0; }
+.stats-score-scroll li > strong { flex: none; color: var(--primary); font-variant-numeric: tabular-nums; }
+.stats-score-title { display: block; color: var(--text); font-weight: 500; margin-bottom: 4px; }
+.stats-score-scroll time { font-size: var(--font-size-caption); }
+.stats-score-group > p { color: var(--text-muted); font-size: var(--font-size-meta); margin-block: 8px 16px; }
+.stats-score-group .stat-rows { margin: 8px 0 20px; }
+@media (max-width: 1199px) {
+  .stats-progress-overview { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 1100px) {
   .stats-layout { grid-template-columns: 1fr; }
   .learning-metrics > div { padding-inline: 16px; }
 }
 @media (max-width: 767px) {
   .stats-section { padding: 20px; }
-  .learning-metrics { grid-template-columns: 1fr; padding: 0 20px; }
-  .learning-metrics > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 0; border: 0; border-bottom: 1px solid var(--border); }
+  .learning-metrics { grid-template-columns: 1fr; padding: 0; }
+  .learning-metrics > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px; }
   .learning-metrics dd { margin: 0; font-size: 1.75rem; }
+  .stats-daily-goal { padding: 20px 16px; gap: 16px; }
+  .stats-goal-ring { width: 96px; height: 96px; flex-basis: 96px; }
+  .stats-goal-ring strong { font-size: 1.125rem; }
+  .stats-progress-overview .learning-metrics { grid-template-columns: minmax(0, 1fr); padding: 0; }
+  .stats-progress-overview .learning-metrics > div { padding: 16px; }
+  .stats-progress-overview .learning-metrics > div:first-child { grid-column: auto; }
+  .stats-progress-overview .learning-metrics > div:last-child { border: 0; }
+  .stats-progress-overview .learning-metrics dd { margin: 0; font-size: 1.25rem; }
 }
 @media (max-width: 767px) {
   .activity-days li { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
