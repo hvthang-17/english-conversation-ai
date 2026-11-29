@@ -6,15 +6,15 @@ G6 dùng Gemini ở backend cho hội thoại, gợi ý, giải thích, chép l�
 1. Hội thoại: tình huống, vai trò, trình độ, mục tiêu, lịch sử giới hạn và câu mới → câu AI.
 2. Chép lời: audio phù hợp → văn bản để người học xem/sửa; không tự chuyển thành lượt hội thoại.
 3. Phản hồi cuối buổi: hội thoại → summary, strengths, corrections, vocabulary, nextPractice.
-4. Gợi ý HINT theo ADR 0005: bối cảnh hiện tại → gợi ý để người học tự trả lời; hiển thị tạm, không tạo lượt/tin nhắn trong transcript chính. Vẫn tính usage/quota AI.
+4. Gợi ý HINT dùng bối cảnh hiện tại để giúp người học tự trả lời. Kết quả được lưu theo câu AI trong `assistant_hints` và khôi phục qua API đọc. Kết quả nằm ngoài transcript và số lượt. Tác vụ vẫn tính usage và quota AI. [ADR 0017](../decisions/0017-persist-conversation-hints.md).
 5. Giải thích EXPLAIN: câu AI gần nhất và trình độ → cách nói tiếng Anh đơn giản và nghĩa tiếng Việt. Backend dùng JSON Schema, xác thực đầu ra và lưu theo câu trong `assistant_explanations`. Tác vụ dùng quota chung, phần giải thích nằm ngoài transcript và lịch sử gửi Gemini khi hội thoại tiếp. [Hợp đồng](../api/practice.md#giải-thích-câu-ai) · [Structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
 
-Corrections cần câu gốc, câu đề xuất, loại lỗi/đề xuất diễn đạt và giải thích. Đối chiếu ID tin của học viên thuộc chính buổi và kiểm tra đoạn trích có trong tin nguồn. Cho phép danh sách lỗi rỗng. Không suy ra điểm phát âm/CEFR từ bản chép lời.
+Corrections cần câu gốc, câu đề xuất, loại lỗi/đề xuất diễn đạt và giải thích. Đối chiếu ID tin của học viên thuộc chính buổi và kiểm tra đoạn trích có trong tin nguồn. Cho phép danh sách lỗi rỗng. Không suy ra điểm phát âm/CEFR từ bản chép lời. Prompt `practice-feedback-v3` yêu cầu `partOfSpeech` theo nghĩa trong câu ví dụ. Backend chỉ chấp nhận mã trong danh sách, có `UNKNOWN` khi không chắc chắn. [Gemini Structured Outputs](https://ai.google.dev/gemini-api/docs/structured-output).
 
 ## Đầu vào và đầu ra
 System instruction thuộc server; nội dung người dùng là dữ liệu. Không cho hội thoại thay đổi quyền truy cập, đọc secrets, gọi công cụ hoặc sửa database. Validate cấu trúc, giới hạn và kiểu dữ liệu đầu ra; không thực thi mã hoặc render HTML thô từ AI.
 
-Giới hạn tối đa 20 lượt LEARNER/buổi đã chốt tại ADR 0005; opening, HINT và retry không tính thêm. Giới hạn ký tự/token/context/usage phải cấu hình. Giới hạn audio 60 giây đã chốt cho giai đoạn giọng nói. Không tự cắt ngữ cảnh làm sai vai trò; chính sách rút gọn phải có kiểm thử.
+Giới hạn tối đa 20 lượt LEARNER/buổi đã chốt tại ADR 0005; opening, HINT và retry không tính thêm. Giới hạn ký tự/token/context/usage phải cấu hình. Giới hạn bản ghi và chấm phát âm trong hội thoại VOICE là 30 giây theo ADR 0016. Không tự cắt ngữ cảnh làm sai vai trò; chính sách rút gọn phải có kiểm thử.
 
 ## Lỗi và chi phí
 Timeout và retry có giới hạn; không retry lỗi đầu vào/xác thực. Xử lý 429 theo hướng dẫn dịch vụ, tránh vòng lặp gọi mất phí. RequestId/idempotency do ứng dụng quản lý; không giả định nhà cung cấp chống trùng. Không ghi thành công khi chưa có kết quả hợp lệ.
@@ -40,7 +40,7 @@ G6 gửi WAV đã xác minh bằng inlineData trong generateContent. Tác vụ T
 
 Các liên kết là điểm tra cứu; chưa xác minh model/giá cụ thể cho runtime của dự án.
 
-G6 áp dụng hai TTL độc lập cho audio và bản chép nháp, thông báo xử lý ngoài hệ thống và kiểm tra giới hạn bản ghi 60 giây. Matrix thiết bị, purge log và backup được theo dõi trong [chính sách dữ liệu và trình duyệt](../product/data-and-browser-proposal.md). Không lấy TTL local làm cam kết retention Google. Lần phase0 hiện tại chỉ chuẩn bị offline theo yêu cầu, không gọi API thật; xem [bản thử và hướng dẫn key](../development/phase0/gemini.md). Các kết quả chép lời và nhận xét thật cần ghi riêng sau khi chạy.
+G6 áp dụng hai TTL độc lập cho audio và bản chép nháp, thông báo xử lý ngoài hệ thống và kiểm tra giới hạn 30 giây cho bản ghi VOICE mới. Matrix thiết bị, purge log và backup được theo dõi trong [chính sách dữ liệu và trình duyệt](../product/data-and-browser-proposal.md). Không lấy TTL local làm cam kết retention Google. Lần phase0 hiện tại chỉ chuẩn bị offline theo yêu cầu, không gọi API thật; xem [bản thử và hướng dẫn key](../development/phase0/gemini.md). Các kết quả chép lời và nhận xét thật cần ghi riêng sau khi chạy.
 
 ## G6 chép lời và chấm phát âm
 

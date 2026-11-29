@@ -33,6 +33,10 @@ Truy vấn danh sách phải phân trang, giới hạn size và thứ tự ổn 
 P3 triển khai API buổi luyện, snapshot, lượt văn bản và HINT. Xem [hợp đồng API](../api/practice.md) và [Kế hoạch G6](../development/full-system-implementation-plan.md#g6--luyện-hội-thoại-với-ai).
 Lưu yêu cầu với định danh chống trùng và trạng thái trong transaction ngắn; gọi Gemini ngoài transaction; lưu kết quả bằng transaction ngắn tiếp theo. Không giữ khóa DB hoặc connection chờ dịch vụ ngoài.
 
+Bước reservation thuộc `ai/service/AiAdmissionService`: giữ GET_LOCK MySQL theo database đến khi transaction READ_COMMITTED hoàn tất, rồi nhả trước provider. BR-14 dùng cùng connection đã bind của transaction cho named lock và SQL nghiệp vụ; afterCompletion nhả khóa sau commit/rollback, trước khi manager trả connection vào pool. Không gọi reserve trong transaction có sẵn hoặc với manager bind datasource khác. HMAC thuần từ đầu vào được chuẩn bị trước reserve; snapshot, replay/idempotency, owner → session, quota và claim vẫn nằm trong vùng nguyên tử. [ADR 0023](../decisions/0023-admission-transaction-connection.md) ghi ranh giới và ngân sách pool, [báo cáo BR-14](../development/backend-refactoring/evidence/br14-admission.md) so workload trước/sau; không coi giảm connection là đã bỏ serialization toàn schema.
+
+`conversation/repository/PracticeRepository` sở hữu projection tin nhắn/session/snapshot, khóa session theo owner và persistence lượt; PracticeScenarioRepository, VoiceDraftRepository, AssistantHelpRepository, AiWorkRepository và FeedbackStore sở hữu phần dữ liệu tương ứng theo [BR-04](../development/backend-refactoring/evidence/br04-conversation-persistence.md). AiRequestCoordinator quản lý reserve/claim/provider/completion; PracticeSessionService điều phối lifecycle/lượt, VoiceDraftService/FeedbackService/HintService/ExplanationService sở hữu luồng tác vụ. PracticeService giữ adapter tương thích. Các service nhận record/scalar từ repository; provider ngoài transaction và completion khóa/kiểm trạng thái để loại kết quả muộn.
+
 Mỗi buổi chỉ xử lý một lượt đang chờ theo thiết kế ban đầu; cần kiểm soát cạnh tranh ở backend, không chỉ disable nút. Retry phải phân biệt yêu cầu đã hoàn tất, đang chạy và thất bại. Chính sách lưu tin nhắn chờ phải được thiết kế cùng CHAT-01.
 
 ## Kiểm thử
@@ -75,3 +79,37 @@ Scheduler tạo delivery duy nhất theo (schedule_id, scheduled_for UTC); worke
 Lời nhắc hết hạn sau 30 phút kể từ giờ dự kiến; thử tối đa 3 lần (sau 1 và 5 phút), không vượt hạn. Khi restart chỉ xử lý lần còn trong cửa sổ, bỏ lần cũ. Lease hết hạn sau crash cần đối soát; SMTP có thể nhận thư trước khi ứng dụng ghi SENT, nên có khả năng trùng khi kết quả không rõ, không cam kết exactly-once. SENT nghĩa SMTP chấp nhận, không bảo đảm inbox. Lưu mã lỗi phân loại, không lưu nguyên văn phản hồi chứa dữ liệu cá nhân.
 
 Mail đặt lại mật khẩu cần payload chứa token gốc trong thời gian gửi: dùng outbox mã hóa bằng khóa môi trường tách DB, không lưu token rõ. Xóa payload sau thành công/hết hạn/hủy, giới hạn retry theo TTL token. Khóa không nằm trong Git/log/backup DB; cần hướng dẫn rotation trước vận hành. Job phải kiểm tra token còn hiệu lực trước gửi. Không dùng bảng token băm làm nguồn dựng lại liên kết.
+
+## Coordinator Gemini (BR-05)
+
+`ai/service/AiRequestCoordinator` quản lý request/attempt dùng chung: reserve qua AiAdmissionService, quota trước prompt/claim, gọi TextProvider ngoài transaction, completion fencing theo RUNNING/attempt, lease và usage/cost. Callback ở nghiệp vụ kiểm tra/khóa owner/session trước callback ghi; lưu kết quả riêng cho CHAT, HINT, EXPLAIN, FEEDBACK và TRANSCRIPTION. Không chuyển Azure pronunciation/TTS sang coordinator. Hợp đồng và lý do tại [ADR 0019](../decisions/0019-gemini-request-coordinator.md); bằng chứng tại [BR-05](../development/backend-refactoring/evidence/br05-ai-request-coordinator.md). Các service theo tác vụ BR-06 và đánh giá admission BR-13 vẫn mở.
+
+## Service theo tác vụ (BR-06)
+
+VoiceDraftService sở hữu upload/recover/confirm/discard và cleanup audio; FeedbackService sở hữu get/generate/retry/prompt và callback feedback, giữ FeedbackValidationService ngoài transaction; HintService và ExplanationService sở hữu endpoint tác vụ tương ứng. Controller gọi service sở hữu. PracticeSessionService giữ lifecycle buổi/lượt, khóa, transaction READ_COMMITTED và giới hạn 20 lượt; PracticeService là facade tương thích caller Java. Không có chiều phụ thuộc từ session service về service tác vụ/facade. Chi tiết ranh giới và hồi quy tại [BR-06](../development/backend-refactoring/evidence/br06-task-services.md). Không đổi HTTP/DTO hoặc cơ chế Azure/admission.
+
+## Quyền sở hữu thẻ và lượt ôn (BR-08)
+
+Module review sở hữu mọi đường ghi review_items/review_attempts qua ReviewRepository. ReviewService giữ quy tắc lưu bản sao hai nguồn, owner, fingerprint/replay, FLASHCARD và SPACED_REVIEW; SpacedReviewSchedule đặt cùng module. LearningService và NotebookService giữ hai adapter API/DTO cũ, chuyển dữ liệu miền qua ReviewViews. Cleanup tài khoản gọi repository review khi đã giữ khóa tài khoản; xóa dữ liệu học gọi ReviewService trong cùng transaction. SQL đọc tổng hợp ở kế hoạch/gợi ý/học liệu vẫn ở module đọc, không tạo đường ghi thẻ khác. [ADR 0020](../decisions/0020-review-data-ownership.md) ghi điều kiện tương thích legacy, thứ tự khóa và phạm vi BR-09.
+
+## Lịch sử, thống kê và xóa dữ liệu (BR-09)
+
+ConversationHistoryService/ConversationHistoryRepository sở hữu lịch sử và quy trình xóa buổi, gồm việc vô hiệu hóa request đang chạy trước xóa. Statistics chỉ đọc tổng hợp qua LearningStatisticsService/LearningStatisticsRepository; không ghi ngược conversation. LearningService giữ adapter learning/history và learning/stats với LearningData DTO cũ và điều phối xóa toàn bộ. LearningStore chỉ còn khóa owner và xóa lộ trình.
+
+Thứ tự xóa toàn bộ: khóa owner → conversation (khóa session theo id tăng dần, xóa các dữ liệu phụ thuộc) → lộ trình → tiến độ → review → bookmark → nghe → phát âm. Xóa tài khoản dùng cùng quy trình conversation khi worker đã giữ khóa owner. clearLocked dùng propagation MANDATORY, tham gia transaction của caller và không tự commit. Owner lock vẫn là tiền điều kiện của caller, không được suy ra chỉ từ annotation transaction. Completion provider tiếp tục kiểm tra owner/session/request trước ghi, không tái tạo buổi đã xóa.
+
+Mapping sở hữu: practice_sessions/messages/conversation_turns → conversation; review_items/review_attempts → review; learning_plans/learning_plan_items và điều phối xóa toàn bộ → learning; listening_attempts → listening; pronunciation_attempts → pronunciation; truy vấn tổng hợp learning/stats → statistics. Query đọc liên module không cấp quyền ghi. Xem [nghiệm thu BR-09](../development/backend-refactoring/evidence/br09-history-statistics.md).
+
+
+## Ma trận cấu hình và phương án tiếp theo (BR-10)
+
+[Ma trận profile](../development/backend-refactoring/profile-matrix.md) phân biệt điều kiện bean/route với khả năng chạy đầy đủ, Optional cleanup, provider guard và lệnh Maven/JAR. [ADR 0021](../decisions/0021-feature-configuration-plan.md) đề xuất cấu hình typed cho BR-11; chưa thay annotation/YAML/default profile. Production hiện chỉ thêm cookie Secure; không coi profile production đứng riêng là cấu hình nghiệp vụ hoàn chỉnh. Không bật dịch vụ ngoài khi chỉ có credential hoặc bỏ profile. [Bằng chứng context/security](../development/backend-refactoring/evidence/br10-profile-matrix.md).
+
+
+## Cấu hình tập trung (BR-11)
+
+FeatureProperties.Stage/FeatureSet trong config/features là nguồn điều kiện duy nhất; service/repository/controller/job dùng FeatureEnabled, không đọc profile để quyết định nghiệp vụ. YAML bootstrap/g1–g6 là adapter schema và khai báo stage tương ứng; chỉ bridge config và công cụ P0 còn đọc profile. Property stage mâu thuẫn với adapter, nhiều stage, production đơn lẻ và profile lạ bị từ chối. Không chuyển Maven run g6 thành default của JAR; JAR mặc định bootstrap đã được smoke với guard.
+
+FULL dùng dependency cleanup bắt buộc; FoundationLearningCleanupService giữ Optional theo preset và kiểm tra thiếu/thừa collaborator khi khởi tạo. Các Optional progress ở feedback/listening/pronunciation và cleanup ở account deletion biểu thị module không thuộc stage; Clock ObjectProvider dành fixture. FeatureSet cũng cung cấp capability metadata và cờ schema voice/spaced/in-app reminder. DisabledFeatureRoutes đứng trước matcher security rộng; role/owner/CSRF và denyAll vẫn được giữ.
+
+[BR-11](../development/backend-refactoring/evidence/br11-feature-configuration.md) ghi kết quả context/MySQL/JAR và lệnh còn chờ; [ADR 0021](../decisions/0021-feature-configuration-plan.md) ghi giới hạn adapter/preset. Không tự bật provider do có key hoặc bỏ profile.

@@ -15,7 +15,7 @@ Các lựa chọn dưới đây được chủ dự án xác nhận trong giai �
 - ai_requests/ai_attempts: metadata 30 ngày sau kết thúc; không prompt/response/audio thô. Đối soát RUNNING/UNKNOWN trước purge, xử lý FK nullable và giữ trạng thái nghiệp vụ.
 - Backup database mỗi ngày, mã hóa, giữ 7 ngày; không backup audio. Quy trình xuất/khôi phục phải xử lý dữ liệu nháp/phiên không cần giữ và áp lại yêu cầu xóa, không làm mất toàn vẹn FK. Chưa có backup job thật.
 - Thông báo audio: trước lần đầu và xem lại được; chỉ upload sau bấm gửi; người học sửa/xác nhận transcript; nói rõ Google Gemini là dịch vụ ngoài, văn bản cũng gửi AI, chính sách provider phụ thuộc gói.
-- Bản ghi tối đa 60 giây; backend vẫn phải kiểm tra thật, không chỉ giới hạn UI.
+- P0 thử bản ghi tối đa 60 giây và kiểm tra thời lượng ở backend. Giới hạn hội thoại VOICE hiện áp dụng theo [ADR 0016](0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
 - Hỗ trợ mục tiêu: Chrome/Edge Windows và Chrome Android; Safari/iPhone chưa cam kết giọng nói. Kiểm thử bản stable hiện hành và một major trước khi nghiệm thu, không suy từ một bản Chrome đã thử sang toàn matrix.
 - P0.5 ưu tiên micro thật trên máy tính theo yêu cầu hiện tại. Chủ dự án đã gửi metadata Chrome Windows nghe rõ; Android/Edge vẫn phải thử ở giai đoạn 6, không bị coi là đã đạt hoặc bị bỏ khỏi mục tiêu.
 

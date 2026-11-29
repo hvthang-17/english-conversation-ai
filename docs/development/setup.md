@@ -8,7 +8,7 @@ Production mặc định tắt gửi thư. Chỉ bật SMTP thật khi môi trư
 
 ## Hiện trạng và công cụ
 
-Lệnh Maven `spring-boot:run` mặc định chọn profile `g6`, chạy Flyway tới V19. Dùng profile `bootstrap` khi cần kiểm tra health độc lập với MySQL. [Bằng chứng P0](phase0/README.md).
+Lệnh Maven `spring-boot:run` mặc định chọn profile `g6`, chạy Flyway tới V33. Dùng profile `bootstrap` khi cần kiểm tra health độc lập với MySQL. [Bằng chứng P0](phase0/README.md).
 
 - JDK 21 và JAVA_HOME tương ứng; không cần cài Maven global vì có wrapper.
 - Node 24.19+ trong nhánh 24 và npm. frontend/.nvmrc ghi bản nền 24.19.0.
@@ -59,7 +59,15 @@ Tạo schema MySQL phát triển rỗng lần đầu, hoặc dùng `english_conv
 mvn spring-boot:run
 ```
 
-Flyway áp V11–V19 khi schema có V10. Từ V15, Flyway áp V16–V17 cho luyện hội thoại. Chạy `npm run dev` tại `frontend/`, mở URL Vite rồi vào chi tiết bài cho học liệu G3 và đề luyện nghe G4. Vào **Tình huống** để luyện hội thoại hoặc **Luyện phát âm** để đọc theo mẫu. Xem [cấu hình và nghiệm thu G5](acceptance/g5-pronunciation-acceptance.md). Dùng schema riêng khi tái lập `g1`, `g2` hoặc `g3`. Để thử liên kết khôi phục, dùng [cấu hình Mailpit](#smtp-thử-nghiệm-bằng-mailpit) và đặt `APP_PUBLIC_URL` trùng URL frontend đang mở. Tùy chọn nhắc học được lưu từ G1. Worker gửi nhắc thuộc G8. [API học liệu và sổ tay](../api/lesson-materials.md).
+Flyway áp V11–V33 khi schema có V10. Từ V15, Flyway áp V16–V17 cho luyện hội thoại. Chạy `npm run dev` tại `frontend/`, mở URL Vite rồi vào chi tiết bài cho học liệu G3 và đề luyện nghe G4. Vào **Tình huống** để luyện hội thoại hoặc **Luyện phát âm** để đọc theo mẫu. Xem [cấu hình và nghiệm thu G5](acceptance/g5-pronunciation-acceptance.md). Dùng schema riêng khi tái lập `g1`, `g2` hoặc `g3`. Để thử liên kết khôi phục, dùng [cấu hình Mailpit](#smtp-thử-nghiệm-bằng-mailpit) và đặt `APP_PUBLIC_URL` trùng URL frontend đang mở. Nhắc trong ứng dụng chạy với profile g6. Để thử email nhắc với Mailpit, bật MAIL_REMINDERS_ENABLED=true và MAIL_ENABLED=true rồi bật nhắc email trong lịch học. [API học liệu và sổ tay](../api/lesson-materials.md).
+
+### Nhắc luyện tập qua email
+
+Với profile `g6`, đặt `MAIL_ENABLED=true` và `MAIL_REMINDERS_ENABLED=true` rồi khởi động lại backend. Cờ đầu bật SMTP dùng chung. Cờ thứ hai bật riêng nhắc học qua email.
+
+Để thử an toàn, dùng [Mailpit](#smtp-thử-nghiệm-bằng-mailpit). Trong **Hồ sơ học tập → Lịch luyện tập**, chọn ngày hôm nay, giờ ở vài phút tới và múi giờ đúng. Bật lịch, chọn **Nhắc tôi qua email tài khoản khi đến giờ** và bấm **Lưu lịch dự kiến**. Trang hiển thị lần tiếp theo và tình trạng bật nhắc. Giữ backend chạy và kiểm tra hộp thư Mailpit sau mốc đã chọn. Worker mặc định quét khoảng mỗi 60 giây. Thời gian thử chỉ áp dụng cho lịch của tài khoản dùng thử.
+
+Trong checkout, backend mặc định lưu tệp PNG tại `backend/.runtime/avatars` dù khởi động từ thư mục gốc hoặc từ `backend`. Với cấu hình mặc định, backend vẫn đọc được tệp cũ còn ở `.runtime/avatars` của thư mục gốc. Khi triển khai, đặt `AVATAR_DIRECTORY` bằng đường dẫn tuyệt đối tới thư mục riêng có quyền ghi và được giữ qua các lần chạy. MySQL lưu URL vào `learner_profiles.avatar_url` từ V33. Nếu ảnh đã mất trên ổ đĩa, người học có thể tải ảnh mới lên từ Hồ sơ.
 
 Đề nghe mới ở trạng thái nháp. Để gọi Azure F0 khi công khai, điền `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION`, bật `LISTENING_AZURE_ENABLED=true` rồi chạy lại backend. Đăng nhập bằng ADMIN, mở **Luyện nghe → Công khai đề nghe** và xác nhận từng đề. Giữ `LISTENING_AUDIO_DIRECTORY` ở ổ lưu trữ riêng của backend. [API luyện nghe và công khai đề](../api/listening.md).
 

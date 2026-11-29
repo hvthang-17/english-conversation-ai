@@ -66,6 +66,16 @@ Cây trên minh họa vị trí đặt file mới. Các lớp thực tế đư�
 - Đặt tính năng vào module đang sở hữu dữ liệu hoặc nghiệp vụ. Giữ `auth/security` cho principal và filter, `auth/bootstrap` cho khởi tạo admin. Khi đổi package của kiểu đã được serialize vào Session JDBC, kiểm tra khả năng đọc phiên và có phương án tương thích hoặc thu hồi phiên.
 - Cấu hình mặc định chung ở `application.yaml`. Các giá trị phụ thuộc môi trường đặt qua profile hoặc biến môi trường. Mật khẩu và API key chỉ lấy từ cấu hình ngoài mã nguồn. DDL nằm trong `db/migration` và được quản lý qua Flyway.
 - Test trong `src/test/java` dưới cùng base package và nhóm nghiệp vụ tương ứng. Dùng unit test cho quy tắc nghiệp vụ, HTTP test cho validation/quyền và MySQL test cho FK, UNIQUE, transaction hoặc query đặc thù. Đặt fixture và cấu hình chỉ dùng khi test trong `src/test/resources` khi cần.
+- Repository mới trả projection có kiểu, có thể là record nội bộ trong package repository; mapping tên cột, null và kiểu JDBC thực hiện tại đây. Service chuyển projection sang DTO HTTP. Không đưa `JdbcStore.Row` hoặc `Map<String,Object>` qua biên repository mới. Các luồng cũ được chuyển từng bước theo kế hoạch refactor backend.
+
+### Projection persistence có kiểu (BR-03)
+
+- Đặt record trong `<feature>/repository` (lồng trong repository nếu chỉ một lớp dùng); DTO request/response HTTP vẫn ở `<feature>/dto`. Không trả record persistence trực tiếp từ controller. Không đổi toàn bộ JDBC sang JPA và không tạo interface cho repository chỉ có một implementation khi chưa cần thay thế.
+- Repository sở hữu SQL, alias, mapping null/kiểu JDBC. Cột nullable dùng reference/boxed type hoặc giá trị nullable được ghi rõ; không gọi `Row.number` cho cột có thể NULL. BIGINT dùng `long`/`Long`, DECIMAL dùng `BigDecimal`, không ép về int/double nếu làm mất dữ liệu.
+- DATETIME lưu UTC được ánh xạ rõ thành `Instant` bằng `ResultSet.getTimestamp(column, calendarUTC).toInstant()`; kiểm tra NULL trước chuyển đổi. Calendar tạo tại lần mapping, không dùng biến mutable chung. Không dựa vào múi giờ mặc định JVM để diễn giải DATETIME. Không dùng `toString()` của giá trị JDBC làm hợp đồng thời gian. DTO cũ đang có chuỗi ISO được giữ tương thích ở biên HTTP khi chuyển dần.
+- Ví dụ thực: `PracticeRepository.Session` chứa `long version`, `Instant startedAt` và `Instant endedAt` nullable. Mapper nằm trong PracticeRepository; PracticeService chỉ đọc accessor record, giải mã snapshot và dựng PracticeResponse. `ownedSession` giữ điều kiện user_id; thêm FOR UPDATE chỉ trong transaction do service điều phối. Query scalar có thể trả boolean/count/id mà không tạo record không cần thiết.
+- JdbcStore tiếp tục là tiện ích thực thi SQL nội bộ cho repository. Không mở thêm API service nhận SQL tùy ý hoặc bọc Row bằng record chứa Map để giả lập projection có kiểu. Các consumer cũ còn Row phải chuyển theo từng luồng có hồi quy, không được coi là đã tuân thủ chỉ vì đổi package.
+- [Danh mục consumer và module sở hữu](backend-refactoring/persistence-inventory.md) là đầu vào BR-04/BR-07. `PracticeProjectionMysqlTest` kiểm chứng NULL/có ended_at, thời gian UTC microsecond, version vượt int và truy vấn owner sai trên MySQL thật; fixture được rollback.
 
 ## Quy tắc cải tiến giao diện
 

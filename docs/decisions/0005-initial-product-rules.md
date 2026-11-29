@@ -22,7 +22,7 @@ Quyết định này áp dụng cho G1. Email là định danh đăng nhập. Li
 - 30 phút là idle timeout, không phải tuyệt đối 30 phút kể từ login. Chi tiết last-access của thư viện phải được kiểm thử cùng luồng SPA; không tự thêm remember-me hoặc giới hạn một thiết bị.
 - Tạo admin là công cụ/bootstrap được gọi có chủ đích, không endpoint nâng quyền. Khi có admin rồi, không tự reset credential mỗi lần app khởi động; secrets cấu hình chỉ giữ khi thực sự cần vận hành.
 - Một câu LEARNER được chấp nhận vào messages tính một lượt; gửi lỗi trước chấp nhận không tính. Retry câu đã lưu không tính thêm. Sau lượt 20 không nhận lượt 21, vẫn cho hoàn tất/retry phản hồi của lượt 20 và kết thúc buổi.
-- Gợi ý là tác vụ HINT gắn session, không thêm turn/message vào transcript chính và không tính vào 20 lượt người học. Nội dung hiển thị tạm trên giao diện; không hứa lưu lịch sử gợi ý. HINT vẫn chịu kiểm tra owner, quota API và trạng thái buổi; ngân sách/hạn mức riêng chưa chốt. Không chạy đồng thời với lượt hội thoại đang xử lý trong bản đầu.
+- Gợi ý là tác vụ HINT gắn session, không thêm turn/message vào transcript chính và không tính vào 20 lượt người học. HINT kiểm tra owner, quota API và trạng thái buổi. Từ V30, hệ thống lưu và khôi phục gợi ý theo câu AI. [ADR 0017](0017-persist-conversation-hints.md).
 - Flashcard ghi lượt ôn và cập nhật trạng thái thẻ theo lựa chọn **Cần ôn / Đã nhớ**. Quiz do backend chấm, ghi đúng/sai và thời điểm ôn, giữ trạng thái do người học chọn. Cả hai luồng chống ghi trùng khi gửi lại. Khi thiếu lựa chọn quiz có nghĩa phân biệt rõ, người học có thể dùng flashcard. G3 để `next_review_at` trống. [Kế hoạch G3](../development/full-system-implementation-plan.md#g3--từ-vựng-mẫu-câu-hội-thoại-mẫu-và-ôn-tập).
 
 ## Quyết định bổ sung sau này

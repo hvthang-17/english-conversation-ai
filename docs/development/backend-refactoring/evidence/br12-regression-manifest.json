@@ -1,0 +1,322 @@
+[
+  {
+    "method": "historyPaginationUsesTimestampThenIdAndBulkDeletionRequiresTransaction",
+    "class": "vn.englishconversation.conversation.ConversationHistoryMysqlTest",
+    "guard": [],
+    "sha256": "88639d02f37b0c4390aa941ddfc0b13d275451d6477006375fcee25d75840c8c"
+  },
+  {
+    "method": "reviewAdaptersShareReplayRulesAndPreserveLegacyRowsAndSnapshots",
+    "class": "vn.englishconversation.review.ReviewIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "e23633e8ee4ace1ce1f0c596675d1d4664fa32f9c220c6d122276f6252ed9e07"
+  },
+  {
+    "method": "allGeminiTaskKindsPersistUsageAndKeepProviderOutsideTransactions",
+    "class": "vn.englishconversation.ai.AiRequestCoordinatorMysqlTest",
+    "guard": [],
+    "sha256": "ab0671edd05ebee358b777bb2b9c9eb2485451eb28af0418014e173f1c243b20"
+  },
+  {
+    "method": "expiredLeaseFencesLateCompletionAndRetryLimitStillApplies",
+    "class": "vn.englishconversation.ai.AiRequestCoordinatorMysqlTest",
+    "guard": [],
+    "sha256": "3ec7c2ae9b2c760b58132b1f19deef3910160026c6ee18309bfbf75ce75f7f2d"
+  },
+  {
+    "method": "concurrentRegistrationsPreserveEmailConflictContract",
+    "class": "vn.englishconversation.auth.RegistrationIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "b6c9e981190e56ff93a888d0bfd34f7942bed43550191e49894fa306994ce4d3"
+  },
+  {
+    "method": "avatarUrlIsPersistedAndOnlyServesTheOwnersCurrentFile",
+    "class": "vn.englishconversation.profile.ProfileAvatarMysqlTest",
+    "guard": [],
+    "sha256": "64078a52ea0e94b0edddba7972f4af14c73847a1613d80613d96d45379f0faa4"
+  },
+  {
+    "method": "supportReportsProtectSourcesAndPublishOnlyEligibleInboxItems",
+    "class": "vn.englishconversation.support.SupportIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "288a498c6764edec3f081823f5955a2ee1d56f7b0f9dacbac82a75d68af7440b"
+  },
+  {
+    "method": "adminPublishesOneSnapshotAndAggregatesLearningAndAiSeparately",
+    "class": "vn.englishconversation.admin.AdminIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "864a049565ddbbfe692ff1f2984b5ffeaa3ee793f702eb9802ebb002f418d75d"
+  },
+  {
+    "method": "spacedReviewsOwnTheQueueAndPersistOneSchedulePerRating",
+    "class": "vn.englishconversation.review.ReviewIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "7ffd5e51aafdf2fe54f49f51ba7f035b715d7f1ee522949b1023522217abb416"
+  },
+  {
+    "method": "progressRecordsCompletionMergesIntervalsAndOwnsInbox",
+    "class": "vn.englishconversation.learning.ProgressIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "b4b000cb1f5fc2ec913a1db9138c1f04c00e7443c4c15987b0826d8f5f4e92bb"
+  },
+  {
+    "method": "reminderWorkersSendOnceThroughMailpit",
+    "class": "vn.englishconversation.mail.ReminderIntegrationMysqlTest",
+    "guard": [
+      "named=\"G8_MAILPIT_TEST\",matches=\"true\""
+    ],
+    "sha256": "759b7ec83220d79dfb16bc2e8934e0704f87acbabc1b885d5d28c27e8f931992"
+  },
+  {
+    "method": "reminderRejectsStaleSchedulesAndDoesNotRetryAmbiguousDelivery",
+    "class": "vn.englishconversation.mail.ReminderIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "d7cbc39f98df8d71f46891b33d826d6fc47660072e97652db350901607ecdf85"
+  },
+  {
+    "method": "learningPlanGuardsVersionsSourcesAndDeletion",
+    "class": "vn.englishconversation.learning.LearningPlanIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "a908d8c513e9d1f58325e6d2adb1666386c8ac3c4152deda360f169e566b0637"
+  },
+  {
+    "method": "difficultyRequiresThreeComparableExercisesAndUsesExactThresholds",
+    "class": "vn.englishconversation.learning.RecommendationIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "f94329d5243e16181bf0ce2e5f82345ed6c20b9c6bb47a1f679d4dfd32de31d3"
+  },
+  {
+    "method": "recommendationsUseOwnedEvidenceAndAvailableCatalogInStableOrder",
+    "class": "vn.englishconversation.learning.RecommendationIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "1857197375ba3e1adeeccd823ac3c89a4687434bad19757f397148abd8769728"
+  },
+  {
+    "method": "adminManagesCatalogAndAccountsWithAuditAndPreservesPractice",
+    "class": "vn.englishconversation.admin.AdminIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "5709749d01c1849248275d15380f45811c1ae7756b629c922155471fd95863ef"
+  },
+  {
+    "method": "materialAdminProtectsDraftsAndPreservesListeningHistory",
+    "class": "vn.englishconversation.admin.AdminIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "a4cd49ad90dc0918ed2d08b1fde921113f5922cce0fcea5e93ce1867db8b7c26"
+  },
+  {
+    "method": "clubIntroOffersBothRolesAndStartsInTheSelectedRole",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [],
+    "sha256": "6ad561c06cad92f57317ae9428369627f006161a9a5fcb84ae285ae3a3ba880e"
+  },
+  {
+    "method": "selectingRoleChangesPromptAndPreservesSnapshotAndRequestIdentity",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [],
+    "sha256": "cf5d5d19f1508312ceba41c7ff7be3d2019c04a99ba284b888eab7be7adaa0fb"
+  },
+  {
+    "method": "explainsLatestAssistantOnceAndKeepsItOutsideDialogue",
+    "class": "vn.englishconversation.conversation.AssistantHelpMysqlTest",
+    "guard": [],
+    "sha256": "21b883667d3a82eb54533570e8fa1d04bc0f171090a643b644dcabb7d35de363"
+  },
+  {
+    "method": "explanationHandlesTimeoutValidationRetryAndQuota",
+    "class": "vn.englishconversation.conversation.AssistantHelpMysqlTest",
+    "guard": [],
+    "sha256": "a2c71625d5b758417fd5b1d217fe0fb7227ec873931d8e2abb4bb32591e6e395"
+  },
+  {
+    "method": "aggregatesOnlyRepeatedErrorsAcrossDifferentMessages",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "2eb15da6c3bca9b9af16285b030fd07e01c4b4258d81d7fb23ed52f5aadca5ca"
+  },
+  {
+    "method": "finishCountsOnlyPracticesWithSuccessfulExchanges",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [],
+    "sha256": "dad1b4f5d6d3c449d3514466a987b3e6ab306cae5bf3478c37238c03755204e8"
+  },
+  {
+    "method": "queuesOriginalVoiceOnlyAfterConfirmation",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [
+      "named = \"G6_AZURE_FIXTURE\", matches = \"true\""
+    ],
+    "sha256": "afc70b1f7bd57aff2ccd84a034ff9562af3035d3c30c687b60604bb186ceab6f"
+  },
+  {
+    "method": "keepsChatAvailableForExpiredAudioAndReleasesFailedRecordingForRetry",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [
+      "named = \"G6_AZURE_FIXTURE\", matches = \"true\""
+    ],
+    "sha256": "7b1a3f09e04597ae2c7b6577194bf0c6b5e24d05e3e6a821e90f10cab46c691c"
+  },
+  {
+    "method": "voiceAssessmentKeepsPreparationReasonsAfterAudioCleanup",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [
+      "named = \"G6_AZURE_FIXTURE\", matches = \"true\""
+    ],
+    "sha256": "63ac5a654c65ce3dfe38928bf138bfea201544caa99188cc349ccd14395caa42"
+  },
+  {
+    "method": "voiceAssessmentPreservesQuotaAndInsufficientSpeechReasons",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [
+      "named = \"G6_AZURE_FIXTURE\", matches = \"true\""
+    ],
+    "sha256": "dd67306d7e26b0f40ba4e56f974ac985b3910a844ebb4af8a3bbbd31df914da1"
+  },
+  {
+    "method": "rejectsNoSpeechWithoutCreatingALearnerTurn",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [],
+    "sha256": "23fa1148efcb841d5f7c7912e7a66ca847d233b1c10575808c8e860b6877e420"
+  },
+  {
+    "method": "voiceKeepsDraftSeparateAndClaimsOneEditedTurn",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [],
+    "sha256": "d9397b9ac73775ac5728e55ba2887d4d29c8b963e35b6bc7cf8b955ae6536b20"
+  },
+  {
+    "method": "voiceTimeoutRetryAndIndependentDraftExpiry",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [],
+    "sha256": "56f97aaa487bf81c7d7380d623a7fbbc0d67035a9774b8130b5f324193e41d6d"
+  },
+  {
+    "method": "deletingPracticeDuringTranscriptionKeepsCleanupReferenceAndBlocksLateDraft",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [],
+    "sha256": "c9b5acff5eeb82c74440461a0707b35f7db76513fd8c61932e94325f62ef3c7d"
+  },
+  {
+    "method": "validatesActualPcmAndDuration",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [],
+    "sha256": "d277fab45d66c86dc8cfdb4899cff6530bbfc897285a6839e63965e08c704aa1"
+  },
+  {
+    "method": "deletionKeepsAzureFileReferenceUntilWorkerCleansIt",
+    "class": "vn.englishconversation.voice.VoicePracticeMysqlTest",
+    "guard": [
+      "named = \"G6_AZURE_FIXTURE\", matches = \"true\""
+    ],
+    "sha256": "f3a39d0a63f84a49daea091bb0ac230b015a9c55af70a53fcab1794abdac24d8"
+  },
+  {
+    "method": "learningCardsSurviveSourceDeletionAndWholeDeleteIsOwnerScoped",
+    "class": "vn.englishconversation.review.ReviewIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "76dd08a04a25c1bca313ceff5f095c26255ea29caf7da3a8d3e448b30b0b7da9"
+  },
+  {
+    "method": "statisticsCountLearnerMessagesAcrossRetryAndVietnamDayBoundary",
+    "class": "vn.englishconversation.statistics.LearningStatisticsIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "3a5fcaf67718f8e6c763ace77d1a358b12662b23dfbf73def3ee7af6d69a7cba"
+  },
+  {
+    "method": "accountDeletionRejectsLateAiAndRemovesPracticeAudioAndRequests",
+    "class": "vn.englishconversation.auth.AccountDeletionIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "623be3603b04e78290de22fd9c292abafc761068097907715bff453c3a9e817f"
+  },
+  {
+    "method": "deletingWhileProviderRunsDiscardsLateResultAndDetachesMetadata",
+    "class": "vn.englishconversation.conversation.ConversationHistoryMysqlTest",
+    "guard": [],
+    "sha256": "7a28dc214970c7af93c1675a8dd504652df171ec49349241481f52112489bc6c"
+  },
+  {
+    "method": "httpFlowEnforcesSessionAndCsrf",
+    "class": "vn.englishconversation.conversation.PracticeHttpMysqlTest",
+    "guard": [],
+    "sha256": "becfd4a42029f3a176f5304c651848e022895c5e93a47091ffe0fe6cb0c7446b"
+  },
+  {
+    "method": "feedbackShowsSchoolAnswerFrameForNewAndSavedReviews",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "03f5f3fac3143aa12c3cb0ded34b983ebc3d1b04cde412727f7330417363dd56"
+  },
+  {
+    "method": "rejectedFeedbackV3CanRetryOnceWithTheUpdatedPrompt",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "b5ad39d38341c65d28084574711a4bfa65f456ca89f27ec463e3684ea6c317b1"
+  },
+  {
+    "method": "feedbackV31CanRecoverFromValidationFailure",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "f03da3acc018a99b6f72f65653981f4707051c178e0fac54a065240d29acc952"
+  },
+  {
+    "method": "feedbackV3PersistsCoachingAndVocabularyEvidence",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "903daee163636b0fd7575bb9466cc7aa688509eb2bbfc11e7e3b79907adee801"
+  },
+  {
+    "method": "feedbackOmitsWrongVocabularyMeaningAndKeepsReviewedCardSaveable",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "10281be59f5219bbb20943cf5d89acd1b458ec568b4fd1df8fd4c9ea9e0c7ff8"
+  },
+  {
+    "method": "feedbackRejectsAssistantSourceAndRetriesOnlyFailedResult",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "fcdbb9903108cb8e9fed6ebc3b76b05b93e3b04f82b0eb7a6ae0a381edb86d81"
+  },
+  {
+    "method": "feedbackAllowsEmptyCorrectionsAndRejectsInvalidSourceCategoryAndShape",
+    "class": "vn.englishconversation.feedback.FeedbackIntegrationMysqlTest",
+    "guard": [],
+    "sha256": "f21933135ac7316d593a5b13701e123342b72a859a0970ed5eb2ba3a375acd38"
+  },
+  {
+    "method": "createsSnapshotReplaysAndEnforcesOwnershipHintAndTurnLimit",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [],
+    "sha256": "ca00c1abf80461d3171c50288c4475ab5e94af3708b0ade487c0c861accb8e97"
+  },
+  {
+    "method": "trimsOldContextAndKeepsLatestMessageAndStoredTranscript",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [
+      "named = \"G62_CONTEXT_FIXTURE\", matches = \"true\""
+    ],
+    "sha256": "bba802beec6c785ede720c354bde3eeb5fb8ce437bbbe4d7f0c7604d5f5dc5d6"
+  },
+  {
+    "method": "timeoutKeepsLearnerTextAndRetryReusesTurn",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [],
+    "sha256": "1912a6ebf5e1cbf351a4032ae8555d163fa856842c1188d747828d2366803ef9"
+  },
+  {
+    "method": "hintRestoresAfterLostResponseAndDeduplicatesAcrossTabs",
+    "class": "vn.englishconversation.conversation.AssistantHelpMysqlTest",
+    "guard": [],
+    "sha256": "301ba4e79028e099f8232b71962a5d982acd8e857db56df0806eab16392abd65"
+  },
+  {
+    "method": "deletingSessionWhileHintRunsPreventsLatePersistence",
+    "class": "vn.englishconversation.conversation.AssistantHelpMysqlTest",
+    "guard": [],
+    "sha256": "15684d256ce8c3fbfa7614365df2a4955848e6999c75bc215b54643872d04e65"
+  },
+  {
+    "method": "concurrentCallsSerializeSessionAndEnforceGlobalQuotaBeforeDispatch",
+    "class": "vn.englishconversation.conversation.PracticeMysqlTest",
+    "guard": [],
+    "sha256": "f4918877ec7547f04de41a182238a28d13f9f08495fa86313a0e3e21e3d8bba9"
+  }
+]

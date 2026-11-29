@@ -11,7 +11,7 @@ Hướng phụ thuộc: `app → features → shared`; app cũng được dùng 
 
 Ôn tập, lịch sử và thống kê lần lượt nằm trong `features/review`, `features/history`, `features/statistics`; `features/learning` sở hữu sổ tay và quản lý dữ liệu. Phân trang, hook `useApiQuery`, hook `useSpeech` và chuyển WAV dùng chung nằm trong shared. CSS riêng nằm cạnh feature ở `styles/`; CSS trình bày học liệu dùng ở nhiều feature nằm trong `shared/styles/learning-content.css`, được import rõ ràng từ stylesheet sử dụng.
 
-Trong `features/admin`, các module `overview`, `accounts`, `materials`, `scenarios` và `activity` chia theo chức năng quản lý. `components/AdminWorkspace` chỉ ghép khung và điều hướng; module sở hữu component, model/API và stylesheet khi cần. Học liệu và tình huống có mục điều hướng riêng. Giữ hash `/admin`, Session/CSRF và backend authorization. Xem [cấu trúc admin](../../frontend/src/features/admin/README.md) và [thiết kế/kiểm chứng](../development/ui/admin-improvement.md).
+Trong `features/admin`, các module `overview`, `accounts`, `materials`, `scenarios` và `activity` chia theo chức năng quản lý. `components/AdminWorkspace` chỉ ghép khung và điều hướng; module sở hữu component, model/API và stylesheet khi cần. Học liệu và tình huống có mục điều hướng riêng. Giữ hash `/admin`, Session/CSRF và backend authorization. Xem [cấu trúc admin](../../frontend/src/features/admin/README.md) và thiết kế/kiểm chứng (tài liệu UI cũ chưa có trong checkout).
 
 ## Tương tác
 - Mọi thao tác bất đồng bộ có trạng thái tải, thành công, lỗi và dữ liệu trống khi phù hợp.
@@ -35,6 +35,6 @@ Không đặt khóa riêng trong VITE_*; mọi biến đó phải được coi l
 
 ## Màn hình bổ sung
 
-Khung đăng nhập dùng AppFrame với sidebar theo nhóm (256px/80px) và drawer dưới 1024px. HeaderAccount đọc tên/ảnh từ API hồ sơ, có fallback; sự kiện nội bộ sau lưu hồ sơ/ảnh làm mới header. Chỉ boolean thu gọn được lưu vào localStorage; Session vẫn do cookie HttpOnly quản lý. Xem [thiết kế và giới hạn kiểm chứng khung](../development/ui/app-shell-improvement.md).
+Khung đăng nhập dùng AppFrame với sidebar theo nhóm (256px/80px) và drawer dưới 1024px. HeaderAccount đọc tên/ảnh từ API hồ sơ, có fallback; sự kiện nội bộ sau lưu hồ sơ/ảnh làm mới header. Chỉ boolean thu gọn được lưu vào localStorage; Session vẫn do cookie HttpOnly quản lý. Xem thiết kế và giới hạn kiểm chứng khung (tài liệu UI cũ chưa có trong checkout).
 
 Theo [đặc tả vòng đời](../product/requirements.md), Hồ sơ thêm ảnh đại diện và lịch dự kiến (ngày/giờ/múi giờ, bật email); Tài khoản thêm trạng thái xác minh/gửi lại và xóa tài khoản có xác nhận mật khẩu. Bổ sung màn hình xác minh và đặt lại mật khẩu, token chỉ giữ bộ nhớ và không tải tài nguyên bên thứ ba. Các màn hình đã có mã triển khai; giữ theme/route hiện có và các trạng thái tải/lỗi/keyboard/mobile. API riêng tại [hợp đồng bổ sung](../api/auth.md).

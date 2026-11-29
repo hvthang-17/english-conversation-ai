@@ -196,7 +196,7 @@ V7 đã có tóm tắt, mã mục tiêu, mã tình huống và bối cảnh cho 
 | Nguồn phát và giọng TTS | Dùng giọng tiếng Anh cục bộ của trình duyệt cho học liệu công khai, tái sử dụng phần phát giọng hiện có. Ưu tiên `en-US` rồi dùng giọng tiếng Anh cục bộ sẵn có. `voice_key` là tùy chọn. Một giọng có thể đọc cả hai vai. Thiếu giọng thì hiện thông báo và giữ văn bản để học. TTS đọc văn bản tiếng Anh. IPA dùng để tra cứu. |
 | Nghe hội thoại mẫu | Mặc định hiện lời tiếng Anh, ẩn bản dịch. Bật/tắt hai phần độc lập. Phát cả đoạn, nghe lại từng câu và đổi tốc độ giữa 1× và 0,75×. Đánh dấu câu đang phát, dừng khi đổi bài hoặc rời trang. G4 tiếp tục xử lý riêng đề nghe có chính sách giữ kín kịch bản trước khi nộp. |
 | Sổ tay cá nhân | Lưu bản sao từ hoặc mẫu câu, nghĩa, ví dụ tiếng Anh và IPA. Mỗi người có một thẻ cho cùng mục nguồn. Bản sao tiếp tục dùng được khi nguồn bị ẩn hoặc xóa. Xóa thẻ xóa các lượt ôn của thẻ. Xóa toàn bộ dữ liệu học tập xóa sổ tay và lượt ôn, giữ tài khoản, hồ sơ và lịch học. |
-| Flashcard và quiz chọn nghĩa | Triển khai `FLASHCARD` trước, rồi thêm một dạng `QUICK_QUIZ` chọn nghĩa tiếng Việt của từ hoặc mẫu câu tiếng Anh. Flashcard cập nhật **Cần ôn / Đã nhớ** theo lựa chọn của người học. Backend chấm quiz, lưu đúng/sai và thời điểm ôn. Chọn đáp án có nghĩa phân biệt rõ. Thiếu lựa chọn phù hợp thì cho ôn bằng flashcard. Cả hai luồng chống ghi trùng khi gửi lại. Điền từ và lịch ôn tự động thuộc các giai đoạn sau. |
+| Flashcard và quiz chọn nghĩa | G3 triển khai `FLASHCARD` để tự đánh dấu **Cần ôn / Đã nhớ** và `QUICK_QUIZ` để chọn nghĩa tiếng Việt, chấm phía server. Cả hai luồng chống ghi trùng khi gửi lại. Phần mở rộng SR thêm lựa chọn **Ôn theo lịch** theo bốn mức, độc lập với tự đánh dấu và quiz. [Đặc tả SR](../../tasks/prd-spaced-flashcards.md) |
 
 - [x] `G3.1` Soạn học liệu và hội thoại mẫu theo số lượng, trường nội dung và quy trình rà đã chốt. Backend kiểm tra danh sách câu, thứ tự, giới hạn và mã giọng.
   - **Cách thực hiện.** Soạn mục từ và đoạn thoại theo cấu trúc JSON đã chốt, kiểm tra lời tiếng Anh và mã giọng.
@@ -305,7 +305,7 @@ Backend dùng Speech SDK Java gọi Azure Pronunciation Assessment `SCRIPTED`, l
 
 ## G6 — Luyện hội thoại với AI
 
-**Dữ liệu** `practice_sessions`, `conversation_turns`, `messages`, `audio_submissions`, `assistant_explanations`, feedback, tác vụ AI và lượt chấm phát âm.
+**Dữ liệu** `practice_sessions`, `conversation_turns`, `messages`, `audio_submissions`, `assistant_explanations`, `assistant_hints`, feedback, tác vụ AI và lượt chấm phát âm.
 
 - [ ] `G6.1` Đã triển khai và đạt kiểm thử tích hợp A2/B1 với Gemini giả lập. Còn nghiệm thu lời mở đầu bằng Gemini thật. Xây chọn chủ đề, tình huống, trình độ, vai và chế độ `TEXT`/`VOICE`. Lưu snapshot vai/mục tiêu/level. Gemini tạo lời mở đầu đúng vai. Khôi phục đúng buổi, chế độ và dữ liệu lịch sử sau tải lại.
   - **Cách thực hiện.** Tạo buổi và opening qua snapshot, xác thực tình huống, level, vai và chế độ ngay lúc tạo.
@@ -323,14 +323,26 @@ Backend dùng Speech SDK Java gọi Azure Pronunciation Assessment `SCRIPTED`, l
   - **Cách thực hiện.** Tách giọng nói thành upload, chép lời, xác nhận, tạo tin và chấm tùy chọn. Giữ khóa chống gửi trùng, audio TTL 1 giờ và nháp TTL 30 phút từ READY.
   - **Kiểm thử.** Tải lại khi đang chép, khôi phục nháp còn hạn, gửi và xác nhận trùng, chép rỗng/lỗi, file hết hạn, tắt chấm và mô phỏng Azure lỗi.
   - **Điều kiện đạt.** Chỉ khi xác nhận mới tạo đúng một lượt, dùng nội dung đã sửa nếu có. Azure chỉ nhận audio sau xác nhận, khi tính năng được bật, bản ghi tối đa 30 giây và tệp còn hạn. Chép lỗi hoặc rỗng thì báo lỗi để thử lại; không tạo tin rỗng. Azure không chặn CHAT. File được dọn đúng vòng đời.
+- [x] `G6.4a` Đồng nhất giới hạn ghi và chấm VOICE ở 30 giây. Lưu lý do thiếu điểm theo lượt nói. Kiểm chứng trên MySQL và Chrome giả lập. Bằng chứng và phạm vi kiểm thử ghi trong [biên bản G6](acceptance/g6-conversation-acceptance.md#g64--ghi-âm-xác-nhận-và-chấm-tùy-chọn). [ADR 0016](../decisions/0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
+  - **Backend.** Kiểm tra WAV mới trước khi tạo tác vụ Gemini. Khi xác nhận, ghi trạng thái chuẩn bị chấm cùng tin nhắn. Worker xử lý ngoài giao dịch xác nhận, ghi lỗi chuẩn bị, giữ tối đa một lượt chấm trên mỗi audio và giữ mã lý do sau khi dọn tệp.
+  - **Frontend.** Hiện bộ đếm 30 giây và tự dừng, cho nghe lại hoặc thu lại. Dùng chung thông báo theo mã trạng thái ở lượt nói và tổng kết. Hiện số lượt có điểm, đang chấm và thiếu điểm theo lý do.
+  - **Kiểm thử.** Thử WAV đúng 30 giây và vượt mốc, nháp cũ dài còn hạn, audio hết hạn, thiếu tệp, lỗi chuẩn bị, quota, thiếu lời nói, điểm 0, xác nhận trùng, tải lại, khởi động lại worker và xóa buổi khi đang xử lý.
+  - **Điều kiện đạt.** Bản quá dài mới bị từ chối trước Gemini. Học viên vẫn gửi được bản chép lời hợp lệ khi phần chấm gặp lỗi. Mỗi audio có tối đa một lượt chấm. Lý do thiếu điểm đọc lại được và điểm 0 được giữ đúng.
 - [x] `G6.5` Đã kiểm thử tích hợp MySQL và Chrome với Gemini giả lập. Xây gợi ý khi bí và giải thích câu AI gần nhất. Kiểm tra đúng tin, đúng buổi và owner; giải thích tiếng Anh đơn giản và nghĩa Việt theo yêu cầu. Tác vụ phụ không thay transcript chính, không tính lượt và không tự mở phụ đề.
   - **Cách thực hiện.** Tạo HINT và EXPLAIN có khóa theo buổi/tin, kiểm tra câu AI mới nhất và owner.
   - **Kiểm thử.** Yêu cầu lại cùng mã, thử câu cũ hoặc khác buổi, mở tiếng Việt theo thao tác và giả lập timeout.
   - **Điều kiện đạt.** Gợi ý/giải thích giữ đúng câu, không thêm transcript, không tăng lượt và không mở phụ đề.
+- [x] `G6.5a` Lưu và khôi phục HINT theo câu AI trong buổi luyện. [ADR 0017](../decisions/0017-persist-conversation-hints.md) · [Hợp đồng API](../api/practice.md#khôi-phục-gợi-ý-theo-câu-ai).
+  - **Backend.** Thêm migration cho `assistant_hints`. Kiểm tra owner, câu AI gần nhất và mã yêu cầu. Dùng một tác vụ theo buổi–câu. Lưu nội dung và trạng thái thành công cùng giao dịch. Dọn liên kết khi xóa buổi hoặc tài khoản.
+  - **Frontend.** Đọc gợi ý theo ID câu khi mở buổi hoặc có câu mới. Thể hiện đang xử lý, thành công, lỗi và thử lại. Chặn kết quả cũ cập nhật vùng gợi ý của câu mới. Giữ nguyên trạng thái phụ đề VOICE.
+  - **Kiểm thử.** Ngắt phản hồi sau khi đã lưu, tải lại lúc đang xử lý, hai tab dùng hai mã cho cùng câu, dùng lại mã cho câu khác, truy cập chéo, gọi câu cũ, timeout cần xác nhận và xóa khi tác vụ còn chạy. Kiểm tra mở lại buổi cũ còn hoạt động để tạo gợi ý mới bằng mã mới.
+  - **Điều kiện đạt.** Sau mất kết nối hoặc tải lại, nội dung khôi phục trùng bản đã lưu và một lần tạo thành công chỉ có một attempt Gemini dù hai tab cùng yêu cầu. Gợi ý không thêm tin, không tăng số lượt và không tự mở phụ đề.
 - [x] `G6.6` Đã kiểm thử tích hợp MySQL và Chrome với dịch vụ giả lập. Xây kết thúc và tổng kết. Buổi `COMPLETED` cần ít nhất một lượt người học đã nhận phản hồi thành công; nếu không, lưu `ABANDONED`. Gemini trả nhận xét ngữ pháp, từ vựng, diễn đạt, điểm mạnh, mục tiêu, lỗi lặp và gợi ý luyện thêm. Kiểm tra cấu trúc và câu nguồn, tách lỗi thật với cách nói cải thiện. Hiện điểm phát âm riêng khi đủ dữ liệu.
   - **Cách thực hiện.** Khóa kết thúc buổi, phân loại trạng thái và validate schema góp ý với tin học viên nguồn.
   - **Kiểm thử.** Thử buổi chỉ opening, AI lỗi lượt đầu, một lượt thành công, thành công rồi lỗi. Gửi feedback tham chiếu sai buổi hoặc đoạn trích sai.
   - **Điều kiện đạt.** Chỉ buổi có trao đổi thành công là COMPLETED; câu đã lưu được giữ và feedback sai nguồn không được chấp nhận.
+- [x] `G6.6a` Nhận xét V3 theo lượt, căn cứ mục tiêu, từ vựng có nguồn và bài luyện lại. Đã triển khai API/UI và kiểm thử kỹ thuật với fixture. [Đặc tả FB-01–FB-05](../../tasks/prd-conversation-feedback-v3.md).
+- [ ] `FB-05` Rà chất lượng góp ý Gemini thật và khả năng người dùng áp dụng vào câu hỏi tương tự. Đã soạn [bộ mẫu A2/B1](chat-acceptance/feedback-v3-rubric.md).
 - [x] `G6.7` Đã kiểm thử tích hợp MySQL và Chrome bằng fixture. Xây lịch sử phân trang, chi tiết transcript và nhận xét, lưu gợi ý vào sổ tay, xóa một buổi giữ thẻ và xóa toàn bộ dữ liệu theo chính sách. Kiểm tra kết quả AI đến muộn, retry, quota, dữ liệu cũ và quyền truy cập chéo.
   - **Cách thực hiện.** Gắn lịch sử, lưu thẻ độc lập với nguồn và thực hiện xóa theo đúng phạm vi.
   - **Kiểm thử.** Lưu thẻ, xóa một buổi khi worker còn chạy, xóa toàn bộ học tập và đọc bằng tài khoản khác.
@@ -344,86 +356,147 @@ Backend dùng Speech SDK Java gọi Azure Pronunciation Assessment `SCRIPTED`, l
 
 ## G7 — Cá nhân hóa lộ trình học
 
-**Dữ liệu** `learning_plans`, `learning_plan_items`, hồ sơ, kết quả các kỹ năng và thẻ ôn.
+**Dữ liệu** `learning_plans`, `learning_plan_items`, hồ sơ, kết quả các kỹ năng và thẻ ôn. [Đặc tả kế hoạch và mục học](../architecture/database.md#learning_plans).
 
-- [ ] `G7.1` Xây bộ gợi ý theo trình độ, mục tiêu, sở thích và kết quả có dữ liệu. Ưu tiên bài chưa hoàn thành, nhóm lỗi lặp hoặc thẻ cần ôn. Với tài khoản mới, dùng mức tự chọn và sở thích. Ghi mã lý do để người học hiểu vì sao được gợi ý.
-  - **Cách thực hiện.** Tạo thứ tự ưu tiên theo level, mục tiêu, sở thích, lỗi lặp và thẻ đến hạn.
-  - **Kiểm thử.** So fixture tài khoản mới, hai profile khác sở thích, bài ẩn và hai loại điểm yếu khác nhau.
-  - **Điều kiện đạt.** Gợi ý có lý do khớp dữ liệu, chỉ trả nội dung khả dụng và kết quả ổn định với cùng đầu vào.
-- [ ] `G7.2` Chốt quy tắc gợi ý tăng/giảm độ khó dựa trên số lượt đủ bằng chứng và cùng cách chấm. Cho phép người học giữ mức đang chọn hoặc đổi mục tiêu. Khảo sát các trường hợp không đủ dữ liệu, dữ liệu chỉ có một kỹ năng và xóa lịch sử.
-  - **Cách thực hiện.** Đặc tả ngưỡng dữ liệu đủ, bộ điểm có thể so sánh và lựa chọn giữ level hiện tại.
-  - **Kiểm thử.** Thử thiếu mẫu, khác phiên bản chấm, dữ liệu đủ ngưỡng và bỏ qua gợi ý đổi level.
-  - **Điều kiện đạt.** Thiếu bằng chứng không phát sinh khuyến nghị đổi level; học viên có thể giữ lựa chọn của mình.
-- [ ] `G7.3` Tạo kế hoạch ngày hoặc tuần, thêm hoặc gợi ý mục theo ngày, sắp xếp lại, đánh dấu hoàn thành/bỏ qua và đổi mục tiêu. Kiểm tra ngày theo múi giờ, nguồn bài/thẻ và cập nhật đồng thời. Cập nhật hoặc xử lý mục nguồn đã bị gỡ.
-  - **Cách thực hiện.** Lưu kế hoạch và mục, khóa phiên bản khi chỉnh; kiểm tra nguồn và ngày theo múi giờ.
-  - **Kiểm thử.** Thử mục ngoài ngày, đồng thời sửa hai tab, nguồn vừa bị ẩn và thẻ của người khác.
-  - **Điều kiện đạt.** Không ghi đè dữ liệu từ phiên bản cũ; nguồn sai và ngày sai bị chặn; mục mất nguồn có trạng thái rõ.
-- [ ] `G7.4` Tạo màn hình Hôm nay, lộ trình và nội dung nên luyện lại. Ghép bài, thẻ và lỗi đã gặp thành hành động cụ thể. Lưu kết quả kế hoạch để G8 đếm mục hoàn thành.
-  - **Cách thực hiện.** Nối màn hình Hôm nay với mục trong ngày, mở bài/thẻ và thao tác hoàn thành/bỏ qua.
-  - **Kiểm thử.** Chạy qua nửa đêm địa phương, dùng ngày trống, mở mục chưa làm và đánh dấu xong.
-  - **Điều kiện đạt.** Danh sách đúng ngày và trạng thái sau tải lại, dữ liệu hoàn thành đọc được cho G8.
+### Quyết định trước triển khai
+
+| Nội dung | Quyết định |
+| --- | --- |
+| Nguồn gợi ý | Dùng quy tắc xác định từ dữ liệu hiện có. Với tài khoản mới, dùng A2/B1 tự chọn, chủ đề quan tâm và trọng tâm nếu đã chọn. Với người đã học, ưu tiên thẻ **Cần ôn**, điểm nghe thấp lặp lại trên các lượt so sánh được hoặc nhóm lỗi hội thoại lặp. Sau đó chọn bài đang khả dụng cùng trình độ, ưu tiên chủ đề quan tâm và bài chưa được đánh dấu hoàn thành trong lộ trình. Mỗi gợi ý có mã lý do và lời giải thích dựa trên dữ liệu. Dùng khóa phân xử ổn định khi bằng điểm ưu tiên. |
+| Mục tiêu và trọng tâm | Lưu mục tiêu dạng văn bản tự do. Học viên có thể chọn trọng tâm Nghe, Phát âm, Hội thoại hoặc Ôn từ và mẫu câu để xếp gợi ý. Bản đầu dùng trọng tâm có cấu trúc và hồ sơ để xếp hạng. |
+| Gợi ý độ khó | Dùng lượt nghe đã nộp tại trình độ hiện tại, cùng dạng và quy tắc chấm. Lấy lượt gần nhất trên mỗi đề và dùng ba đề khác nhau trong tập so sánh. A2 có cả ba điểm từ 80% thì đề xuất thử bài B1. B1 có cả ba điểm dưới 60% thì đề xuất ôn bằng bài A2. Thiếu mẫu tương đương thì giữ mức. Điểm Azure và nhận xét Gemini phục vụ gợi ý luyện kỹ năng. Hồ sơ chỉ đổi A2/B1 khi học viên xác nhận đổi. Các ngưỡng là cấu hình khởi đầu cần kiểm thử. |
+| Kế hoạch và ngày học | Mỗi người có tối đa một kế hoạch `ACTIVE`. Học viên chọn ngày bắt đầu và khoảng 1 hoặc 7 ngày, lấy múi giờ IANA từ hồ sơ lúc tạo. Khi bắt đầu kế hoạch thay thế, lưu trữ kế hoạch đang hoạt động trong cùng giao dịch. Màn Hôm nay tính ngày theo múi giờ đã lưu. Cho thêm mục thủ công hoặc từ gợi ý, đổi lịch, sắp thứ tự, hoàn thành hoặc bỏ qua. |
+| Hoàn thành và số liệu G8 | Học viên bấm **Hoàn thành** để ghi trạng thái và `completed_at`. G8 dùng mốc này để đếm mục lộ trình. Quy tắc hoàn thành bài học và nguồn `lesson_completions` thuộc G8. G7 dùng trạng thái mục bài đã lưu làm tín hiệu xếp gợi ý. Thẻ ôn dựa vào **Cần ôn / Đã nhớ**. |
+| Nguồn mất hoặc sửa đồng thời | Lưu tên hiển thị lúc thêm mục. Bài ẩn, bài bị xóa hoặc thẻ bị xóa hiện **Không còn khả dụng**. Khi nguồn bị xóa, gỡ FK và giữ mục cùng tên, trạng thái và mốc hoàn thành. Có thể thay nguồn cho mục đang chờ. Mỗi mutation gửi `version` hiện tại, cập nhật phiên bản trong cùng giao dịch và trả HTTP 409 nếu bản gửi đã cũ. Xóa toàn bộ dữ liệu học tập dọn cả kế hoạch và mục. |
+
+- [x] `G7.1` Xây bộ gợi ý theo trình độ, trọng tâm, sở thích và tín hiệu học tập đã chốt.
+  - **Cách thực hiện.** Xếp hạng nội dung công khai và thẻ thuộc owner. Trả mã lý do ổn định như `REVIEW_NEEDED`, `SKILL_GAP` hoặc `TOPIC_INTEREST` và câu giải thích tương ứng.
+  - **Kiểm thử.** Thử tài khoản mới, hai hồ sơ khác sở thích, dữ liệu có điểm yếu, thẻ đã nhớ và bài ẩn. Lặp lại truy vấn với cùng dữ liệu.
+  - **Điều kiện đạt.** Nội dung khả dụng, lý do khớp dữ liệu và thứ tự ổn định.
+  - **Kết quả.** API gợi ý đã kiểm thử trên MySQL 9.2 với tài khoản mới, hai hồ sơ khác sở thích, trọng tâm phát âm, điểm nghe thấp lặp lại, quyền sở hữu thẻ và nội dung bị ẩn. Kết quả lặp ổn định với cùng đầu vào. [Hợp đồng API](../api/learning.md#gợi-ý-học-tập-g71).
+- [x] `G7.2` Xây gợi ý thử mức khác theo kết quả nghe có thể so sánh và cho học viên giữ mức hiện tại.
+  - **Kiểm thử.** Thử thiếu ba đề, nhiều lượt cùng đề, khác quy tắc chấm, đúng mốc 80%, đúng mốc 60% và xóa lịch sử. Thử bỏ qua gợi ý.
+  - **Điều kiện đạt.** Gợi ý chỉ xuất hiện khi đạt ngưỡng với đủ mẫu. Hồ sơ giữ mức đã chọn cho đến khi học viên xác nhận đổi.
+  - **Kết quả.** MySQL 9.2 đã kiểm tra ngưỡng, dữ liệu không tương đương, xóa lịch sử, dựng mới và nâng cấp V19 lên V20. Chrome với API giả lập đã kiểm tra giữ mức và lưu xác nhận. [Hợp đồng API và điều kiện dữ liệu](../api/learning.md#gợi-ý-độ-khó-g72).
+- [x] `G7.3` Xây tạo và chỉnh kế hoạch, thêm mục học, đổi ngày/thứ tự, ghi hoàn thành hoặc bỏ qua, xử lý mất nguồn và xóa dữ liệu.
+  - **Kiểm thử.** Thử ngày ngoài phạm vi, kế hoạch thay thế, hai tab sửa cùng phiên bản, thẻ của tài khoản khác, bài bị ẩn, thẻ bị xóa và xóa toàn bộ dữ liệu.
+  - **Điều kiện đạt.** Mỗi người có tối đa một kế hoạch đang hoạt động. Bản cũ nhận HTTP 409. Mục mất nguồn vẫn đọc được tên và trạng thái, mục đang chờ có thể thay nguồn.
+  - **Kết quả.** API đã kiểm thử trên MySQL 9.2 với ngày ngoài phạm vi, thay kế hoạch, hai phiên sửa đồng thời, đổi thứ tự, thẻ khác chủ sở hữu, bài ẩn, thẻ bị xóa và xóa dữ liệu học tập. Flyway V21 chạy trên schema rỗng và nâng cấp V20. [Hợp đồng API](../api/learning.md#kế-hoạch-học-g73).
+- [x] `G7.4` Xây màn Hôm nay, lộ trình và nội dung nên luyện lại. Mở bài/thẻ từ mục, cho chỉnh kế hoạch và ghi kết quả để G8 đếm.
+  - **Kiểm thử.** Thử qua nửa đêm theo múi giờ kế hoạch, ngày trống, mở mục, hoàn thành và tải lại.
+  - **Điều kiện đạt.** Danh sách đúng ngày và trạng thái. Mốc hoàn thành còn đọc được cho G8.
+  - **Kết quả.** Chrome headless dùng API giả lập đã kiểm tra đổi ngày lúc nửa đêm theo múi giờ kế hoạch, ngày trống, mở đúng bài/thẻ, hoàn thành và tải lại. MySQL 9.2 kiểm tra mốc hoàn thành lưu được và API mở thẻ từ chối tài khoản khác.
 
 **Bàn giao và nghiệm thu**
 
-- Hai hồ sơ khác level/mục tiêu hoặc có điểm yếu khác nhau nhận gợi ý có lý do khác nhau. Học viên đổi mục tiêu và kế hoạch mà lịch sử cũ vẫn đọc được. Đổi ngày/múi giờ, mục nguồn bị xóa và sửa hai tab có kiểm thử.
+- Hai hồ sơ có sở thích, trọng tâm hoặc điểm yếu khác nhau nhận gợi ý có lý do tương ứng. Học viên đổi mục tiêu, thay kế hoạch và xem lại lịch sử. Có kiểm thử ngày/múi giờ, mất nguồn, ngưỡng độ khó và sửa đồng thời.
+
+**Rà soát tích hợp G7 — 26/11/2026**
+
+- MySQL 9.2 trên schema mới áp V1–V21 và chạy đạt ba ca tích hợp G7.1–G7.3. Chrome headless với API giả lập kiểm tra G7.2 và G7.4. Frontend đạt lint và build.
+- Bổ sung bộ chọn bài/thẻ có phân trang để thêm thủ công và thay nguồn. Lịch sử kế hoạch đọc được qua nhiều trang. Khi tải lại sau xung đột, màn hình lấy danh sách kế hoạch mới nhất.
+- Bộ đề A2 mẫu chưa có ba đề cùng cơ cấu câu hỏi. Hướng A2 → B1 đạt trên dữ liệu kiểm thử. Cần đủ ba đề công khai tương đương để thấy gợi ý trên kết quả học thật.
 
 ## G8 — Tiến độ và động lực
 
 **Dữ liệu** `lesson_completions`, `study_intervals`, `user_badges`, `notifications`, lịch nhắc và các nguồn kết quả.
 
-- [ ] `G8.1` Chốt điều kiện hoàn thành từng bài, nhiệm vụ và chủ đề. Ghi mốc hoàn thành một lần theo người–bài, đếm nhiệm vụ từ kế hoạch. Định nghĩa tỷ lệ chủ đề với mẫu số là tập bài đủ điều kiện. Đếm buổi hoàn thành theo trạng thái và lượt từ tin học viên.
+### Quyết định trước triển khai
+
+| Nội dung | Quyết định |
+| --- | --- |
+| Hoàn thành bài và nhiệm vụ | Mỗi học viên có một mốc hoàn thành cho mỗi bài. Nếu bài có đề nghe hoặc bài phát âm công khai, ghi mốc khi học viên nộp một đề nghe hoặc nhận một kết quả phát âm hợp lệ của chính bài đó. Với bài chỉ có học liệu mẫu, dùng thao tác **Đánh dấu đã học**. Mục G7 được đánh dấu hoàn thành tính vào nhiệm vụ lộ trình. Hội thoại chỉ tính buổi hoàn thành theo `COMPLETED`. Số lượt dựa trên tin nhắn học viên đã lưu. |
+| Tiến độ chủ đề | Tử số là số bài đã hoàn thành trong tập bài công khai của chủ đề ở cấp độ đang xem. Mẫu số là toàn bộ tập bài công khai đó. Bài bị ẩn rời cả hai số, mốc cũ vẫn đọc được trong lịch sử. Hiện cả tử số và mẫu số. Nếu mẫu số bằng 0, hiển thị **Chưa có bài**. |
+| Thời lượng và chuỗi ngày | Chỉ gửi tín hiệu khi màn luyện đang hiển thị và người học có tương tác, đang nghe hoặc đang ghi âm. Tín hiệu khoảng mỗi 30 giây. Server dùng thời điểm nhận hợp lệ, giới hạn tối đa 30 giây mỗi khoảng và chống ghi lặp theo mã sự kiện. Gộp khoảng chồng giữa tab/thiết bị trước khi cộng, cắt khoảng ở nửa đêm địa phương rồi tính mục tiêu phút. Một ngày cần ít nhất 60 giây hợp lệ để nối chuỗi. Khi đổi múi giờ hồ sơ, tính lại ngày từ các mốc UTC. |
+| Chuỗi điểm và lỗi lặp | Điểm nghe và phát âm hiển thị riêng, kèm số mẫu. Khi diễn giải xu hướng nghe, so trong nhóm cùng cơ cấu dạng câu hỏi và phiên bản chấm như G7.2. Phát âm tách đọc theo mẫu và nói tự do, cùng locale và phiên bản chấm. Hội thoại hiện số buổi, số lượt và nhóm lỗi theo số tin nhắn nguồn khác nhau. Điểm nói tổng thể chờ rubric. Điểm 0 hiển thị là 0. Kết quả thiếu hiển thị **Chưa có dữ liệu**. |
+| Điểm thưởng và huy hiệu | Tính 10 điểm từ mỗi mốc hoàn thành bài đầu tiên. Làm lại hoặc sắp xếp nhiệm vụ lộ trình không phát sinh điểm. Ba huy hiệu bản đầu gồm **Bài đầu tiên**, **5 bài hoàn thành** và **3 ngày liên tiếp**. Mỗi người nhận một lần theo mã huy hiệu. Xóa toàn bộ dữ liệu học tập dọn mốc, điểm dẫn xuất, huy hiệu và chuỗi ngày. |
+| Nhắc học và thông báo | Dùng lịch G1 để nhắc trong ứng dụng. Email cần tùy chọn bật của học viên và SMTP được bật ở môi trường chạy. Nghiệm thu bằng Mailpit. Worker kiểm tra phiên bản lịch và trạng thái tài khoản trước khi gửi, bỏ lượt hết hạn, lượt của lịch đã đổi hoặc đã tắt. Dùng lease để nhận việc và retry lỗi gửi đã xác định. Khi SMTP timeout sau khi đã chuyển thư, ghi trạng thái chưa rõ và tránh retry tự động. Thông báo thuộc từng người nhận, có trạng thái đọc riêng. Quyền gửi email thật được xác nhận trước khi bật môi trường gửi. |
+
+- [x] `G8.1` Chốt điều kiện hoàn thành từng bài, nhiệm vụ và chủ đề. Ghi mốc hoàn thành một lần theo người–bài, đếm nhiệm vụ từ kế hoạch. Định nghĩa tỷ lệ chủ đề với mẫu số là tập bài đủ điều kiện. Đếm buổi hoàn thành theo trạng thái và lượt từ tin học viên.
   - **Cách thực hiện.** Định nghĩa mẫu số hoàn thành và dùng bản ghi nguồn để tổng hợp.
-  - **Kiểm thử.** Tạo fixture bài đủ/chưa đủ điều kiện, bài bị ẩn, buổi ABANDONED và ca ghi mốc trùng.
+  - **Kiểm thử.** Thử nộp đề nghe, chấm phát âm hợp lệ, đánh dấu bài học liệu mẫu, mục G7 hoàn thành, bài bị ẩn, chủ đề chưa có bài, buổi ABANDONED và ghi mốc trùng.
   - **Điều kiện đạt.** Số đếm khớp mẫu số đã công bố và mỗi người–bài chỉ có một mốc.
-- [ ] `G8.2` Ghi khoảng học đã xác thực, chặn event trùng và gộp khoảng chồng giữa tab/thiết bị. Tính phút ngày, mục tiêu và streak theo múi giờ từ dữ liệu hoạt động hợp lệ. Kiểm tra qua nửa đêm, tab bỏ quên và xóa lịch sử.
+- [x] `G8.2` Ghi khoảng học đã xác thực, chặn event trùng và gộp khoảng chồng giữa tab/thiết bị. Tính phút ngày, mục tiêu và streak theo múi giờ từ dữ liệu hoạt động hợp lệ. Kiểm tra qua nửa đêm, tab bỏ quên và xóa lịch sử.
   - **Cách thực hiện.** Gộp khoảng giao nhau, cắt theo ngày địa phương và áp giới hạn thời gian do server kiểm tra.
-  - **Kiểm thử.** Gửi khoảng 08:05–08:07 và 08:06–08:08, khoảng qua nửa đêm, event trùng và tab bỏ quên.
+  - **Kiểm thử.** Gửi khoảng 08:05–08:07 và 08:06–08:08, khoảng qua nửa đêm, event trùng, tab bỏ quên, đổi múi giờ và chuỗi ngày ngay dưới hoặc bằng 60 giây.
   - **Điều kiện đạt.** Hai khoảng đầu cho 3 phút, mốc ngày đúng múi giờ và event trùng không tăng số phút.
-- [ ] `G8.3` Xây dashboard điểm nghe, điểm nói theo rubric khi đã chốt và điểm phát âm theo thời gian. Hiển thị cỡ mẫu, thiếu dữ liệu, nhóm lỗi lặp và thay đổi trong tập điểm có thể so sánh. Thống nhất cách diễn giải xu hướng học tập.
+- [x] `G8.3` Xây dashboard điểm nghe, điểm nói theo rubric khi đã chốt và điểm phát âm theo thời gian. Hiển thị cỡ mẫu, thiếu dữ liệu, nhóm lỗi lặp và thay đổi trong tập điểm có thể so sánh. Thống nhất cách diễn giải xu hướng học tập.
   - **Cách thực hiện.** Tách dữ liệu chuỗi nghe/nói/phát âm theo thang và cấu hình chấm; gom lỗi thật theo câu.
   - **Kiểm thử.** Thử thiếu điểm, điểm 0, khác phiên bản, hai lỗi trên cùng một tin và lỗi lặp ở nhiều tin.
   - **Điều kiện đạt.** Thiếu điểm hiển thị riêng với 0; nhóm lỗi đếm số câu nguồn; điểm khác thang không bị gộp.
-- [ ] `G8.4` Xây điểm thưởng dẫn xuất từ mốc hoàn thành, quy tắc huy hiệu và một lần trao theo người–mã. Chốt điều chỉnh hiển thị sau khi xóa dữ liệu. Kiểm thử trao đồng thời và tính lại số liệu.
+- [x] `G8.4` Xây điểm thưởng dẫn xuất từ mốc hoàn thành, quy tắc huy hiệu và một lần trao theo người–mã. Chốt điều chỉnh hiển thị sau khi xóa dữ liệu. Kiểm thử trao đồng thời và tính lại số liệu.
   - **Cách thực hiện.** Định nghĩa luật tính điểm và cấp huy hiệu, tính lại từ dữ liệu đủ điều kiện.
-  - **Kiểm thử.** Tạo hai yêu cầu hoàn thành đồng thời, thử đúng ngưỡng và xóa dữ liệu nguồn.
+  - **Kiểm thử.** Tạo hai yêu cầu hoàn thành đồng thời. Thử điểm lần đầu, làm lại, đúng ngưỡng từng huy hiệu và xóa toàn bộ dữ liệu học tập.
   - **Điều kiện đạt.** Điểm và huy hiệu chống trùng, cập nhật sau xóa theo quy tắc đã ghi.
-- [ ] `G8.5` Hoàn thiện luồng nhắc học từ G1. Đổi lịch địa phương sang UTC, chống gửi trùng, xử lý lease/retry, bỏ qua lịch cũ khi người dùng đổi hoặc tắt. Tạo hộp thư thông báo kết quả có người nhận và trạng thái đọc để dùng tiếp ở G9–G10.
+- [x] `G8.5` Hoàn thiện luồng nhắc học từ G1. Đổi lịch địa phương sang UTC, chống gửi trùng, xử lý lease/retry, bỏ qua lịch cũ khi người dùng đổi hoặc tắt. Tạo hộp thư thông báo kết quả có người nhận và trạng thái đọc để dùng tiếp ở G9–G10.
   - **Cách thực hiện.** Sinh lượt nhắc từ lịch phiên bản UTC, xử lý lease/retry và tạo bản ghi hộp thư theo người nhận.
-  - **Kiểm thử.** Giả lập hai worker, đổi lịch khi đang chờ, SMTP lỗi, tài khoản bị khóa/chờ xóa trước giờ gửi, kiểm tra đọc notification bằng hai tài khoản.
+  - **Kiểm thử.** Giả lập hai worker, đổi lịch khi đang chờ, SMTP lỗi xác định, timeout với kết quả chưa rõ, tài khoản bị khóa/chờ xóa trước giờ gửi, kiểm tra đọc notification bằng hai tài khoản.
   - **Điều kiện đạt.** Một lần nhắc hợp lệ được nhận xử lý theo khóa, lịch cũ bị loại và trạng thái đọc theo từng người.
 
 **Bàn giao và nghiệm thu**
 
-- Dashboard tái hiện đúng số liệu từ fixture cho nghe, nói, phát âm, thời lượng và số buổi. Kiểm tra điểm/huy hiệu chống trùng, số liệu sau xóa, nhắc đúng giờ và phạm vi notification. Người học xem được mốc đạt và nguyên nhân chênh lệch khi dữ liệu còn ít.
+- Dashboard tái hiện đúng điểm nghe và phát âm, thời lượng, số buổi và lượt hội thoại từ fixture. Kiểm tra điểm/huy hiệu chống trùng, số liệu sau xóa, nhắc đúng giờ và phạm vi notification. Người học xem được mốc đạt và nguyên nhân chênh lệch khi dữ liệu còn ít.
+
+**Kết quả nghiệm thu**
+
+- MySQL 9.2 kiểm tra Flyway V1–V22 trên schema rỗng và nâng cấp V21 lên V22. Ca nghiệp vụ gồm hoàn thành đồng thời, nộp đề nghe, chấm phát âm giả lập, giữ mốc bài ẩn, ghi lặp heartbeat, xóa dữ liệu, điểm/huy hiệu, đếm buổi và lỗi lặp.
+- Unit test thời lượng kiểm tra gộp khoảng chồng, chia qua nửa đêm theo múi giờ và ngưỡng chuỗi ngày. Chrome headless dùng API giả lập để kiểm tra điểm 0, thiếu điểm, mốc bài ẩn, nút đánh dấu đã học và hộp thư.
+- Mailpit chạy trên loopback. Hai worker đồng thời gửi đúng một thư. Fixture SMTP kiểm tra retry lỗi kết nối, kết quả chưa rõ khi timeout, lịch cũ và tài khoản khóa/chờ xóa. Gửi email thật mặc định tắt. [Hợp đồng tiến độ và thông báo](../api/learning.md#tiến-độ-và-thông-báo-g8).
+
+**Rà soát hồi quy ngày 26/11/2026**
+
+- G8.1 và G8.4 đã chạy lại trên MySQL 9.2 với dữ liệu hư cấu. Hai lần ghi đồng thời tạo một mốc hoàn thành bài. Đề nghe đã nộp và kết quả phát âm hợp lệ tạo mốc theo bài. Bài ẩn còn mốc lịch sử. Xóa dữ liệu đưa điểm và huy hiệu về rỗng. V22 tạo các bảng tiến độ và giữ dữ liệu cũ khi nâng cấp. Các kết quả trước V22 vẫn thuộc lịch sử nguồn và chưa được hồi tố thành mốc hoàn thành bài.
+- G8.2 đã kiểm tra gộp khoảng, chia qua nửa đêm, đổi múi giờ, ngưỡng chuỗi ngày và sự kiện trùng. Đã sửa heartbeat để tương tác ngoài vùng luyện không bắt đầu tính giờ và khi quay lại sau lúc bỏ không, trình duyệt tạo luồng mới. Chrome headless đã kiểm tra ca này.
+- G8.3 đếm lỗi theo số tin nhắn nguồn khác nhau ở cả nhóm lỗi tổng hợp và nhóm lỗi lặp. Chrome với dữ liệu giả lập kiểm tra điểm 0, điểm thiếu và tách các phiên bản chấm nghe. Điểm nói tổng thể vẫn chờ rubric.
+- G8.5 đã kiểm tra cấu trúc lỗi theo từng thư của Spring Mail. Lỗi kết nối xác định có thể thử lại, timeout chưa rõ giữ `UNKNOWN` và chỉ ghi một lần gọi. Mailpit nhận một thư mẫu khi hai worker chạy đồng thời. Chỉ gửi qua SMTP loopback trong lần rà soát này.
 
 ## G9 — Hỗ trợ và phản hồi
 
 **Dữ liệu** `support_tickets`, `support_ticket_messages`, `notifications`, `announcements` cho màn hình đọc thông báo.
 
-- [ ] `G9.1` Tạo form góp ý, báo lỗi kỹ thuật và báo cáo bài học, câu AI hoặc bản nhận xét. Chọn đúng một đối tượng báo cáo, xác minh quyền nguồn, cho học viên xem trích đoạn trước khi gửi và lọc thông tin nhạy cảm.
+### Quyết định đã chốt
+
+| Nội dung | Quyết định |
+| --- | --- |
+| Loại phiếu và nguồn | **Góp ý** và **Báo lỗi kỹ thuật** gửi trực tiếp. **Báo cáo nội dung** gắn đúng một nguồn là bài học, câu AI hoặc bản nhận xét. Backend kiểm tra nguồn và quyền truy cập trước khi gửi. |
+| Quyền xem | Học viên xem phiếu của mình và xem trước đoạn trích sẽ gửi. Backend che thông tin nhạy cảm trước khi lưu. Admin có quyền xử lý xem phiếu và đoạn trích đã lọc. Quyền truy cập hội thoại đầy đủ tiếp tục theo phân quyền của hội thoại. |
+| Vòng đời và phản hồi | Admin chuyển phiếu theo thứ tự **Đã gửi (`OPEN`) → Đang xử lý (`IN_REVIEW`) → Đã giải quyết (`RESOLVED`) → Đã đóng (`CLOSED`)**. Học viên có thể bổ sung thông tin khi phiếu chưa đóng. Khi admin trả lời, chủ phiếu nhận thông báo dẫn đến phiếu. |
+| Xóa nguồn hội thoại | Khi học viên xóa buổi có câu AI hoặc nhận xét đã được báo cáo, gỡ tham chiếu nguồn, ghi mốc nguồn bị gỡ và xóa đoạn trích đã sao chép. Giữ phiếu và lịch sử trao đổi. Chi tiết phiếu hiển thị **Nguồn đã được gỡ**. |
+| Phạm vi G9 và G10 | G9 làm giao diện học viên và dùng dữ liệu mẫu để kiểm tra phản hồi, thông báo. G10 làm giao diện admin xử lý phiếu, soạn và phát thông báo. |
+
+- [x] `G9.1` Tạo form góp ý, báo lỗi kỹ thuật và báo cáo bài học, câu AI hoặc bản nhận xét. Chọn đúng một đối tượng báo cáo, xác minh quyền nguồn, cho học viên xem trích đoạn trước khi gửi và lọc thông tin nhạy cảm.
   - **Cách thực hiện.** Tách loại phiếu và validation đối tượng báo cáo, cho xem trích đoạn trước khi gửi.
   - **Kiểm thử.** Thử báo cáo 0 hoặc 2 nguồn, câu AI của người khác, phiếu góp ý không nguồn và trích đoạn cần lọc.
   - **Điều kiện đạt.** Phiếu hợp lệ lưu đúng loại/trích đoạn, nguồn sai bị chặn và phiếu thường không cần đối tượng báo cáo.
-- [ ] `G9.2` Tạo lịch sử phiếu của học viên, xem trạng thái, nội dung trao đổi, gửi phản hồi bổ sung và xử lý nguồn đã bị gỡ. Phân trang và kiểm tra owner mọi endpoint. Tạo trạng thái trống/lỗi và thông báo khi có phản hồi.
+- [x] `G9.2` Tạo lịch sử phiếu của học viên, xem trạng thái, nội dung trao đổi, gửi phản hồi bổ sung và xử lý nguồn đã bị gỡ. Phân trang và kiểm tra owner mọi endpoint. Tạo trạng thái trống/lỗi và thông báo khi có phản hồi.
   - **Cách thực hiện.** Tạo dòng thời gian phiếu, API phản hồi và xử lý trường hợp nguồn bị gỡ.
   - **Kiểm thử.** Học viên mở, gửi thêm, phân trang, xem nguồn bị gỡ và thử truy cập phiếu người khác.
   - **Điều kiện đạt.** Đúng thứ tự và trạng thái, vẫn đọc được phiếu hợp lệ khi mất nguồn, truy cập chéo bị từ chối.
-- [ ] `G9.3` Hiển thị thông báo của admin theo người nhận, thời hạn và trạng thái đọc. Dùng seed/fixture thông báo cho nghiệm thu giao diện. Luồng soạn và phát thật hoàn thiện tại G10.
+- [x] `G9.3` Hiển thị thông báo của admin theo người nhận, thời hạn và trạng thái đọc. Dùng seed/fixture thông báo cho nghiệm thu giao diện. Luồng soạn và phát thật hoàn thiện tại G10.
   - **Cách thực hiện.** Tái dùng hộp thư G8 và trạng thái đọc, cấp fixture thông báo admin theo nhóm.
   - **Kiểm thử.** Thử thông báo còn hạn, hết hạn, đã đọc, chưa đọc và thông báo thuộc người nhận khác.
   - **Điều kiện đạt.** Hộp thư chỉ hiện nội dung được phép, đánh dấu đọc không đổi trạng thái của người khác.
-- [ ] `G9.4` Định nghĩa chuyển trạng thái phiếu, quyền đọc trích đoạn và hợp đồng hàng đợi xử lý để G10 tích hợp. Kiểm tra phiếu không có nguồn, nguồn khác tài khoản và xóa nội dung sau báo cáo.
+- [x] `G9.4` Định nghĩa chuyển trạng thái phiếu, quyền đọc trích đoạn và hợp đồng hàng đợi xử lý để G10 tích hợp. Kiểm tra phiếu không có nguồn, nguồn khác tài khoản và xóa nội dung sau báo cáo.
   - **Cách thực hiện.** Lập bảng chuyển trạng thái và phạm vi xem dữ liệu cho học viên/admin.
-  - **Kiểm thử.** Thử chuyển trạng thái không hợp lệ, phiếu kỹ thuật không có nguồn và báo cáo mất nguồn sau khi tạo.
-  - **Điều kiện đạt.** API giữ quy tắc trạng thái, phiếu thường hoạt động và báo cáo cũ giữ thông tin được phép.
+  - **Kiểm thử.** Thử chuyển trạng thái không hợp lệ, gửi thêm vào phiếu đã đóng, phiếu kỹ thuật không có nguồn và xóa buổi hội thoại sau khi báo cáo. Kiểm tra thông báo phản hồi mở đúng phiếu của chủ sở hữu.
+  - **Điều kiện đạt.** API giữ quy tắc trạng thái và quyền xem. Sau khi xóa buổi, phần trích câu AI hoặc nhận xét được dọn, phiếu và trao đổi vẫn đọc được.
 
 **Bàn giao và nghiệm thu**
 
 - Học viên tạo được góp ý và báo cáo, theo dõi trạng thái/trao đổi và đọc thông báo. Truy cập chéo bị từ chối. Kiểm thử fixture có phản hồi và thông báo đã đọc, chưa đọc hoặc hết hạn.
+- Flyway V28 đã chạy trên MySQL rỗng và nâng từ V27 có thông báo G8 đã đọc. Kiểm thử HTTP xác minh phiếu thường, nguồn báo cáo, che email/số điện thoại, chống trùng, quyền chéo, xóa đoạn trích, chuyển trạng thái và hộp thư theo người nhận. Chrome headless dùng fixture kiểm tra xem trích đoạn, gửi báo cáo, phản hồi, đánh dấu đã đọc và mở đúng phiếu. [API hỗ trợ G9](../api/support.md).
 
 ## G10 — Quản trị hệ thống
 
 **Dữ liệu** bảng quản trị và audit, catalog/học liệu, ticket, announcement, notification và metadata tác vụ AI.
+
+### Quyết định đã chốt cho G10.4–G10.6
+
+| Task | Quyết định |
+| --- | --- |
+| **G10.4 · Phiếu hỗ trợ** | Mọi admin được xem hàng đợi, phiếu và đoạn trích đã lọc. Admin dùng **Nhận xử lý** cho phiếu chưa có người phụ trách. Việc phân công là thao tác riêng, có thể phân công lại cho admin đang hoạt động và ghi audit. Chỉ người đang phụ trách được trả lời hoặc đổi trạng thái. Giữ luồng **Đã gửi → Đang xử lý → Đã giải quyết → Đã đóng**. Mỗi phản hồi tạo một thông báo cho đúng chủ phiếu. Transcript cá nhân tiếp tục theo quyền sở hữu buổi. |
+| **G10.5 · Thông báo** | Admin soạn nháp, xem trước rồi công bố. Có thể đặt hạn và ẩn thông báo đã công bố. Chốt danh sách người nhận theo vai trò và trình độ tại lúc công bố. Thay đổi hồ sơ sau đó không bổ sung người nhận cho bản cũ. Công bố lại cùng bản không tạo thêm mục hộp thư. Sửa nội dung đã công bố bằng bản nháp mới. Ghi audit công bố và ẩn theo người thực hiện và ID thông báo. |
+| **G10.6 · Thống kê và nhật ký** | Các chỉ số theo kỳ dùng bộ lọc thời gian chung và công bố công thức. Tỷ lệ hoàn thành hội thoại bằng số buổi `COMPLETED` chia cho số buổi `COMPLETED` cộng `ABANDONED`, tính theo thời điểm kết thúc trong kỳ. Mẫu số bằng 0 hiển thị **Chưa có dữ liệu**. Lượt học lấy từ dữ liệu học, tách khỏi lần gọi và retry AI. Lỗi, độ trễ, quota và usage nhóm theo tác vụ và nhà cung cấp. Audit G10.4–G10.6 giữ người thao tác, hành động, đối tượng và thời điểm. |
 
 - [x] `G10.1` [Đã kiểm chứng HTTP/MySQL](acceptance/g10-account-admin-acceptance.md). Xây tìm và xem tài khoản, phân trang, đổi quyền, khóa/mở. Bảo vệ endpoint theo ADMIN và trạng thái tài khoản, thu hồi phiên khi đổi quyền hoặc khóa. Chốt quy tắc bảo toàn quyền truy cập quản trị khi tác động tài khoản admin.
   - **Cách thực hiện.** Tạo danh sách người dùng có bộ lọc, mutation quyền/trạng thái và audit tương ứng.
@@ -440,17 +513,17 @@ Backend dùng Speech SDK Java gọi Azure Pronunciation Assessment `SCRIPTED`, l
   - **Kiểm thử.** Tạo vai trùng, tình huống thiếu level; sửa vai đã được dùng và gọi API học viên.
   - **Điều kiện đạt.** Catalog sai bị chặn; buổi cũ giữ snapshot và API học viên không chứa chỉ dẫn nội bộ.
   - **Kết quả.** Hai ca kiểm thử MySQL 9.2 và hội thoại dùng Gemini giả lập đạt. Chrome headless ở chiều rộng 390 px đã kiểm tra thêm, sửa, gỡ biến thể và xác nhận rà chỉ dẫn trước khi lưu công khai. [Hợp đồng biến thể vai](../api/admin.md#biến-thể-vai-g103).
-- [ ] `G10.4` Xây hàng đợi xử lý phiếu, phân công, phản hồi, đổi trạng thái và phát notification. Admin xem dữ liệu đã lọc hoặc trích đoạn được gửi. Các API quản trị tiếp tục kiểm tra quyền riêng của transcript cá nhân.
+- [x] `G10.4` Xây hàng đợi xử lý phiếu, phân công, phản hồi, đổi trạng thái và phát notification. Admin xem dữ liệu đã lọc hoặc trích đoạn được gửi. Các API quản trị tiếp tục kiểm tra quyền riêng của transcript cá nhân.
   - **Cách thực hiện.** Nối hàng đợi với phân công, phản hồi và thông báo cho đúng chủ phiếu.
-  - **Kiểm thử.** Admin nhận phiếu, thêm phản hồi, đóng, thử đọc transcript ngoài trích đoạn và thử gửi trùng notification.
+  - **Kiểm thử.** Hai admin cùng nhận một phiếu, kiểm tra chỉ một người nhận thành công. Thử admin không phụ trách trả lời hoặc đổi trạng thái, phân công lại và kiểm tra quyền người cũ. Thử đóng phiếu, đọc transcript ngoài trích đoạn và gửi lại cùng phản hồi.
   - **Điều kiện đạt.** Phiếu và audit ghi đúng actor, người học nhận cập nhật đúng một lần và quyền transcript được bảo toàn.
-- [ ] `G10.5` Xây soạn, duyệt trạng thái, công bố và hết hạn thông báo. Chọn nhóm nhận theo role/level, chống tạo trùng và ghi audit theo actor/target. Kiểm tra đúng người nhận và nội dung có giới hạn.
+- [x] `G10.5` Xây soạn, duyệt trạng thái, công bố và hết hạn thông báo. Chọn nhóm nhận theo role/level, chống tạo trùng và ghi audit theo actor/target. Kiểm tra đúng người nhận và nội dung có giới hạn.
   - **Cách thực hiện.** Thiết lập workflow soạn/công bố, tính tập người nhận và khóa chống phát lại.
-  - **Kiểm thử.** Công bố cho A2, thử learner B1/admin, gọi công bố lặp và mở thông báo đã hết hạn.
+  - **Kiểm thử.** Công bố cho học viên A2, kiểm tra học viên B1 và admin không nhận. Đổi trình độ sau công bố và kiểm tra lại nhóm nhận. Thử công bố lặp, ẩn hoặc mở thông báo đã hết hạn.
   - **Điều kiện đạt.** Chỉ nhóm đích nhận thông báo, phân phối không nhân đôi và trạng thái hết hạn đúng.
-- [ ] `G10.6` Xây bảng số liệu tổng hợp và nhật ký vận hành. Hiển thị người dùng, lượt học, tỷ lệ hoàn thành có mẫu số, nội dung được sử dụng, lỗi, độ trễ, quota và usage theo tác vụ/dịch vụ. Ghi audit tối thiểu cho thao tác quản trị; kiểm tra quyền và nội dung log.
+- [x] `G10.6` Xây bảng số liệu tổng hợp và nhật ký vận hành. Hiển thị người dùng, lượt học, tỷ lệ hoàn thành có mẫu số, nội dung được sử dụng, lỗi, độ trễ, quota và usage theo tác vụ/dịch vụ. Ghi audit tối thiểu cho thao tác quản trị; kiểm tra quyền và nội dung log.
   - **Cách thực hiện.** Xây query tổng hợp từ dữ liệu nguồn, mẫu số và metadata theo tác vụ/provider.
-  - **Kiểm thử.** Đối chiếu fixture người dùng, lượt học, error/usage; kiểm tra audit actor/target và rà log.
+  - **Kiểm thử.** Đối chiếu người dùng, lượt học, lỗi và usage với fixture. Thử kỳ có buổi hoàn thành, bỏ dở và đang luyện, kỳ có mẫu số bằng 0 và lượt AI thử lại. Kiểm tra audit actor/target và rà log.
   - **Điều kiện đạt.** Số liệu khớp fixture và công bố mẫu số; log không chứa key hoặc nội dung hội thoại thô.
 - [ ] `G10.7` Lập hạng mục sau bản đầu cho quản lý audio, ảnh và video tải sẵn. Khi được mở phạm vi, đặc tả nguồn/giấy phép, upload, metadata, trạng thái công bố và dọn file. Nghiệm thu bản đầu dùng dữ liệu TTS, transcript và bản dịch.
   - **Cách thực hiện.** Ghi backlog riêng cho học liệu tải sẵn và liệt kê schema, quyền sử dụng và vòng đời cần thiết.
@@ -459,6 +532,7 @@ Backend dùng Speech SDK Java gọi Azure Pronunciation Assessment `SCRIPTED`, l
 
 **Bàn giao và nghiệm thu**
 
+- Flyway V29 dựng được từ schema rỗng và nâng từ V28 có sẵn nháp, audit. Chạy lại giữ nguyên lịch sử. Kiểm thử HTTP trên MySQL xác minh phân công đồng thời, thu hồi quyền của người phụ trách cũ, phản hồi chống trùng, nhóm nhận cố định, hết hạn và số liệu có AI retry. Chrome headless dùng fixture kiểm tra các thao tác quản trị, trạng thái không có mẫu số và bố cục mobile. [Hợp đồng API quản trị](../api/admin.md#phiếu-hỗ-trợ-g104).
 - Admin quản lý được người dùng, nội dung, phiếu và thông báo từ ứng dụng. Learner gọi trực tiếp API admin bị từ chối. Tài khoản khóa có cookie cũ không tiếp tục được dùng. Sửa catalog giữ đúng snapshot và điểm cũ. Audit ghi đúng người thao tác và đối tượng mà không chứa secret hoặc hội thoại thô.
 
 ## E2E — Nghiệm thu, dùng thử và bàn giao

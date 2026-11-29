@@ -4,6 +4,8 @@ G4 dùng Azure Speech Text to Speech F0 và MP3 mono 24 kHz, 48 kbps. G5 chọn 
 
 Tài liệu này đặc tả trực tiếp schema khởi tạo trên database rỗng cho bản đầu của 10 nhóm chức năng. Danh mục gồm **46 bảng**, tính cả hai bảng Spring Session JDBC. Đây là thiết kế dữ liệu đầu vào để viết DDL và kiểm thử MySQL. Dữ liệu ví dụ là giả định.
 
+`assistant_hints` là phần bổ sung sau thiết kế nền, được tạo bởi Flyway V30. [ADR 0017](../decisions/0017-persist-conversation-hints.md).
+
 [ERD](#2-erd-logic) · [Từ điển và dữ liệu mẫu](#3-từ-điển-46-bảng-và-dữ-liệu-mẫu) · [Khóa và điều phối](#4-quy-ước-khóa-và-điều-phối) · [Luồng dữ liệu](#6-luồng-dữ-liệu)
 
 ## 1. Phạm vi 10 nhóm chức năng
@@ -18,7 +20,7 @@ Tài liệu này đặc tả trực tiếp schema khởi tạo trên database r�
 | 4. Luyện nghe | `listening_exercises` dùng TTS phía backend. Nguồn thu sẵn thuộc giai đoạn sau. `listening_attempts` giữ đáp án nháp hoặc kết quả đã nộp, gồm điểm và giải thích từng câu. Hỗ trợ chọn đáp án, điền từ, sắp xếp và nghe–chép. |
 | 5. Phát âm và ngữ điệu | `pronunciation_drills` định nghĩa bài đọc và shadowing. `pronunciation_attempts` giữ lần chấm, điểm toàn đoạn, từ và âm vị. Tệp người học quản lý theo TTL. Cho nghe lại bản ghi cục bộ trước khi gửi và nghe mẫu để luyện lại. |
 | 6. Hội thoại AI | Dùng tình huống, vai, lượt, tin nhắn, giải thích, gợi ý, lịch sử và nhận xét. Lượt VOICE có thể dùng `pronunciation_attempts` để chấm nói tự do. Điểm giao tiếp, khi có rubric chốt, gắn vào bản `session_feedback`. |
-| 7. Cá nhân hóa | `learning_plans` và `learning_plan_items` giữ kế hoạch ngày/tuần người học có thể chỉnh. Gợi ý dùng level, mục tiêu, sở thích, kết quả và thẻ đến hạn. Độ khó kế tiếp là gợi ý có thể bỏ qua. |
+| 7. Cá nhân hóa | `learning_plans` và `learning_plan_items` giữ kế hoạch ngày/tuần người học có thể chỉnh. Gợi ý dùng level, mục tiêu, sở thích, kết quả và thẻ Cần ôn. Độ khó kế tiếp là gợi ý có thể bỏ qua. |
 | 8. Tiến độ và động lực | `lesson_completions` giữ mốc hoàn thành, `study_intervals` giữ thời gian có tương tác, `user_badges` giữ huy hiệu đã trao. Tính số buổi, điểm thưởng theo quy tắc, chuỗi ngày, điểm nghe/nói/phát âm và lỗi thường gặp từ dữ liệu nguồn. Nhắc học qua lịch/email, thông báo kết quả qua `notifications`. Số nhiệm vụ lấy từ mục kế hoạch hoàn thành, số chủ đề dùng quy tắc bao phủ bài đã chốt. |
 | 9. Hỗ trợ và phản hồi | `support_tickets` ghi phiếu kỹ thuật, phản hồi và báo cáo bài hoặc AI. `support_ticket_messages` lưu trao đổi và `notifications` hiển thị cập nhật. `announcements` giữ thông báo do admin tạo. |
 | 10. Quản trị | Dùng `users` và cơ chế quyền/thu hồi phiên. Quản lý bài, từ/câu, tệp mẫu, tình huống, biến thể vai, phiếu và thông báo từ bảng nguồn. Dùng audit, log kỹ thuật và `ai_attempts` cho vận hành. Báo cáo tổng hợp trên dữ liệu nguồn. |
@@ -74,6 +76,8 @@ erDiagram
     practice_sessions ||--o{ assistant_explanations : contains
     messages ||--o| assistant_explanations : explains
     ai_requests ||--o| assistant_explanations : generates
+    messages ||--o| assistant_hints : prompts
+    ai_requests ||--o| assistant_hints : generates
 ```
 
 `account_rate_limits` độc lập, nhận diện phạm vi giới hạn qua `bucket_key`. Các đường chấm chỉ là liên kết logic. `SPRING_SESSION.PRINCIPAL_NAME` dùng chuỗi ID tài khoản để tìm và thu hồi phiên. `account_deletion_jobs.subject_user_id` giữ dấu vết kỹ thuật sau khi xóa tài khoản. Bản audio có thể tạm gỡ liên kết buổi khi đang chờ dọn file.
@@ -161,6 +165,7 @@ Giữ thiết lập học của học viên để cá nhân hóa catalog và m�
 | `created_at` | DATETIME(6) | Tạo hồ sơ | `2026-11-24 08:00:00` |
 | `updated_at` | DATETIME(6) | Lần chỉnh hồ sơ gần nhất | `2026-11-24 08:00:00` |
 | `avatar_storage_key` | CHAR(36) | Định danh nội bộ của file ảnh đại diện. Backend dùng để tìm và dọn file khi thay ảnh hoặc xóa tài khoản. | `NULL` |
+| `avatar_url` | VARCHAR(100), GENERATED STORED | URL cùng origin tới phiên bản ảnh đang lưu. MySQL tính và lưu từ khóa tệp theo V33. Xóa ảnh đặt khóa và URL về `NULL`. | `/api/v1/profile/me/avatar/00000000-0000-4000-8000-000000000001` |
 
 #### `user_topic_interests`
 
@@ -268,7 +273,7 @@ Giữ các ngày trong tuần của lịch. Khóa ghép chống chọn cùng ng�
 
 #### `practice_reminder_deliveries`
 
-Theo dõi từng lần gửi theo thời điểm để chống gửi trùng, thử lại và bỏ qua lịch đã lỗi thời.
+Theo dõi từng lần gửi theo thời điểm để chống gửi trùng, thử lại lỗi xác định và bỏ qua lịch đã lỗi thời. Worker kiểm tra lại phiên bản lịch và trạng thái tài khoản trước khi gửi. SMTP timeout sau khi chuyển thư được ghi là chưa rõ kết quả để tránh gửi lại tự động.
 
 | Trường | Kiểu MySQL | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
@@ -439,7 +444,7 @@ Ví dụ ở thời điểm xem lại. File tạm đã được dọn, còn meta
 | `ai_request_id` | BIGINT | Tác vụ TRANSCRIPTION | `8002` |
 | `storage_key` | CHAR(36) | UUID file tạm local, giữ tới khi dọn thành công | `NULL` |
 | `mime_type` | VARCHAR(32) | Kiểu file được kiểm tra nội dung, hiện dùng audio/wav | `audio/wav` |
-| `size_bytes` | INT | Kích thước từ 46 đến 1.920.044 byte | `28844` |
+| `size_bytes` | INT | WAV mới trong VOICE tối đa 960.044 byte. Dữ liệu cũ có thể tới 1.920.044 byte. | `28844` |
 | `duration_ms` | INT | Thời lượng > 0 được kiểm tra | `900` |
 | `draft_transcript` | TEXT | Bản chép lời chưa xác nhận; dọn khi không cần/đã xóa buổi | `NULL` |
 | `expires_at` | DATETIME(6) | TTL file audio: upload + 1 giờ theo ADR 0006; xóa sớm khi không còn cần, không phải retention provider | `2026-11-24 09:15:00` |
@@ -447,6 +452,8 @@ Ví dụ ở thời điểm xem lại. File tạm đã được dọn, còn meta
 | `confirmed_at` | DATETIME(6) | Người học xác nhận nội dung cuối | `2026-11-24 08:15:02` |
 | `audio_deleted_at` | DATETIME(6) | Thời điểm file tạm phía ứng dụng đã được dọn | `2026-11-24 08:15:05` |
 | `created_at` | DATETIME(6) | Tiếp nhận | `2026-11-24 08:15:00` |
+
+**Bổ sung ở V31.** `assessment_status` (`VARCHAR(24)`) nhận `PENDING_PREPARATION`, `PREPARED`, `SKIPPED` hoặc `FAILED`. `assessment_error_code` (`VARCHAR(100)`) lưu mã lý do như `AUDIO_EXPIRED`. Cả hai cột cho phép `NULL` với dữ liệu cũ hoặc audio chưa xác nhận. Worker nhận yêu cầu đang chờ và giữ tham chiếu audio đến khi đã chuẩn bị, kết thúc hoặc hết hạn. Sau khi tạo lượt chấm, `pronunciation_attempts` cung cấp trạng thái và điểm. Dọn tệp tạm giữ lý do và dữ liệu chấm để đọc lại. Xóa buổi dọn cùng dữ liệu nguồn và kiểm soát kết quả đến muộn theo quy tắc xóa hiện có. [ADR 0016](../decisions/0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
 
 #### `assistant_explanations`
 
@@ -460,11 +467,26 @@ Lưu giải thích của một câu AI để tái sử dụng sau tải lại. L
 | `simple_english` | VARCHAR(400) | Cách diễn đạt tiếng Anh đơn giản hơn. Lưu để học viên xem lại khi mở buổi. | `I am doing well. Thank you.` |
 | `meaning_vi` | VARCHAR(600) | Nghĩa tiếng Việt. Lưu để hiện theo yêu cầu ngay cả sau tải lại. | `Mình khỏe. Cảm ơn bạn.` |
 
+#### `assistant_hints` — thiết kế bổ sung
+
+Lưu gợi ý để khôi phục khi mất kết nối. Mỗi cặp buổi–câu có một bản ghi và một tác vụ HINT. Bản ghi có thể được tạo trước khi gọi Gemini để điều phối hai yêu cầu đồng thời.
+
+| Trường | Kiểu MySQL | Ý nghĩa và lý do lưu | Mẫu |
+| --- | --- | --- | --- |
+| `session_id` | BIGINT | Buổi luyện của câu AI. Thành phần khóa chính và FK ghép tới tin nguồn. | `7001` |
+| `message_id` | BIGINT | Câu AI nguồn. Khóa chính ghép `(session_id, message_id)` và FK cùng cặp sang `messages(session_id, id)`. Backend kiểm tra người gửi là AI. | `7004` |
+| `ai_request_id` | BIGINT | FK duy nhất tới tác vụ HINT. Dùng theo dõi trạng thái, hạn mức và retry. Backend kiểm tra tác vụ cùng buổi. | `8005` |
+| `hint_text` | TEXT, nullable | Nội dung gợi ý sau kiểm tra giới hạn văn bản. `NULL` khi chưa thành công. Lưu cùng giao dịch với trạng thái `SUCCEEDED`. | `You can start with: I joined because…` |
+
+Luồng xóa dọn dòng gợi ý trước khi xóa tin nguồn và gỡ liên kết tác vụ. Không dựng lại gợi ý cũ từ log kỹ thuật.
+
 ### Nhận xét, ôn tập và vận hành
 
 #### `session_feedback`
 
 Giữ một bản tổng kết nội dung mỗi buổi. Trạng thái riêng cho phép hồi phục lỗi phân tích mà vẫn giữ hội thoại.
+
+V32 thêm `coaching_json` (JSON, nullable) cho độ phủ, đánh giá từng lượt, mục tiêu và bài luyện lại đã xác thực. Tham chiếu tin trong JSON được đối chiếu trong cùng buổi trước khi lưu. Bản cũ giữ `NULL`.
 
 | Trường | Kiểu MySQL | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
@@ -502,6 +524,8 @@ Lưu từng lỗi/gợi ý có nguồn câu cụ thể để giải thích, ki�
 
 #### `feedback_suggestions`
 
+V32 thêm `source_json` (JSON, nullable). Lưu loại nguồn, ID câu và trích dẫn đã kiểm tra khi mục từ xuất hiện trong buổi, cùng lý do nên ôn. V3.3 lưu thêm `meaningVerified` trong JSON. Giá trị `false` đánh dấu mục chỉ xem trong nhận xét. Bản cũ có thể thiếu trường hoặc có `source_json=NULL`. ID suggestion vẫn là nguồn lưu thẻ.
+
 Lưu các từ và mẫu câu AI đề xuất cho tổng kết. Học viên chọn mục cần sao chép thành thẻ.
 
 | Trường | Kiểu MySQL | Ý nghĩa và lý do lưu | Mẫu |
@@ -512,6 +536,7 @@ Lưu các từ và mẫu câu AI đề xuất cho tổng kết. Học viên ch�
 | `expression` | VARCHAR(200) | Từ/cụm từ/mẫu câu nên học | `How are you?` |
 | `meaning_vi` | TEXT | Nghĩa/diễn giải tiếng Việt | `Bạn khỏe không?` |
 | `example_en` | TEXT | Ví dụ tiếng Anh | `Hi, Mia. How are you?` |
+| `part_of_speech` | VARCHAR(24)? | Nhãn từ loại hoặc loại cấu trúc theo nghĩa và ví dụ. Dữ liệu nhận xét cũ có thể trống. | `SENTENCE` |
 | `sort_order` | INT | Thứ tự hiển thị | `1` |
 
 #### `review_items`
@@ -529,9 +554,13 @@ Ví dụ lưu thẻ 7201 từ gợi ý cuối buổi. Khi lưu từ kho, dùng n
 | `expression` | VARCHAR(200) | Bản sao nội dung để độc lập nguồn | `How are you?` |
 | `meaning_vi` | TEXT | Bản sao nghĩa tiếng Việt | `Bạn khỏe không?` |
 | `example_en` | TEXT | Bản sao ví dụ | `Hi, Mia. How are you?` |
+| `part_of_speech` | VARCHAR(24)? | Bản sao từ loại của gợi ý hoặc học liệu. Còn đọc được khi gỡ nguồn. | `SENTENCE` |
 | `status` | VARCHAR(20) | NEEDS_REVIEW hoặc REMEMBERED | `REMEMBERED` |
 | `last_reviewed_at` | DATETIME(6) | Lần ôn mới nhất | `2026-11-24 08:26:00` |
-| `next_review_at` | DATETIME(6) | Mốc dự kiến dùng khi có lịch ôn tự động. G3 để trống. | `NULL` |
+| `next_review_at` | DATETIME(6) | Hạn ôn ngắt quãng theo UTC. Để trống nếu chưa từng ôn theo lịch. | `2026-11-30 02:00:00` |
+| `spaced_interval_days` | SMALLINT | Khoảng ôn 0–180 ngày. Giá trị 0 dùng cho thẻ mới hoặc học lại sau Quên. | `3` |
+| `schedule_version` | BIGINT | Phiên bản lịch để phát hiện hai thiết bị chấm từ cùng một hạn. | `1` |
+| `first_spaced_reviewed_at` | DATETIME(6)? | Lần đầu ôn theo lịch. Dùng đếm suất thẻ mới theo ngày địa phương. | `2026-11-27 02:00:00` |
 | `created_at` | DATETIME(6) | Người học lưu | `2026-11-24 08:19:00` |
 | `updated_at` | DATETIME(6) | Cập nhật nội dung/trạng thái | `2026-11-24 08:26:00` |
 | `source_language_item_id` | BIGINT? FK → language_items | Nguồn khi lưu từ kho; duy nhất theo người học và được gỡ khi xóa nguồn. | `NULL` |
@@ -545,12 +574,17 @@ Lưu sự kiện ôn của từng thẻ để xem lại lịch sử và chống 
 | --- | --- | --- | --- |
 | `id` | BIGINT | Một lần ôn | `7202` |
 | `review_item_id` | BIGINT | Thẻ được ôn; user suy ra qua thẻ | `7201` |
-| `review_mode` | VARCHAR(20) | FLASHCARD dùng tự đánh dấu. QUICK_QUIZ dùng chọn nghĩa tiếng Việt, chấm phía backend. | `FLASHCARD` |
+| `review_mode` | VARCHAR(20) | FLASHCARD dùng tự đánh dấu. QUICK_QUIZ dùng chọn nghĩa. SPACED_REVIEW dùng tự chấm để đặt lịch. | `SPACED_REVIEW` |
 | `result` | VARCHAR(20) | Trạng thái thẻ sau lượt ôn, REMEMBERED hoặc NEEDS_REVIEW. Flashcard lưu lựa chọn mới, quiz ghi lại trạng thái hiện có. | `REMEMBERED` |
 | `client_request_id` | VARCHAR(64) | Mã ổn định của thao tác từ client. Cho phép phát hiện gửi lại và tránh tạo thêm bản ghi cho cùng thao tác. | `review-demo-01` |
 | `request_fingerprint` | CHAR(64)? | SHA-256 của chế độ và nội dung thao tác. Giúp phân biệt gửi lại nguyên vẹn với dùng lại mã cho đáp án khác. Có thể trống ở dữ liệu cũ. | `[SHA-256 của yêu cầu]` |
 | `reviewed_at` | DATETIME(6) | Thời điểm ôn; không bắt buộc giữ câu trả lời thô | `2026-11-24 08:26:00` |
-| `is_correct` | BOOLEAN? | Đúng/sai do server chấm trong QUICK_QUIZ; để trống với FLASHCARD. | `NULL` |
+| `is_correct` | BOOLEAN? | Đúng/sai do server chấm trong QUICK_QUIZ. Hai mode còn lại để trống. | `NULL` |
+| `rating` | VARCHAR(8)? | Mức nhớ do người học tự chấm khi ôn theo lịch. | `GOOD` |
+| `algorithm_version` | VARCHAR(24)? | Công thức dùng tại thời điểm chấm. | `INTERVAL_V1` |
+| `schedule_version_after` | BIGINT? | Phiên bản sau khi ghi. Giúp trả kết quả gốc khi gửi lại. | `1` |
+| `interval_days_after` | SMALLINT? | Khoảng cách lịch được đặt ở lượt này. | `3` |
+| `next_review_at_after` | DATETIME(6)? | Hạn UTC đã trả về cho lượt chấm. | `2026-11-30 02:00:00` |
 
 #### `ai_requests`
 
@@ -607,8 +641,8 @@ Truy vết ai đã thao tác trên đối tượng nào và lúc nào. Audit h�
 | --- | --- | --- | --- |
 | `id` | BIGINT | Sự kiện quản trị | `8301` |
 | `actor_user_id` | BIGINT | Người thực hiện; nullable khi có chính sách xóa actor phù hợp | `1` |
-| `action` | VARCHAR(80) | USER_ACCESS_UPDATED, TOPIC_CREATED, TOPIC_UPDATED, SCENARIO_CREATED hoặc SCENARIO_UPDATED | `SCENARIO_UPDATED` |
-| `target_type` | VARCHAR(40) | Loại đối tượng bị tác động | `SCENARIO` |
+| `action` | VARCHAR(80) | Mã thao tác tài khoản, chủ đề, tình huống, phân công/phản hồi/chuyển trạng thái phiếu hoặc tạo/sửa/công bố/ẩn thông báo | `SUPPORT_ASSIGNED` |
+| `target_type` | VARCHAR(40) | USER, TOPIC, SCENARIO, SUPPORT_TICKET hoặc ANNOUNCEMENT | `SUPPORT_TICKET` |
 | `target_id` | BIGINT | ID đối tượng lịch sử; không phải FK đa hình tới nhiều bảng | `21` |
 | `safe_metadata` | JSON | Dữ liệu truy vết đã lọc, không chứa hội thoại/mật khẩu/key/PII không cần thiết | `NULL` |
 | `created_at` | DATETIME(6) | Lúc thao tác thành công | `2026-11-24 01:00:00` |
@@ -665,6 +699,7 @@ Chủ đề lấy từ `lessons.topic_id`. Khi lưu vào sổ tay, sao chép n�
 | `ipa` | V(240)? | Phiên âm tham khảo do nội dung biên tập. NULL khi chưa có. | `haʊ ɑɹ ju` |
 | `meaning_vi` | TEXT | Nghĩa tiếng Việt theo ngữ cảnh. | `Bạn khỏe không?` |
 | `example_en` | TEXT? | Ví dụ tiếng Anh. | `Hi, Mia. How are you?` |
+| `part_of_speech` | VARCHAR(24)? | Nhãn từ loại hoặc cấu trúc do người biên soạn chọn. | `SENTENCE` |
 | `example_vi` | TEXT? | Bản dịch của ví dụ, nếu biên tập. | `Chào Mia. Bạn khỏe không?` |
 | `sort_order` | INT+ | Vị trí từ/câu trong bài để danh sách nhất quán khi hiển thị. | `1` |
 | `status` | V(16) | DRAFT, ACTIVE hoặc ARCHIVED. | `ACTIVE` |
@@ -732,6 +767,7 @@ UNIQUE theo `(user_id, client_request_id)` để chống tạo lặp. Backend b�
 | `status` | V(16) | IN_PROGRESS, SUBMITTED hoặc ABANDONED. | `SUBMITTED` |
 | `score` | POINT? | Tổng điểm sau nộp. NULL trước nộp. | `1` |
 | `max_score` | POINT | Tổng điểm tối đa của đề cho lần làm này. | `1` |
+| `grading_version` | SMALLINT UNSIGNED | Phiên bản quy tắc chấm. V20 gán 1 cho lượt dùng bộ chấm hiện có. Tăng phiên bản khi quy tắc thay đổi và ghi phiên bản thực tế vào lượt được chấm trước khi dùng để so sánh. | `1` |
 | `answers_json` | JSON | Khi đang làm, giữ bản đồ mã câu tới câu trả lời nháp. Sau khi nộp, lưu mảng kết quả với đáp án người học, đáp án hợp lệ, điểm và giải thích từng câu. | Nháp `{"q1":"A"}`. Đã nộp `[{"questionCode":"q1","answerValue":"A","pointsAwarded":1,"accepted":["A"],"explanationVi":"Mia hỏi thăm ở đầu đoạn."}]` |
 | `draft_version` | INT | Bắt đầu từ 0, tăng sau mỗi lần lưu nháp thành công. API trả `409` khi phiên bản client gửi đã cũ để giao diện tải lại nháp mới nhất. | `2` |
 | `started_at` | DT | Thời điểm mở lần làm. | `2026-11-24 08:05:00` |
@@ -800,13 +836,14 @@ Mẫu 1 là nói tự do trong buổi 7001 từ audio 7101. Mẫu 2 là đọc t
 
 Giữ phạm vi mục tiêu và thời gian của kế hoạch, làm điểm chung để quản lý nhiều việc học.
 
-Ngày bắt đầu và kết thúc xác định kế hoạch ngày hoặc tuần. `version` dùng để phát hiện cập nhật từ một bản kế hoạch cũ.
+Ngày bắt đầu và kết thúc tính cả hai đầu, tạo khoảng 1 hoặc 7 ngày. Mỗi người có tối đa một kế hoạch ACTIVE. Backend khóa dòng users của chủ sở hữu khi bắt đầu hoặc thay thế kế hoạch, lưu trữ kế hoạch ACTIVE cũ trong cùng giao dịch. Múi giờ lấy từ hồ sơ khi tạo. Mỗi thay đổi kế hoạch hoặc mục kiểm tra và tăng version trong cùng giao dịch. Bản cũ nhận HTTP 409.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
 | `id` | BIGINT PK | Định danh một kế hoạch. | `9101` |
 | `user_id` | BIGINT FK → users | Chủ sở hữu, được sửa mục tiêu và lịch nội dung. | `42` |
 | `goal` | V(1000) | Mục tiêu cụ thể cho giai đoạn này. | `Mở đầu hội thoại bằng một lời chào tự nhiên.` |
+| `focus_skill` | V(20)? | Trọng tâm tuỳ chọn để xếp gợi ý. Nhận LISTENING, PRONUNCIATION, CONVERSATION hoặc REVIEW. NULL dùng quy tắc chung. | `CONVERSATION` |
 | `start_date` | DATE | Ngày đầu của kế hoạch. | `2026-11-24` |
 | `end_date` | DATE | Ngày cuối, không trước start_date. | `2026-11-30` |
 | `time_zone` | V(64) | Múi giờ IANA dùng để tính ngày đến hạn. | `Asia/Ho_Chi_Minh` |
@@ -819,7 +856,7 @@ Ngày bắt đầu và kết thúc xác định kế hoạch ngày hoặc tuần
 
 Ghi việc cần làm từng ngày và lý do được chọn. Mỗi việc dẫn đến một bài hoặc thẻ.
 
-Mẫu 1 là việc học một bài đã hoàn thành. Mẫu 2 là ôn thẻ dự kiến. Kiểm tra đúng một nguồn và thẻ phải thuộc chủ sở hữu kế hoạch.
+Mẫu 1 là mục bài đã được học viên đánh dấu hoàn thành. Mẫu 2 là mục ôn thẻ. Khi thêm hoặc thay nguồn, backend yêu cầu đúng một nguồn, bài khả dụng và thẻ thuộc chủ sở hữu. Hai FK đều dùng ON DELETE SET NULL. Backend duy trì tối đa một FK có giá trị. Khi nguồn bị xóa, mục có thể giữ lại với cả hai FK NULL. Nguồn bị ẩn hoặc mất hiển thị Không còn khả dụng, dùng tên đã lưu. Xóa kế hoạch dọn mục đi kèm. Xóa toàn bộ dữ liệu học tập dọn kế hoạch và mục của đúng chủ sở hữu.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu 1 | Mẫu 2 |
 | --- | --- | --- | --- | --- |
@@ -827,9 +864,10 @@ Mẫu 1 là việc học một bài đã hoàn thành. Mẫu 2 là ôn thẻ d�
 | `plan_id` | BIGINT FK → learning_plans | Kế hoạch sở hữu mục. | `9101` | `9101` |
 | `due_date` | DATE | Ngày được xếp học, theo múi giờ kế hoạch. | `2026-11-24` | `2026-11-25` |
 | `position` | INT+ | Vị trí trong danh sách ngày. | `1` | `1` |
-| `lesson_id` | BIGINT? FK → lessons | Bài được giao cho mục này. NULL khi đây là mục ôn thẻ. | `101` | `NULL` |
-| `review_item_id` | BIGINT? FK → review_items | Thẻ cần ôn. | `NULL` | `7201` |
-| `reason_code` | V(64) | Lý do hiển thị, ví dụ MANUAL, SKILL_GAP hoặc REVIEW_DUE. | `MANUAL` | `REVIEW_DUE` |
+| `lesson_id` | BIGINT? FK → lessons, ON DELETE SET NULL | Bài được giao cho mục này. NULL khi đây là mục ôn thẻ. | `101` | `NULL` |
+| `review_item_id` | BIGINT? FK → review_items, ON DELETE SET NULL | Thẻ cần ôn. | `NULL` | `7201` |
+| `source_title_snapshot` | V(240) | Tên bài hoặc mặt trước của thẻ tại thời điểm liên kết, dùng khi nguồn bị ẩn hoặc mất. Cập nhật khi học viên thay nguồn của mục đang chờ. | `Giới thiệu bản thân` | `Nice to meet you.` |
+| `reason_code` | V(64) | Lý do hiển thị, ví dụ MANUAL, SKILL_GAP hoặc REVIEW_NEEDED. | `MANUAL` | `REVIEW_NEEDED` |
 | `status` | V(16) | PLANNED, COMPLETED hoặc SKIPPED. | `COMPLETED` | `PLANNED` |
 | `completed_at` | DT? | Khi ghi nhận hoàn thành. | `2026-11-24 08:25:00` | `NULL` |
 
@@ -837,7 +875,7 @@ Mẫu 1 là việc học một bài đã hoàn thành. Mẫu 2 là ôn thẻ d�
 
 Lưu mốc đạt điều kiện hoàn thành để thống kê và cấp thưởng nhất quán.
 
-Khóa ghép ngăn tính hoàn thành lặp. Điểm thưởng dẫn xuất từ mốc hoàn thành đủ điều kiện theo quy tắc sản phẩm.
+Khóa ghép ngăn tính hoàn thành lặp. G8 dẫn xuất 10 điểm từ mỗi mốc hoàn thành bài đầu tiên. Tiến độ chủ đề chỉ đếm các bài công khai ở cấp độ đang xem. Bài bị ẩn vẫn giữ mốc lịch sử. Hoàn thành mục lộ trình được lưu ở learning_plan_items.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
@@ -850,22 +888,23 @@ Khóa ghép ngăn tính hoàn thành lặp. Điểm thưởng dẫn xuất từ 
 
 Lưu khoảng học có tương tác để tính thời lượng, hợp nhất khoảng trùng khi tổng hợp.
 
-Mã sự kiện duy nhất theo người dùng. Server giới hạn và hợp nhất khoảng trùng trước khi cộng thời lượng.
+Mã sự kiện duy nhất theo người dùng. Hai mốc thời gian lưu theo UTC, mỗi khoảng được server giới hạn tối đa 30 giây. Khi tổng hợp, gộp các khoảng chồng nhau và chia tại nửa đêm theo múi giờ hồ sơ. Chuỗi ngày dùng ngưỡng ít nhất 60 giây hợp lệ mỗi ngày.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
 | `id` | BIGINT PK | Định danh một khoảng đo. | `9201` |
 | `user_id` | BIGINT FK → users | Người sở hữu dữ liệu. | `42` |
-| `client_event_id` | V(64) | Mã sự kiện chống ghi lặp khi đồng bộ lại. | `listen-interval-demo-01` |
+| `client_event_id` | CHAR(36) | UUID sự kiện chống ghi lặp. | `00000000-0000-4000-8000-000000000021` |
+| `stream_id` | CHAR(36) | UUID chuỗi tín hiệu cùng phiên tương tác. Tín hiệu đầu ghi mốc bắt đầu với thời lượng 0. | `00000000-0000-4000-8000-000000000022` |
 | `started_at` | DT | Bắt đầu khoảng tương tác đã được server kiểm soát. | `2026-11-24 08:05:00` |
-| `ended_at` | DT | Kết thúc khoảng, sau started_at. | `2026-11-24 08:07:00` |
+| `ended_at` | DT | Kết thúc khoảng, bằng started_at ở tín hiệu đầu và lớn hơn khi có thời gian hợp lệ. | `2026-11-24 08:07:00` |
 | `activity_kind` | V(24) | Loại hoạt động, ví dụ LESSON, LISTENING, PRONUNCIATION, CHAT hoặc REVIEW. | `LISTENING` |
 
 #### `user_badges`
 
 Lưu huy hiệu người học đã đạt và thời điểm trao. Cấu hình ứng dụng quản lý danh mục và quy tắc trao.
 
-Khóa ghép `(user_id, badge_code)` ngăn trao trùng. Mã, tên hiển thị và phiên bản điều kiện tra trong cấu hình ứng dụng.
+Khóa ghép `(user_id, badge_code)` ngăn trao trùng. Mã, tên hiển thị và phiên bản điều kiện tra trong cấu hình ứng dụng. Ba điều kiện bản đầu là hoàn thành bài đầu tiên, hoàn thành 5 bài và đạt chuỗi 3 ngày. Xóa toàn bộ dữ liệu học tập dọn huy hiệu và các nguồn dùng để tính tiến độ.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
@@ -879,7 +918,7 @@ Khóa ghép `(user_id, badge_code)` ngăn trao trùng. Mã, tên hiển thị v�
 
 Một nơi theo dõi yêu cầu hỗ trợ và báo cáo nội dung từ lúc gửi đến khi xử lý. Cột đối tượng báo cáo và trạng thái nằm cùng phiếu.
 
-Phiếu báo cáo phải chọn đúng một đối tượng khi tạo. Khi xóa nguồn, gỡ FK và ghi mốc xóa. Admin chỉ thấy nội dung người học chủ động gửi theo quyền được cấp.
+Phiếu góp ý và phiếu kỹ thuật có thể gửi trực tiếp. Phiếu báo cáo chọn đúng một nguồn khi tạo. Học viên xem trước đoạn trích đã lọc thông tin nhạy cảm. Admin có quyền xử lý xem phiếu và đoạn trích đã lọc. Khi xóa buổi có câu AI hoặc nhận xét đã được báo cáo, gỡ FK, ghi `source_removed_at` và đặt `redacted_excerpt` về `NULL` cùng thao tác xóa. Giữ phiếu và các tin trao đổi để chủ phiếu theo dõi.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
@@ -898,12 +937,14 @@ Phiếu báo cáo phải chọn đúng một đối tượng khi tạo. Khi xóa
 | `created_at` | DT | Thời điểm gửi. | `2026-11-24 08:30:00` |
 | `updated_at` | DT | Thời điểm có trao đổi/cập nhật trạng thái gần nhất. | `2026-11-24 08:32:00` |
 | `closed_at` | DT? | Lúc đóng phiếu. | `NULL` |
+| `client_request_id` | CHAR(36) | UUID chống tạo trùng theo người gửi. | `a6aeb7b4-6de8-4ee9-b769-2d68b731099a` |
+| `request_fingerprint` | CHAR(64) | Kiểm tra gửi lại cùng nội dung với cùng UUID. | SHA-256 |
 
 #### `support_ticket_messages`
 
 Giữ các lượt trao đổi để bảo toàn thứ tự và tác giả trong quá trình hỗ trợ.
 
-Giữ cả nội dung gửi ban đầu và phản hồi trong một luồng theo thứ tự; ràng buộc quyền theo phiếu.
+Giữ cả nội dung gửi ban đầu và phản hồi theo thứ tự trao đổi. Kiểm tra quyền qua phiếu. Học viên có thể bổ sung tới khi phiếu đóng. Phản hồi của admin tạo thông báo cho chủ phiếu để mở lại phần trao đổi.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu 1 | Mẫu 2 |
 | --- | --- | --- | --- | --- |
@@ -911,13 +952,15 @@ Giữ cả nội dung gửi ban đầu và phản hồi trong một luồng theo
 | `ticket_id` | BIGINT FK → support_tickets | Phiếu cha dùng để xác định quyền và tải các tin cùng yêu cầu. | `9501` | `9501` |
 | `author_id` | BIGINT? FK → users | Tác giả trao đổi. NULL nếu quy trình xóa tài khoản cần gỡ liên kết. | `42` | `1` |
 | `body` | TEXT | Nội dung do học viên hoặc admin gửi trong phiếu; backend giới hạn kích thước. | `Mình muốn nhóm nội dung rà lại bản dịch câu chào.` | `Đã tiếp nhận, nhóm nội dung sẽ xem lại bản dịch.` |
+| `author_role` | V(16) | Vai tại thời điểm gửi, dùng cho dòng thời gian. | `LEARNER` | `ADMIN` |
+| `client_request_id` | CHAR(36) | UUID chống gửi lại theo phiếu và tác giả. | UUID | UUID |
 | `created_at` | DT | Mốc gửi để hiện dòng thời gian. | `2026-11-24 08:30:00` | `2026-11-24 08:32:00` |
 
 #### `announcements`
 
 Giữ nội dung và đối tượng nhận chung để admin soạn, công bố hoặc ẩn theo vòng đời.
 
-Chỉ thông báo đã công bố và trong thời hạn mới dùng để phát. Điều kiện vai/cấp độ được kiểm tra khi xác định người nhận.
+Công bố và ghi danh sách người nhận vào `notifications` trong cùng giao dịch. Vai trò và cấp độ được lấy tại lúc công bố. Hộp thư kiểm tra bản công bố còn hiệu lực khi hiển thị.
 
 | Trường | Kiểu và ràng buộc | Ý nghĩa và lý do lưu | Mẫu |
 | --- | --- | --- | --- |
@@ -926,11 +969,14 @@ Chỉ thông báo đã công bố và trong thời hạn mới dùng để phát
 | `title` | V(200) | Tiêu đề. | `Có bài luyện chào hỏi A2` |
 | `body` | TEXT | Nội dung thông báo đã kiểm tra. | `Bạn có thể luyện nghe và phát âm trong bài Chào hỏi và làm quen.` |
 | `status` | V(20) | DRAFT, PUBLISHED hoặc ARCHIVED. | `PUBLISHED` |
-| `audience_role` | V(16)? | Nhóm quyền đích, NULL nếu mọi vai trong phạm vi đã chốt. | `NULL` |
+| `audience_role` | V(16)? | Nhóm quyền đích LEARNER hoặc ADMIN. API tạo mới yêu cầu có giá trị. | `LEARNER` |
 | `audience_level` | V(2)? | Chỉ A2 hoặc B1 khi áp dụng, NULL nếu không lọc cấp độ. | `A2` |
 | `created_at` | DT | Thời điểm tạo. | `2026-11-24 01:40:00` |
 | `published_at` | DT? | Lúc công bố, NULL khi nháp. | `2026-11-24 01:45:00` |
 | `expires_at` | DT? | Mốc ngừng hiển thị, nếu có. | `NULL` |
+| `client_request_id` | CHAR(36)? | UUID yêu cầu tạo nháp. Khóa UNIQUE cùng `created_by` để chống tạo trùng. | `a19d8731-d54e-421a-9bf1-304b3e2352f0` |
+| `request_fingerprint` | CHAR(64)? | SHA-256 nội dung khi tạo, dùng để phát hiện cùng UUID nhưng khác yêu cầu. | `[SHA-256 mẫu]` |
+| `version` | BIGINT | Phiên bản nội dung và trạng thái, tăng khi lưu thay đổi. API sửa và công bố kiểm tra phiên bản nháp. | `1` |
 
 #### `notifications`
 
@@ -943,7 +989,8 @@ UNIQUE theo `(user_id, dedupe_key)`. Phân trang theo người nhận và trạn
 | `id` | BIGINT PK | ID mục trong hộp thư. | `9701` |
 | `user_id` | BIGINT FK → users | Người nhận, có quyền đánh dấu đã đọc. | `42` |
 | `announcement_id` | BIGINT? FK → announcements | Thông báo nguồn nếu loại là ANNOUNCEMENT. | `9601` |
-| `kind` | V(24) | ANNOUNCEMENT, RESULT hoặc SUPPORT. | `ANNOUNCEMENT` |
+| `support_ticket_id` | BIGINT? FK → support_tickets | Mở đúng phiếu khi thông báo loại SUPPORT. | `NULL` |
+| `kind` | V(24) | ANNOUNCEMENT, RESULT, REMINDER hoặc SUPPORT. | `ANNOUNCEMENT` |
 | `dedupe_key` | V(128) | Định danh sự kiện và loại gửi, UNIQUE với user_id. | `announcement:9601` |
 | `title` | V(200) | Tiêu đề người nhận nhìn thấy. | `Có bài luyện chào hỏi A2` |
 | `body` | V(1000) | Nội dung tóm tắt đã lọc, tránh nhúng transcript/audio. | `Bạn có thể luyện nghe và phát âm trong bài Chào hỏi và làm quen.` |
@@ -998,7 +1045,7 @@ UNIQUE theo `(user_id, dedupe_key)`. Phân trang theo người nhận và trạn
 | lesson_bookmarks | PK(user_id, lesson_id, kind) |
 | listening_attempts | UNIQUE(user_id, client_request_id); index(user_id, started_at, id) |
 | pronunciation_attempts | UNIQUE(user_id, client_request_id), UNIQUE(audio_submission_id), UNIQUE(ai_request_id); kiểm tra đúng một nguồn theo mode |
-| learning_plan_items | Kiểm tra đúng một nguồn lesson hoặc review item; index(plan_id, due_date, position) |
+| learning_plan_items | Backend kiểm tra đúng một nguồn khi thêm/thay và cho cả hai FK NULL sau khi gỡ nguồn; index(plan_id, due_date, position) |
 | lesson_completions / user_badges | PK(user_id, lesson_id) / PK(user_id, badge_code) |
 | study_intervals | UNIQUE(user_id, client_event_id); index(user_id, started_at) |
 | notifications | UNIQUE(user_id, dedupe_key); index(user_id, read_at, created_at) |
@@ -1090,7 +1137,7 @@ Opening lỗi vẫn có buổi/lượt lỗi để thử lại có kiểm soát.
 
 Message LEARNER đã chấp nhận được giữ nếu AI thất bại. Retry xử lý trên cùng turn/request, tạo attempt mới khi thực sự gọi lại; không tạo thêm câu LEARNER. Operation key của AI là khóa tác vụ server, không mặc định bằng khóa HTTP của mọi bước.
 
-Khi bí câu: yêu cầu HINT có owner/idempotency/quota, không chạy đồng thời lượt đang xử lý. ai_requests/ai_attempts ghi tác vụ và usage; response gợi ý chỉ hiển thị tạm, không thêm messages/turn hoặc tính vào 20 lượt. Chỉnh lỗi vẫn tập trung cuối buổi.
+HINT kiểm tra chủ buổi, mã yêu cầu và hạn mức. `assistant_hints` giữ câu nguồn và nội dung để tải lại. Cấp lời gọi Gemini khi tạo tác vụ mới cho câu AI gần nhất hoặc thử lại có xác nhận theo trạng thái. `ai_requests` và `ai_attempts` ghi tác vụ và usage. Gợi ý nằm ngoài transcript và số lượt. [ADR 0017](../decisions/0017-persist-conversation-hints.md).
 
 ### Giọng nói — VOICE-01 / PRIVACY-01
 
@@ -1118,7 +1165,7 @@ Phân tích trả về sau xóa buổi phải bị từ chối, không tạo l�
 
 1. Với học liệu G3, kiểm tra mục nguồn được công khai và sao chép `expression`, `meaning_vi`, `example_en` và `ipa` sang `review_items` thuộc người học. Khóa duy nhất `(user_id, source_language_item_id)` chống lưu trùng. Khi gỡ nguồn, giữ bản sao của người học. Khi lưu từ gợi ý hội thoại ở G6, kiểm tra quyền sở hữu theo feedback → session → user và dùng `(user_id, source_suggestion_id)`.
 2. Kiểm tra chủ sở hữu của thẻ khi ôn. `FLASHCARD` ghi lựa chọn Cần ôn hoặc Đã nhớ. `QUICK_QUIZ` ghi kết quả backend chấm và giữ trạng thái tự đánh dấu hiện có.
-3. Ghi `review_attempts` và `last_reviewed_at` cùng giao dịch. Chỉ flashcard cập nhật trạng thái thẻ. Khóa ghép `(review_item_id, client_request_id)` chống ghi trùng khi gửi lại. `next_review_at` để trống ở G3.
+3. Ghi `review_attempts` và `last_reviewed_at` cùng giao dịch. Chỉ flashcard đổi nhãn tự đánh dấu. `SPACED_REVIEW` cập nhật `next_review_at`, khoảng ôn và phiên bản lịch trong cùng giao dịch. Khóa ghép `(review_item_id, client_request_id)` chống ghi trùng khi gửi lại.
 4. Khi xóa thẻ hoặc xóa toàn bộ dữ liệu học tập, dọn các lượt ôn của thẻ bị xóa.
 
 Không cần giữ câu trả lời thô cho bài ôn đơn giản. Giữ bản sao thẻ khi xóa buổi theo chính sách; việc giữ không cấp lại quyền đọc lịch sử đã xóa.

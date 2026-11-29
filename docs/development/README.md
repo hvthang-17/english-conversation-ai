@@ -25,8 +25,16 @@
 
 ## Tài liệu theo chủ đề
 
+- [Kế hoạch chỉnh cấu trúc backend](backend-refactoring/plan.md) — backlog BR-00–BR-15 xử lý bảy vấn đề review về mã nguồn, phân lớp, cấu hình, kiểm thử và quota AI.
+- [Đặc tả ôn thẻ và học ngắt quãng](../../tasks/prd-spaced-flashcards.md) — yêu cầu, công thức, kế hoạch và tiêu chí nghiệm thu.
 - [Thử Azure TTS cho G4](experiments/g4-azure-tts.md) — lệnh thử và kết quả tổng hợp giọng.
-- [Khung ứng dụng](ui/app-shell-improvement.md) và [giao diện tài khoản](ui/auth-interface-improvement.md) — thiết kế và kết quả kiểm chứng.
+- Khung ứng dụng (tài liệu UI cũ chưa có trong checkout) và giao diện tài khoản (tài liệu UI cũ chưa có trong checkout) — thiết kế và kết quả kiểm chứng.
 - [Thử nghiệm Kokoro](archive/g4-local-tts.md) — hồ sơ phương án TTS đã được Azure thay thế.
 
 Quay lại [mục lục tài liệu dự án](../index.md) để xem yêu cầu, kiến trúc, API và ADR.
+
+## Hồ sơ kỹ thuật
+
+- [Refactor backend: mục lục và bàn giao](backend-refactoring/README.md).
+- [Nghiệm thu chức năng: danh mục](acceptance/README.md).
+- [Quy ước tổ chức tài liệu](../documentation-guide.md).

@@ -19,4 +19,8 @@ Maven `verify` đạt 40 ca. Bộ này bỏ qua 30 ca opt-in của P0 và các n
 2. Tạo schema MySQL rỗng tên theo mẫu `g1_test_<12 ký tự hex>` và cấp tài khoản thử quyền trên schema đó. Đặt `G1_TEST_DB_URL` theo mẫu `jdbc:mysql://127.0.0.1:3306/g1_test_012345abcdef?connectionTimeZone=UTC`. Cấp `SPRING_DATASOURCE_USERNAME` và `SPRING_DATASOURCE_PASSWORD` qua môi trường. Từ thư mục gốc chạy `./scripts/g1/test-mysql.ps1`. Mỗi lần nghiệm thu dùng schema mới để kiểm tra bootstrap và Flyway từ rỗng.
 3. Tại `frontend/`, chạy `npm run typecheck`, `npm run lint` và `npm run build`.
 
-SMTP production, AI thật, catalog tình huống, worker nhắc học và quy trình khôi phục backup có mốc nghiệm thu riêng. Các kiểm thử G1 dùng nội dung hư cấu.
+SMTP production, AI thật, catalog tình huống và quy trình khôi phục backup có mốc nghiệm thu riêng. Các kiểm thử G1 dùng nội dung hư cấu.
+
+## Kiểm tra lại ảnh đại diện và nhắc học
+
+Ngày 28/11/2026, Chrome headless kết nối backend `g6`, MySQL 9.2 và Mailpit nội bộ. Kiểm tra tải ảnh lên, cập nhật ảnh ở thanh tiêu đề, giữ tên đang nhập, điều hướng về Hồ sơ, tải lại, thay và xóa ảnh. Ca nhắc học lưu lịch theo `Asia/Ho_Chi_Minh` và bật nhận email từ Hồ sơ. Mailpit nhận đúng một thư vào mốc đã chọn, lưu lại cùng lịch giữ một thư. Bộ G1/G6 kiểm tra quyền ảnh và lịch, giữ công việc khi lưu lại, hủy lịch cũ và xử lý lỗi SMTP. [Cấu hình nhắc học](../setup.md#nhắc-luyện-tập-qua-email).

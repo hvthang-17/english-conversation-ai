@@ -54,6 +54,8 @@ Không suy ra mọi tổ hợp token đều đạt tương phản. Đo các cặ
 
 ### Chữ
 
+Chữ phụ cần đọc dùng `--font-size-meta` (0,875rem, tương đương 14px ở cỡ gốc). Hậu tố điểm ngắn dùng `--font-size-caption` (0,8125rem); không dùng cỡ này cho đoạn hướng dẫn dài. Hai token thuộc global.css. Tên thương hiệu trên mobile có quy tắc responsive riêng. Chạy `npm run check:ui` để kiểm tra token chữ phụ trong app/features và phạm vi selector điểm phát âm của hội thoại; đây là guard có phạm vi hẹp, không thay cho CSS lint tổng quát hoặc kiểm tra trực quan.
+
 Một font **Be Vietnam Pro** cho cả tiếng Việt và tiếng Anh; fallback `"Segoe UI", sans-serif`. Dùng các weight đã có 400/600/700, không yêu cầu weight giả. Giữ font local, kiểm tra giấy phép và dấu tiếng Việt khi đổi asset; không tải font từ bên thứ ba trên trang chứa token khôi phục tài khoản.
 
 | Vai trò | Cỡ chữ / weight | Giãn dòng |

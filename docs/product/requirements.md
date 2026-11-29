@@ -22,10 +22,10 @@ Bằng chứng cho bản dựng sạch được ghi tại [P0](../development/ph
 | PROFILE-01 | Hồ sơ học tập | Người học chỉ sửa hồ sơ của mình; chọn A2/B1, mục tiêu và chủ đề quan tâm; thay đổi trình độ không sửa lịch sử buổi cũ |
 | SCENARIO-01 | Danh sách tình huống | Lọc theo chủ đề/trình độ; chỉ chọn tình huống đang hoạt động; chọn vai trước khi bắt đầu nếu tình huống có nhiều lựa chọn. Vai, bối cảnh và mục tiêu được chụp theo buổi |
 | CHAT-01 | Hội thoại văn bản | AI mở đầu đúng vai; tối đa 20 lượt LEARNER được chấp nhận, opening không tính; một lượt đang xử lý/buổi; chống trùng; có gợi ý không thêm lượt/câu vào transcript chính; lỗi AI không hiển thị là thành công |
-| VOICE-01 | Luyện nghe và nói theo lượt | Chọn và lưu chế độ theo buổi. Ghi âm là thao tác chính; có thể chủ động mở ô gõ cho một lượt. Bản ghi tối đa 60 giây, kiểm tra server-side, có nghe lại và gửi trực tiếp. Gemini chép lời sau khi gửi. Học viên xem, sửa và xác nhận bản chép trước khi tạo lượt. Sau xác nhận, Azure nhận audio gốc còn hạn khi tính năng chấm được bật và bản ghi dài tối đa 30 giây. Điểm hiện ở từng lượt và tổng kết. Audio TTL 1 giờ, nháp TTL 30 phút từ READY |
+| VOICE-01 | Luyện nghe và nói theo lượt | Chọn và lưu chế độ theo buổi. Ghi âm là thao tác chính; có thể chủ động mở ô gõ cho một lượt. Bản ghi VOICE tối đa 30 giây, kiểm tra server-side, có nghe lại và gửi trực tiếp. Gemini chép lời sau khi gửi. Học viên xem, sửa và xác nhận bản chép trước khi tạo lượt. Sau xác nhận, Azure nhận audio gốc còn hạn khi tính năng chấm được bật và bản ghi dài tối đa 30 giây. Điểm hoặc lý do thiếu điểm hiện ở từng lượt và tổng kết theo G6.4a. Audio TTL 1 giờ, nháp TTL 30 phút từ READY |
 | PLAYBACK-01 | Nghe câu AI | Phát/dừng, nghe lại và nghe chậm bằng giọng tiếng Anh cục bộ. Chat văn bản hiển thị nội dung ngay. Luyện nghe và nói ẩn câu AI theo từng lượt, có phụ đề theo yêu cầu. Sau buổi, hiển thị toàn bộ hội thoại |
 | FEEDBACK-01 | Phản hồi cuối buổi | Tách câu sai với đề xuất tự nhiên hơn; câu gốc phải có trong hội thoại; giải thích tiếng Việt; kết quả chấm phát âm hiển thị riêng khi có; lỗi phân tích có thể thử lại mà không mất hội thoại |
-| REVIEW-01 | Sổ tay, flashcard và quiz chọn nghĩa | Lưu bản sao từ/mẫu câu, nghĩa, ví dụ tiếng Anh và IPA theo người học và mục nguồn. Bản sao vẫn ôn được sau khi nguồn bị ẩn hoặc xóa. FLASHCARD ghi trạng thái tự đánh dấu. QUICK_QUIZ chọn nghĩa tiếng Việt, chấm phía backend và ghi đúng/sai cùng thời điểm ôn. Gửi lại cùng mã chỉ tạo một lượt. Xóa thẻ dọn cả lượt ôn; xóa dữ liệu học tập dọn cả sổ tay. Lịch ôn tự động và điền từ thuộc các giai đoạn sau. |
+| REVIEW-01 | Sổ tay và ôn thẻ | Lưu bản sao từ/mẫu câu, nghĩa, ví dụ tiếng Anh và IPA theo người học và mục nguồn. Bản sao vẫn ôn được sau khi nguồn bị ẩn hoặc xóa. FLASHCARD ghi trạng thái tự đánh dấu. Sổ tay chỉ tra cứu/lưu/xóa; luyện nhớ thực hiện ở tab Ôn tập. Không tạo QUICK_QUIZ mới; dữ liệu lượt cũ được bảo toàn. Gửi lại cùng mã chỉ tạo một lượt. Xóa thẻ dọn cả lượt ôn; xóa dữ liệu học tập dọn cả sổ tay. Ôn theo lịch ưu tiên thẻ đến hạn, đặt lịch theo bốn mức tự chấm và chống ghi trùng khi mở nhiều thiết bị. |
 | HISTORY-01 | Xem/xóa lịch sử | Phân trang, mới nhất trước; chỉ xem dữ liệu của mình; không trả nội dung khi truy cập chéo; xóa buổi giữ thẻ ôn đã lưu và gỡ nguồn; xóa toàn bộ dữ liệu học tập xóa cả thẻ/lịch sử ôn; thông báo rõ phạm vi |
 | STATS-01 | Thống kê hoạt động | Số buổi hoàn thành, lượt người học, ngày luyện và nhóm lỗi lấy từ dữ liệu đã lưu. Buổi mới kết thúc chỉ tính hoàn thành nếu có ít nhất một lượt người học được AI trả lời thành công. Thống kê giữ trạng thái của các buổi đã đóng trước cập nhật |
 | ADMIN-01 | Quản trị | Chỉ admin khóa/mở tài khoản, thêm/sửa/ẩn chủ đề/tình huống; tài khoản khóa không tiếp tục truy cập chức năng bảo vệ; thay đổi tình huống không làm sai lịch sử |
@@ -35,7 +35,7 @@ Bằng chứng cho bản dựng sạch được ghi tại [P0](../development/ph
 ## Quy tắc nghiệp vụ và điều kiện nghiệm thu
 - AUTH-01: Session theo ADR 0004, idle 30 phút và quy tắc email theo ADR 0005 đã chốt; kiểm tra status ở request tiếp theo. Collation phải hiện thực đúng trim/case-insensitive. Admin đầu tiên lấy mật khẩu từ môi trường, khởi tạo có kiểm soát; không có ADMIN signup hoặc mật khẩu cố định trong Git.
 - HISTORY-01: ADR 0003 giữ thẻ khi xóa buổi; ADR 0006 chốt log 30 ngày/backup hằng ngày giữ 7 ngày. Retention provider phải xác minh theo gói, không hứa cùng mốc local. Không chỉ soft delete để thực hiện xóa nội dung.
-- RESILIENCE-01: tối đa 20 lượt và audio 60 giây đã chốt. HINT vẫn tiêu thụ quota API dù không tính lượt; mỗi đợt nghiệm thu thật cần xác nhận model, quota và phạm vi gọi.
+- RESILIENCE-01: tối đa 20 lượt và bản ghi VOICE mới tối đa 30 giây. HINT vẫn tiêu thụ quota API dù không tính lượt; mỗi đợt nghiệm thu thật cần xác nhận model, quota và phạm vi gọi.
 - FEEDBACK-01: không có lỗi cũng là kết quả hợp lệ. Tổng kết hiển thị tối đa ba nhóm lỗi lặp trên ít nhất hai câu khác nhau, dùng lại nhận xét đã lưu.
 - STATS-01: ngày luyện cần quy ước múi giờ, mặc định thiết kế Asia/Ho_Chi_Minh; thời gian lưu trữ dùng UTC.
 - CHAT-01: lượt retry không tạo thêm tin nhắn. Người học có thể yêu cầu giải thích câu AI gần nhất. Kết quả được lưu theo câu và không tính lượt. Khóa trùng khác nội dung bị từ chối. AI trả muộn sau khi xóa buổi không được tạo lại dữ liệu.
@@ -51,7 +51,7 @@ Tra đặc tả dữ liệu, ràng buộc và luồng triển khai tại [thiế
 | --- | --- |
 | AUTH-01 | users, SPRING_SESSION, SPRING_SESSION_ATTRIBUTES; không dùng JWT/refresh token |
 | AUTH-03 | account_action_tokens, account_mail_outbox, account_rate_limits |
-| PROFILE-02 | learner_profiles.avatar_storage_key; file avatar trong storage riêng |
+| PROFILE-02 | learner_profiles.avatar_url và avatar_storage_key. Tệp PNG nằm trong thư mục riêng của backend. |
 | SCHEDULE-01 / REMINDER-01 | practice_schedules, practice_schedule_days, practice_reminder_deliveries |
 | ACCOUNT-DELETE-01 | users.deletion_requested_at, account_deletion_jobs; dữ liệu owner và file được dọn trước xóa users |
 | PROFILE-01 | learner_profiles, user_topic_interests, topics |

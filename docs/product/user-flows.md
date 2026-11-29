@@ -1,5 +1,17 @@
 # Luồng người dùng
 
+## Hỗ trợ và phản hồi
+
+Khi mở báo cáo từ một tin nhắn hội thoại, trang Hỗ trợ có **Quay lại cuộc hội thoại** để mở đúng buổi nguồn. Liên kết được giữ khi chuyển giữa các mục hỗ trợ, gửi báo cáo và tải lại trang phiếu; người học có thể tiếp tục nếu buổi vẫn đang hoạt động. Mở báo cáo không tự kết thúc hay tạo lại buổi luyện.
+
+Mở **Hỗ trợ → Gửi yêu cầu** để góp ý hoặc báo lỗi. Để báo cáo nội dung, dùng nút báo cáo ở bài học, câu AI đã hiển thị hoặc nhận xét cuối buổi. Xem trước đoạn trích đã lọc, nhập lý do rồi gửi. **Phiếu của tôi** hiển thị trạng thái và trao đổi. Có thể bổ sung thông tin tới khi phiếu đóng. Phản hồi từ hỗ trợ xuất hiện trong hộp thư **Thông báo** và mở lại đúng phiếu. Nếu buổi nguồn đã bị xóa, chi tiết phiếu hiện **Nguồn đã được gỡ**. [API hỗ trợ](../api/support.md).
+
+## Ôn thẻ đã lưu
+
+Sổ tay dùng để lưu và tra cứu từ/mẫu câu: nghĩa, phiên âm và ví dụ hiển thị sẵn; có nghe phát âm và xóa mục với xác nhận. Lật thẻ, chấm mức nhớ, câu hỏi và lịch sử ôn nằm ở khu vực Ôn tập, không đặt trong từng mục sổ tay.
+
+Từ nhận xét cuối buổi, chọn **Lưu thẻ** rồi **Mở thẻ** để xem đúng từ hoặc mẫu câu trong sổ tay. Mục có dòng **Nghĩa chưa được đối chiếu với học liệu** chỉ xem được trong nhận xét. Ở trang **Ôn tập**, chọn **Lật thẻ** để tự kiểm tra, xem nghĩa và ví dụ, rồi nghe phát âm bằng giọng cục bộ. Chọn **Ôn theo lịch** để ôn thẻ đến hạn, lật thẻ và chấm **Quên**, **Khó**, **Tốt** hoặc **Dễ**. Thẻ cũ cùng vào hàng đợi theo giới hạn thẻ mới.
+
 Thiết kế bảng và ranh giới giao dịch tương ứng nằm trong [workflow dữ liệu](../architecture/database.md#6-luồng-dữ-liệu); quy tắc dữ liệu được quản lý tại [database](../architecture/database.md).
 
 ## Tài khoản — đã triển khai AUTH-01
@@ -16,7 +28,7 @@ Mở đề công khai từ menu **Luyện nghe** hoặc trong chi tiết bài �
 
 ## Chat văn bản
 
-Ở trang chi tiết tình huống có nhiều vai, chọn **Vai của bạn** để đổi người đối thoại, bối cảnh và mục tiêu hiển thị. Sau đó chọn chế độ và bắt đầu. Muốn luyện vai kia, mở một buổi mới trong cùng bài. [Quyết định chọn vai](../decisions/0011-scenario-role-selection.md)
+Ở trang chi tiết tình huống có nhiều cặp vai, đổi **Vai của bạn** hoặc **Người đối thoại**. Hai ô chọn đồng bộ theo các cặp đã cấu hình, cập nhật bối cảnh và mục tiêu tương ứng. Sau đó chọn chế độ và bắt đầu. Muốn luyện vai kia, mở một buổi mới trong cùng bài. [Quyết định chọn vai](../decisions/0011-scenario-role-selection.md)
 Chọn tình huống/trình độ → chọn **Chat văn bản** → thấy câu mở đầu của AI → nhập và gửi câu → thấy câu AI tiếp theo. Nút nghe là tùy chọn.
 
 Khi đang chờ, không tạo lượt mới ngoài ý muốn. Gửi lỗi phải phân biệt với đã nhận và đang xử lý; thao tác thử lại không được tạo bản sao.
@@ -27,7 +39,7 @@ ADR 0005 chốt tối đa 20 lượt người học/buổi, opening không tính
 
 1. Chọn **Luyện nghe và nói**. Câu mở đầu hiển thị dưới dạng thẻ **Có câu AI mới** với nút **Nghe câu AI**. Có thể nghe lại hoặc nghe chậm.
 2. Khi cần trợ giúp, bấm **Xem phụ đề** để đọc câu đó. Có thể ẩn lại. Câu tiếp theo bắt đầu với phụ đề đóng, kể cả khi câu trước đã được mở.
-3. Bấm **Ghi câu trả lời**. Xem thông báo xử lý dữ liệu, cấp quyền micro, ghi, nghe lại hoặc hủy. Bấm **Gửi bản ghi** để Gemini chép lời. Xem, sửa nếu cần rồi xác nhận để AI trả lời theo nội dung đã xác nhận. Khi dịch vụ chấm phát âm được bật, Azure tự chấm bản ghi gốc tối đa 30 giây còn hạn sau xác nhận. Điểm hiện riêng ở lượt đó và tổng kết.
+3. Bấm **Ghi câu trả lời**. Xem thông báo xử lý dữ liệu, cấp quyền micro, ghi tối đa 30 giây rồi nghe lại, thu lại hoặc hủy. Bấm **Gửi bản ghi** để Gemini chép lời. Xem, sửa nếu cần rồi xác nhận để AI trả lời theo nội dung đã xác nhận. Khi dịch vụ chấm phát âm được bật, Azure tự chấm audio gốc còn hạn sau xác nhận. Theo thiết kế G6.4a, học viên tiếp tục hội thoại trong lúc chờ điểm. Lượt nói và tổng kết hiển thị điểm hoặc lý do thiếu điểm. [Quyết định G6.4a](../decisions/0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
 4. Câu AI tiếp theo xuất hiện dưới dạng thẻ nghe mới. Người học chủ động phát, tiếp tục trả lời hoặc kết thúc.
 
 Nếu không thể ghi hoặc chép lời, **Nhập câu trả lời bằng bàn phím** mở ô gõ cho lượt này, giữ nguyên trạng thái phụ đề và tự thu gọn khi câu được chấp nhận. Nếu không thể phát, giao diện báo lỗi và cho mở **Xem phụ đề** của từng câu. Chế độ được chọn ở màn hình tình huống trước khi bắt đầu buổi. Hủy/thoát phải dừng micro và giải phóng tài nguyên. Gợi ý khi bí câu đưa cách bắt đầu câu trả lời mà không tự mở phụ đề.
@@ -51,6 +63,8 @@ Xóa một buổi giữ các mục ôn đã lưu nhưng bỏ nguồn; thao tác 
 ## Ôn tập và quản trị
 Trong G3, người học mở bài → xem từ, mẫu câu và IPA → nghe giọng tiếng Anh cục bộ theo câu hoặc cả đoạn. Mặc định hiện lời tiếng Anh và ẩn bản dịch. Có thể bật/tắt từng phần, đổi tốc độ và nghe lại. Khi thiếu giọng, giao diện hiện thông báo và vẫn hiển thị văn bản để học.
 
+Trong **Khám phá nội dung**, chọn một trong ba tab **Từ vựng**, **Mẫu câu**, **Hội thoại mẫu**; chỉ phần đang chọn hiển thị. Từ vựng là WORD, mẫu câu là PHRASE. Nếu có nhiều hội thoại, chọn từng đoạn để học. Đổi tab hoặc đoạn sẽ dừng phát; trạng thái đã lưu vào sổ tay được giữ khi chuyển tab.
+
 Lưu từ hoặc mẫu câu → mở sổ tay → tự nhớ và lật flashcard → đánh dấu **Cần ôn / Đã nhớ**. Với quiz chọn nghĩa, người học chọn đáp án rồi nhận kết quả backend chấm. Khi thiếu lựa chọn phù hợp, giao diện cho ôn bằng flashcard. Xóa thẻ xóa các lượt ôn của thẻ đó. Điền từ và lịch ôn tự động thuộc các giai đoạn sau. [Quyết định G3](../development/full-system-implementation-plan.md#g3--từ-vựng-mẫu-câu-hội-thoại-mẫu-và-ôn-tập).
 
 Quản trị: đăng nhập với quyền admin → mở **Quản trị** → xem số liệu tổng hợp, tìm tài khoản để khóa/mở hoặc quản lý chủ đề, tình huống, trình độ và biến thể vai. Trước khi công bố tình huống, admin rà chỉ dẫn AI theo vai mặc định và từng biến thể. Khi khóa, hệ thống thu hồi các phiên hiện có. Khi sửa hoặc ẩn tình huống, các buổi trước giữ snapshot. [Kế hoạch G10](../development/full-system-implementation-plan.md#g10--quản-trị-hệ-thống)
@@ -66,3 +80,9 @@ Luồng khôi phục: nhập email → thông báo chung → mở liên kết �
 Link token đặt trong fragment của URL frontend; trang đặt lại mật khẩu không tải tài nguyên bên thứ ba, dùng Referrer-Policy: no-referrer, bỏ token khỏi URL sau khi đọc, chỉ giữ trong bộ nhớ. Không lưu localStorage/sessionStorage. Nếu email thất bại, trả thông báo chung và cho gửi yêu cầu mới theo hạn mức.
 
 Luồng lịch: mở Hồ sơ → tải lịch hoặc trạng thái chưa thiết lập → chọn ngày/giờ/múi giờ → chủ động bật email → lưu → hiển thị tóm tắt và lần dự kiến tiếp theo. Tạm dừng giữ cấu hình. Đổi lịch chỉ áp dụng tương lai và hủy các lần cũ chưa gửi; không gửi bù hàng loạt. Ngày có giờ không tồn tại do DST thì bỏ lần đó; giờ lặp thì chỉ nhắc một lần ở lần xuất hiện đầu. UI có tải/lỗi/thử lại/thành công, label và sử dụng bàn phím/màn hình nhỏ.
+
+### Hôm nay và lộ trình học
+
+Học viên mở **Hôm nay** để xem các mục đến ngày theo múi giờ của kế hoạch. Mục bài mở chi tiết bài học. Mục ôn mở đúng thẻ trong sổ tay. Học viên có thể chọn **Hoàn thành** hoặc **Bỏ qua**, và đọc lại trạng thái sau khi tải lại.
+
+Trong **Lộ trình**, học viên tạo hoặc thay kế hoạch, đổi mục tiêu và trọng tâm, thêm thủ công hoặc từ gợi ý, xem các trang lịch sử, đổi ngày/thứ tự hoặc thay nguồn cho mục đang chờ. Nguồn bị ẩn hoặc xóa có nhãn **Không còn khả dụng**. Nếu hai tab ghi đồng thời, giao diện báo xung đột và cho tải lại kế hoạch. [Hợp đồng G7.3](../api/learning.md#kế-hoạch-học-g73).

@@ -4,7 +4,7 @@ Website hỗ trợ người học tiếng Anh A2–B1 tự luyện giao tiếp t
 
 ## Bản dựng hiện tại
 
-Chạy Maven với cấu hình mặc định để mở profile `g6`. Flyway áp dòng migration hiện tại đến V19. Kế hoạch sản phẩm gồm 10 nhóm; trạng thái từng nhóm và bằng chứng nghiệm thu được theo dõi riêng. [Thiết lập local](../development/setup.md) · [Kế hoạch triển khai](../development/full-system-implementation-plan.md) · [Biên bản nghiệm thu](../development/README.md#tiến-độ-và-nghiệm-thu)
+Chạy Maven với cấu hình mặc định để mở profile `g6`. Flyway áp dòng migration hiện tại đến V33. Trạng thái và bằng chứng nghiệm thu được theo dõi theo từng nhóm trong kế hoạch. [Thiết lập local](../development/setup.md) · [Kế hoạch triển khai](../development/full-system-implementation-plan.md) · [Biên bản nghiệm thu](../development/README.md#tiến-độ-và-nghiệm-thu)
 
 - **G1 · Tài khoản và hồ sơ.** Tài khoản email/mật khẩu, Session JDBC, khôi phục mật khẩu qua liên kết email và quản lý dữ liệu cá nhân.
 - **G2–G3 · Nội dung và ôn tập.** Khám phá bài A2/B1, chọn tình huống, lưu bài, học từ và hội thoại mẫu, ôn qua sổ tay.

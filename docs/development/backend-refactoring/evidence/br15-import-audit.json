@@ -1,0 +1,143 @@
+{
+  "javaFiles": 207,
+  "scope": "explicit imports, includes repository and DTO dependencies; wildcard/FQCN not resolved",
+  "moduleImports": {
+    "admin": [
+      "auth",
+      "common",
+      "config",
+      "lesson",
+      "listening",
+      "user"
+    ],
+    "ai": [
+      "common",
+      "config"
+    ],
+    "auth": [
+      "admin",
+      "common",
+      "config",
+      "learning",
+      "mail",
+      "profile",
+      "pronunciation",
+      "user"
+    ],
+    "common": [
+      "config"
+    ],
+    "config": [
+      "auth",
+      "common",
+      "user"
+    ],
+    "conversation": [
+      "ai",
+      "auth",
+      "common",
+      "config",
+      "feedback",
+      "scenario",
+      "user",
+      "voice"
+    ],
+    "feedback": [
+      "ai",
+      "auth",
+      "common",
+      "config",
+      "conversation",
+      "learning"
+    ],
+    "learning": [
+      "auth",
+      "common",
+      "config",
+      "conversation",
+      "lesson",
+      "listening",
+      "pronunciation",
+      "review",
+      "voice"
+    ],
+    "lesson": [
+      "auth",
+      "common",
+      "config",
+      "scenario",
+      "user"
+    ],
+    "listening": [
+      "auth",
+      "common",
+      "config",
+      "user"
+    ],
+    "mail": [
+      "auth",
+      "common",
+      "config",
+      "profile"
+    ],
+    "migration": [
+      "lesson",
+      "listening"
+    ],
+    "profile": [
+      "auth",
+      "common",
+      "config",
+      "mail",
+      "scenario",
+      "user"
+    ],
+    "pronunciation": [
+      "auth",
+      "common",
+      "config",
+      "voice"
+    ],
+    "review": [
+      "auth",
+      "common",
+      "config",
+      "lesson",
+      "user"
+    ],
+    "scenario": [
+      "common",
+      "config"
+    ],
+    "statistics": [
+      "auth",
+      "common",
+      "config",
+      "learning"
+    ],
+    "support": [
+      "admin",
+      "auth",
+      "common",
+      "config",
+      "learning"
+    ],
+    "user": [
+      "config"
+    ],
+    "voice": [
+      "ai",
+      "auth",
+      "common",
+      "config",
+      "conversation"
+    ]
+  },
+  "classImportCycles": [
+    [
+      "vn.englishconversation.auth.service.AccountService",
+      "vn.englishconversation.profile.service.ProfileService",
+      "vn.englishconversation.auth.service.AccountService"
+    ]
+  ]
+}

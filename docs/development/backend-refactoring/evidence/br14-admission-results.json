@@ -1,0 +1,1020 @@
+{
+  "date": "2026-11-28",
+  "baselineSource": "br13-admission-results.json",
+  "workload": "br13-workload.md",
+  "runs": [
+    {
+      "run": "final-1",
+      "safety": {
+        "quota": "global=3,user=2,concurrent=2,total=baseline+3; no extra attempts/provider calls",
+        "getLockTimeout": "both return ADMISSION_BUSY then recover; no claim starts",
+        "rollbackCode": "SyntheticRollback",
+        "rollback": "request/attempt/marker rolled back; surviving instance admits",
+        "poolPressureCode": "SUCCESS",
+        "poolPressure": "9 held connections + one transaction/advisory connection: SQL commits, pending=0, lock released",
+        "poolExhaustedCode": "ADMISSION_UNAVAILABLE",
+        "crashRecoveryMs": 169.0644,
+        "crash": "kill during uncommitted claim: no orphan request/attempt/marker; DB releases advisory lock; survivor completes new claim"
+      },
+      "baseline": [
+        {
+          "throughput": 7.387156907537281,
+          "clients": 1,
+          "targetMet": true,
+          "instances": 1,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 24.7458,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.002,
+              "p95": 0.004
+            },
+            "connectionWait": {
+              "p50": 1.062,
+              "p95": 2.274
+            },
+            "lockWait": {
+              "p50": 0.288,
+              "p95": 0.686
+            },
+            "lockHold": {
+              "p50": 11.921,
+              "p95": 22.264
+            },
+            "reservation": {
+              "p50": 13.891,
+              "p95": 24.746
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.21804511278195488,
+              "poolSamples": 665
+            }
+          ]
+        },
+        {
+          "throughput": 26.023982726581465,
+          "clients": 4,
+          "targetMet": true,
+          "instances": 1,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 48.4991,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.003,
+              "p95": 24.351
+            },
+            "connectionWait": {
+              "p50": 0.983,
+              "p95": 2.497
+            },
+            "lockWait": {
+              "p50": 0.295,
+              "p95": 0.735
+            },
+            "lockHold": {
+              "p50": 14.358,
+              "p95": 35.173
+            },
+            "reservation": {
+              "p50": 19.261,
+              "p95": 48.499
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 3,
+              "peakPending": 0,
+              "meanActive": 0.8315789473684211,
+              "poolSamples": 190
+            }
+          ]
+        },
+        {
+          "throughput": 7.109445183785601,
+          "clients": 1,
+          "targetMet": true,
+          "instances": 2,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 28.8319,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.002,
+              "p95": 0.034
+            },
+            "connectionWait": {
+              "p50": 1.024,
+              "p95": 2.082
+            },
+            "lockWait": {
+              "p50": 0.306,
+              "p95": 0.703
+            },
+            "lockHold": {
+              "p50": 13.472,
+              "p95": 25.381
+            },
+            "reservation": {
+              "p50": 15.012,
+              "p95": 28.832
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.08247422680412371,
+              "poolSamples": 679
+            },
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.13372093023255813,
+              "poolSamples": 688
+            }
+          ]
+        },
+        {
+          "throughput": 27.12833363419409,
+          "clients": 4,
+          "targetMet": true,
+          "instances": 2,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 34.4951,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.002,
+              "p95": 0.007
+            },
+            "connectionWait": {
+              "p50": 0.994,
+              "p95": 1.872
+            },
+            "lockWait": {
+              "p50": 0.759,
+              "p95": 14.293
+            },
+            "lockHold": {
+              "p50": 13.149,
+              "p95": 21.947
+            },
+            "reservation": {
+              "p50": 19.119,
+              "p95": 34.495
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.34972677595628415,
+              "poolSamples": 183
+            },
+            {
+              "poolMax": 10,
+              "peakActive": 2,
+              "peakPending": 0,
+              "meanActive": 0.33152173913043476,
+              "poolSamples": 184
+            }
+          ]
+        }
+      ],
+      "faultEvents": {
+        "quota-global": {
+          "outcomes": {
+            "AI_QUOTA": 5,
+            "SUCCESS": 3
+          },
+          "providerCalls": 3,
+          "reservationMs": [
+            72.84,
+            43.041,
+            60.037,
+            22.246,
+            68.549,
+            30.251,
+            55.073,
+            15.57
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "quota-user": {
+          "outcomes": {
+            "SUCCESS": 2,
+            "AI_QUOTA": 2
+          },
+          "providerCalls": 2,
+          "reservationMs": [
+            9.44,
+            16.845,
+            13.519,
+            22.371
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "quota-concurrent": {
+          "outcomes": {
+            "AI_QUOTA": 6,
+            "SUCCESS": 2
+          },
+          "providerCalls": 2,
+          "reservationMs": [
+            39.15,
+            7.042,
+            18.232,
+            28.202,
+            43.94,
+            34.572,
+            15.084,
+            22.755
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "quota-total": {
+          "outcomes": {
+            "SUCCESS": 3,
+            "AI_QUOTA": 5
+          },
+          "providerCalls": 3,
+          "reservationMs": [
+            23.207,
+            34.209,
+            8.43,
+            45.252,
+            39.57,
+            30.086,
+            15.613,
+            49.372
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "lock-timeout": {
+          "outcomes": {
+            "ADMISSION_BUSY": 2,
+            "SUCCESS": 2
+          },
+          "providerCalls": 0,
+          "reservationMs": [
+            2018.364,
+            2.564,
+            2007.504,
+            2.434
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "rollback": {
+          "outcomes": {
+            "RESERVATION_FAILED": 1,
+            "SUCCESS": 1
+          },
+          "providerCalls": 1,
+          "reservationMs": [
+            8.744,
+            9.36
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "pool-pressure": {
+          "outcomes": {
+            "SUCCESS": 2
+          },
+          "providerCalls": 0,
+          "reservationMs": [
+            2.255,
+            2.734
+          ],
+          "peakActive": [
+            0,
+            0
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "pool-exhausted": {
+          "outcomes": {
+            "SUCCESS": 1,
+            "ADMISSION_UNAVAILABLE": 1
+          },
+          "providerCalls": 0,
+          "reservationMs": [
+            1.787,
+            1022.091
+          ],
+          "peakActive": [
+            10,
+            0
+          ],
+          "peakPending": [
+            2,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "crash-survivor": {
+          "outcomes": {
+            "SUCCESS": 1
+          },
+          "providerCalls": 1,
+          "reservationMs": [
+            11.636
+          ],
+          "peakActive": [
+            0
+          ],
+          "peakPending": [
+            0
+          ],
+          "activeNow": [
+            0
+          ],
+          "pendingNow": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "run": "final-2",
+      "safety": {
+        "quota": "global=3,user=2,concurrent=2,total=baseline+3; no extra attempts/provider calls",
+        "getLockTimeout": "both return ADMISSION_BUSY then recover; no claim starts",
+        "rollbackCode": "SyntheticRollback",
+        "rollback": "request/attempt/marker rolled back; surviving instance admits",
+        "poolPressureCode": "SUCCESS",
+        "poolPressure": "9 held connections + one transaction/advisory connection: SQL commits, pending=0, lock released",
+        "poolExhaustedCode": "ADMISSION_UNAVAILABLE",
+        "crashRecoveryMs": 190.9141,
+        "crash": "kill during uncommitted claim: no orphan request/attempt/marker; DB releases advisory lock; survivor completes new claim"
+      },
+      "baseline": [
+        {
+          "throughput": 7.006714081587434,
+          "clients": 1,
+          "targetMet": true,
+          "instances": 1,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 28.6195,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.002,
+              "p95": 0.004
+            },
+            "connectionWait": {
+              "p50": 1.058,
+              "p95": 2.01
+            },
+            "lockWait": {
+              "p50": 0.292,
+              "p95": 0.635
+            },
+            "lockHold": {
+              "p50": 16.512,
+              "p95": 26.696
+            },
+            "reservation": {
+              "p50": 18.631,
+              "p95": 28.619
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.25894134477825465,
+              "poolSamples": 699
+            }
+          ]
+        },
+        {
+          "throughput": 27.435450671859893,
+          "clients": 4,
+          "targetMet": true,
+          "instances": 1,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 39.6193,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.003,
+              "p95": 26.902
+            },
+            "connectionWait": {
+              "p50": 0.75,
+              "p95": 1.266
+            },
+            "lockWait": {
+              "p50": 0.213,
+              "p95": 0.372
+            },
+            "lockHold": {
+              "p50": 15.573,
+              "p95": 22.149
+            },
+            "reservation": {
+              "p50": 18.744,
+              "p95": 39.619
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 2,
+              "peakPending": 0,
+              "meanActive": 0.7403314917127072,
+              "poolSamples": 181
+            }
+          ]
+        },
+        {
+          "throughput": 6.192739255771562,
+          "clients": 1,
+          "targetMet": true,
+          "instances": 2,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 38.7526,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.002,
+              "p95": 0.005
+            },
+            "connectionWait": {
+              "p50": 1.091,
+              "p95": 2.208
+            },
+            "lockWait": {
+              "p50": 0.328,
+              "p95": 0.869
+            },
+            "lockHold": {
+              "p50": 17.653,
+              "p95": 35.89
+            },
+            "reservation": {
+              "p50": 19.316,
+              "p95": 38.753
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.11267605633802817,
+              "poolSamples": 781
+            },
+            {
+              "poolMax": 10,
+              "peakActive": 1,
+              "peakPending": 0,
+              "meanActive": 0.1905972045743329,
+              "poolSamples": 787
+            }
+          ]
+        },
+        {
+          "throughput": 25.841038314453673,
+          "clients": 4,
+          "targetMet": true,
+          "instances": 2,
+          "samples": 48,
+          "providerDelayMs": 100,
+          "reservationP95Ms": 50.9525,
+          "timingMs": {
+            "monitorWait": {
+              "p50": 0.002,
+              "p95": 10.176
+            },
+            "connectionWait": {
+              "p50": 0.935,
+              "p95": 1.901
+            },
+            "lockWait": {
+              "p50": 0.567,
+              "p95": 19.722
+            },
+            "lockHold": {
+              "p50": 17.165,
+              "p95": 27.593
+            },
+            "reservation": {
+              "p50": 22.124,
+              "p95": 50.953
+            }
+          },
+          "pools": [
+            {
+              "poolMax": 10,
+              "peakActive": 2,
+              "peakPending": 0,
+              "meanActive": 0.3854166666666667,
+              "poolSamples": 192
+            },
+            {
+              "poolMax": 10,
+              "peakActive": 2,
+              "peakPending": 0,
+              "meanActive": 0.4358974358974359,
+              "poolSamples": 195
+            }
+          ]
+        }
+      ],
+      "faultEvents": {
+        "quota-global": {
+          "outcomes": {
+            "SUCCESS": 3,
+            "AI_QUOTA": 5
+          },
+          "providerCalls": 3,
+          "reservationMs": [
+            38.319,
+            111.135,
+            132.672,
+            78.079,
+            103.252,
+            25.086,
+            125.234,
+            53.913
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "quota-user": {
+          "outcomes": {
+            "SUCCESS": 2,
+            "AI_QUOTA": 2
+          },
+          "providerCalls": 2,
+          "reservationMs": [
+            9.702,
+            21.639,
+            26.242,
+            17.107
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "quota-concurrent": {
+          "outcomes": {
+            "AI_QUOTA": 6,
+            "SUCCESS": 2
+          },
+          "providerCalls": 2,
+          "reservationMs": [
+            25.75,
+            13.663,
+            54.629,
+            40.364,
+            48.445,
+            60.732,
+            22.66,
+            31.812
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "quota-total": {
+          "outcomes": {
+            "AI_QUOTA": 5,
+            "SUCCESS": 3
+          },
+          "providerCalls": 3,
+          "reservationMs": [
+            43.841,
+            33.73,
+            20.84,
+            54.433,
+            51.166,
+            30.459,
+            12.599,
+            41.048
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "lock-timeout": {
+          "outcomes": {
+            "ADMISSION_BUSY": 2,
+            "SUCCESS": 2
+          },
+          "providerCalls": 0,
+          "reservationMs": [
+            2005.239,
+            7.393,
+            2007.088,
+            5.595
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "rollback": {
+          "outcomes": {
+            "RESERVATION_FAILED": 1,
+            "SUCCESS": 1
+          },
+          "providerCalls": 1,
+          "reservationMs": [
+            13.392,
+            10.408
+          ],
+          "peakActive": [
+            1,
+            1
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "pool-pressure": {
+          "outcomes": {
+            "SUCCESS": 2
+          },
+          "providerCalls": 0,
+          "reservationMs": [
+            2.309,
+            1.723
+          ],
+          "peakActive": [
+            0,
+            0
+          ],
+          "peakPending": [
+            0,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "pool-exhausted": {
+          "outcomes": {
+            "ADMISSION_UNAVAILABLE": 1,
+            "SUCCESS": 1
+          },
+          "providerCalls": 0,
+          "reservationMs": [
+            1019.773,
+            6.328
+          ],
+          "peakActive": [
+            10,
+            0
+          ],
+          "peakPending": [
+            1,
+            0
+          ],
+          "activeNow": [
+            0,
+            0
+          ],
+          "pendingNow": [
+            0,
+            0
+          ]
+        },
+        "crash-survivor": {
+          "outcomes": {
+            "SUCCESS": 1
+          },
+          "providerCalls": 1,
+          "reservationMs": [
+            14.891
+          ],
+          "peakActive": [
+            1
+          ],
+          "peakPending": [
+            0
+          ],
+          "activeNow": [
+            0
+          ],
+          "pendingNow": [
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "baselineRanges": [
+    {
+      "instances": 1,
+      "clients": 1,
+      "beforeRuns": 4,
+      "afterRuns": 2,
+      "samplesEach": 48,
+      "beforeReservationP95RangeMs": [
+        23.166,
+        36.608
+      ],
+      "afterReservationP95RangeMs": [
+        24.746,
+        28.619
+      ],
+      "beforeThroughputRange": [
+        6.687393033929366,
+        7.104400662621529
+      ],
+      "afterThroughputRange": [
+        7.006714081587434,
+        7.387156907537281
+      ],
+      "beforePoolPeak": 2,
+      "afterPoolPeak": 1
+    },
+    {
+      "instances": 1,
+      "clients": 4,
+      "beforeRuns": 4,
+      "afterRuns": 2,
+      "samplesEach": 48,
+      "beforeReservationP95RangeMs": [
+        39.71,
+        71.512
+      ],
+      "afterReservationP95RangeMs": [
+        39.619,
+        48.499
+      ],
+      "beforeThroughputRange": [
+        23.48669821060718,
+        27.353801765288992
+      ],
+      "afterThroughputRange": [
+        26.023982726581465,
+        27.435450671859893
+      ],
+      "beforePoolPeak": 5,
+      "afterPoolPeak": 3
+    },
+    {
+      "instances": 2,
+      "clients": 1,
+      "beforeRuns": 4,
+      "afterRuns": 2,
+      "samplesEach": 48,
+      "beforeReservationP95RangeMs": [
+        26.483,
+        33.73
+      ],
+      "afterReservationP95RangeMs": [
+        28.832,
+        38.753
+      ],
+      "beforeThroughputRange": [
+        6.752366102936473,
+        7.037195743176837
+      ],
+      "afterThroughputRange": [
+        6.192739255771562,
+        7.109445183785601
+      ],
+      "beforePoolPeak": 2,
+      "afterPoolPeak": 1
+    },
+    {
+      "instances": 2,
+      "clients": 4,
+      "beforeRuns": 4,
+      "afterRuns": 2,
+      "samplesEach": 48,
+      "beforeReservationP95RangeMs": [
+        40.795,
+        47.027
+      ],
+      "afterReservationP95RangeMs": [
+        34.495,
+        50.953
+      ],
+      "beforeThroughputRange": [
+        26.261336075016818,
+        26.90890511533241
+      ],
+      "afterThroughputRange": [
+        25.841038314453673,
+        27.12833363419409
+      ],
+      "beforePoolPeak": 3,
+      "afterPoolPeak": 2
+    }
+  ],
+  "fullSuite": {
+    "tests": 173,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 53,
+    "executed": 120,
+    "classAndMethodSeed": 20261130,
+    "evidence": ".runtime/br14/full.log",
+    "br12RegressionCases": 51,
+    "br12RegressionSkipped": 7
+  }
+}

@@ -53,3 +53,11 @@
 - [Kịch bản dùng thử khoảng 10 người](research/usability-test.md)
 
 Yêu cầu mô tả hành vi mong muốn; tài liệu kiến trúc mô tả thiết kế. Trạng thái triển khai phải được xác minh bằng mã nguồn và kết quả kiểm tra, không suy ra từ sự tồn tại của tài liệu.
+
+## Tra cứu theo hồ sơ
+
+- [Hồ sơ refactor backend BR-00–15](development/backend-refactoring/README.md) — kế hoạch, tiến độ, ma trận và bằng chứng.
+- [Danh mục nghiệm thu chức năng](development/acceptance/README.md).
+- [Toàn bộ ADR theo số](decisions/README.md).
+- [Danh mục API](api/README.md), [kiến trúc](architecture/README.md), [sản phẩm](product/README.md), [nghiên cứu](research/README.md).
+- [Quy ước tổ chức tài liệu](documentation-guide.md).
