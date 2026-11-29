@@ -1,0 +1,10 @@
+.admin-operations { overflow-wrap: anywhere; }
+.admin-operation-list { list-style: none; margin: 0 0 18px; padding: 0; }
+.admin-operation-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--border); }
+.admin-operation-list p { margin: 6px 0; }
+.admin-operation-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin-block: 18px; }
+.admin-operation-form .form-field { margin: 0; min-width: 0; flex: 1 1 180px; }
+.admin-user-text { white-space: pre-wrap; }
+.admin-operations-stack { display: grid; gap: 18px; }
+.admin-metrics-table { width: 100%; border-collapse: collapse; }
+.admin-metrics-table th, .admin-metrics-table td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
