@@ -34,3 +34,8 @@ Thumbs.db
 *.webm
 *.wav
 *.mp3
+
+# Python local service
+**/.venv/
+**/__pycache__/
+*.pyc

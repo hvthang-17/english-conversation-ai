@@ -14,7 +14,7 @@ export function ScenarioDetail({ location, onSessionExpired, practiceAvailable }
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
   const [startError, setStartError] = useState('')
-  const [mode, setMode] = useState<PracticeMode>('TEXT')
+  const [mode, setMode] = useState<PracticeMode>('VOICE')
   const [roleCode, setRoleCode] = useState('DEFAULT')
   const selectedRole = data?.roles.find(role => role.code === roleCode) ?? data?.roles[0]
   const startKeys = useRef(new Map<string, string>())

@@ -11,7 +11,7 @@ type Draft = {
 }
 type Recording = { blob: Blob; url: string; key: string }
 const maxRecordingSeconds = 30
-type Capture = { recorder: MediaRecorder; stream: MediaStream; timer: number }
+type Capture = { recorder: MediaRecorder; stream: MediaStream; timer: number; audioCtx?: AudioContext }
 
 function parseDraft(value: unknown) {
   const draft = value as Partial<Draft> | null
@@ -29,19 +29,22 @@ function recordingError(failure: unknown) {
 }
 
 function draftError(draft: Draft) {
-  if (draft.unknown) return 'Chưa rõ Gemini đã xử lý bản ghi hay chưa. Bấm thử lại có thể dùng thêm hạn mức.'
-  if (draft.errorCode === 'NO_SPEECH') return 'Gemini chưa nghe rõ lời nói. Hãy ghi lại hoặc nhập văn bản.'
-  if (draft.errorCode === 'PROVIDER_RATE_LIMIT') return 'Gemini đang giới hạn lượt gọi. Hãy đợi trước khi thử lại.'
+  if (draft.unknown) return 'Chưa rõ AI đã xử lý bản ghi hay chưa. Bấm thử lại có thể dùng thêm hạn mức.'
+  if (draft.errorCode === 'NO_SPEECH') return 'AI chưa nghe rõ lời nói. Hãy ghi lại hoặc nhập văn bản.'
+  if (draft.errorCode === 'PROVIDER_RATE_LIMIT') return 'AI đang giới hạn lượt gọi. Hãy đợi trước khi thử lại.'
   return 'Chưa chép được lời từ bản ghi. Bạn có thể nhập văn bản.'
 }
 
 function release(capture: Capture) {
   window.clearInterval(capture.timer)
   capture.stream.getTracks().forEach(track => track.stop())
+  if (capture.audioCtx && capture.audioCtx.state !== 'closed') {
+    void capture.audioCtx.close().catch(() => undefined)
+  }
 }
 
-export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfirmed, onSessionExpired, onBusy, onRecording, onCapture, onUseKeyboard }: {
-  sessionId: string; disabled: boolean; pronunciationAvailable: boolean; onConfirmed: (value: unknown) => void
+export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoStartSignal = 0, onConfirmed, onSessionExpired, onBusy, onRecording, onCapture, onUseKeyboard }: {
+  sessionId: string; disabled: boolean; pronunciationAvailable: boolean; autoStartSignal?: number; onConfirmed: (value: unknown) => void
   onSessionExpired: () => void; onBusy: (busy: boolean) => void; onRecording: () => void
   onCapture: (capturing: boolean) => void; onUseKeyboard: () => void
 }) {
@@ -52,7 +55,6 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
   const [transcript, setTranscript] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
-  const [poll, setPoll] = useState(0)
   const [restoreAttempt, setRestoreAttempt] = useState(0)
   const [restore, setRestore] = useState<{ attempt: number; error?: string } | null>(null)
   const capture = useRef<Capture | null>(null)
@@ -119,7 +121,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
     }
     timer = window.setTimeout(() => void refresh(), 1000)
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [path, processingId, poll, onSessionExpired])
+  }, [path, processingId, onSessionExpired])
 
   const draftExpiry = draft?.status === 'READY' ? draft.expiresAt : null
   useEffect(() => {
@@ -131,6 +133,20 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
     }, Math.max(0, Date.parse(draftExpiry) - Date.now()))
     return () => window.clearTimeout(timer)
   }, [draftExpiry])
+
+  useEffect(() => {
+    if (autoStartSignal > 0 && codec && mode === 'idle' && !disabled && !recording && !draft && !restoring && !restoreError) {
+      void start()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStartSignal])
+
+  useEffect(() => {
+    if (recording && !draft && !operation.current && !error) {
+      void upload(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [recording?.key])
 
   function clear() {
     generation.current++
@@ -184,12 +200,44 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
       }
       recorder.start()
       const started = performance.now()
+      let audioCtx: AudioContext | undefined
+      let analyser: AnalyserNode | undefined
+      let samples: Uint8Array<ArrayBuffer> | undefined
+      let hasSpoken = false
+      let lastSpeechAt = started
+      try {
+        audioCtx = new AudioContext()
+        const source = audioCtx.createMediaStreamSource(stream)
+        analyser = audioCtx.createAnalyser()
+        analyser.fftSize = 1024
+        source.connect(analyser)
+        samples = new Uint8Array(new ArrayBuffer(analyser.fftSize))
+      } catch {
+        audioCtx = undefined
+      }
       const timer = window.setInterval(() => {
-        const elapsed = (performance.now() - started) / 1000
+        const now = performance.now()
+        const elapsed = (now - started) / 1000
         setSeconds(Math.min(maxRecordingSeconds, Math.floor(elapsed)))
+        if (analyser && samples) {
+          analyser.getByteTimeDomainData(samples)
+          let sum = 0
+          for (let i = 0; i < samples.length; i++) {
+            const v = ((samples[i] ?? 128) - 128) / 128
+            sum += v * v
+          }
+          const rms = Math.sqrt(sum / samples.length)
+          if (rms > 0.025) {
+            hasSpoken = true
+            lastSpeechAt = now
+          } else if (hasSpoken && now - lastSpeechAt >= 1800) {
+            stop()
+            return
+          }
+        }
         if (elapsed >= maxRecordingSeconds) stop()
       }, 200)
-      capture.current = { recorder, stream, timer }
+      capture.current = { recorder, stream, timer, audioCtx }
       setMode('recording')
     } catch (failure) {
       stream?.getTracks().forEach(track => track.stop())
@@ -280,21 +328,18 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
         <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Bỏ bản ghi</button>
       </div>
     </> : null}
-    {draft?.status === 'TRANSCRIBING' ? <p role="status">Gemini đang chép lời…</p> : null}
-    {draft?.status === 'TRANSCRIBING' && error ? <button type="button" onClick={() => { setError(''); setPoll(n => n + 1) }}>Tải lại trạng thái bản ghi</button> : null}
-    {draft?.status === 'READY' ? <div className="form-field voice-confirmation">
-      {pronunciationAvailable ? <small>{draft.durationMillis <= maxRecordingSeconds * 1000
-        ? 'Azure sẽ tự chấm phát âm từ bản ghi gốc sau khi xác nhận nếu tệp còn hạn.'
-        : 'Bản ghi dài hơn 30 giây chỉ tiếp tục hội thoại.'}</small> : null}
-      <label htmlFor="voice-transcript">Kiểm tra và sửa bản chép lời</label>
-      <small id="voice-transcript-draft-note">Phần bạn sửa chưa được lưu cho đến khi xác nhận. Nếu tải lại, bản chép lời gốc sẽ được khôi phục khi còn hạn.</small>
-      <textarea id="voice-transcript" lang="en" rows={3} maxLength={1000} value={transcript}
-        aria-describedby="voice-transcript-draft-note"
-        disabled={Boolean(status)} onChange={event => setTranscript(event.target.value)} />
-      <div className="actions">
-        <button className="button-primary" type="button" disabled={disabled || Boolean(status) || !transcript.trim()} onClick={() => void confirm()}><Icon name="check" size={20} />Xác nhận và gửi vào hội thoại</button>
-        <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Hủy bản chép lời</button>
-      </div>
+    {draft?.status === 'TRANSCRIBING' || draft?.status === 'READY' ? <div className="form-field voice-confirmation">
+      <label htmlFor="voice-transcript">
+        {draft.status === 'TRANSCRIBING' ? 'Đang chuyển giọng nói thành chữ…' : 'Nội dung vừa nói (sửa nhanh hoặc xóa để nói lại)'}
+      </label>
+      <textarea id="voice-transcript" lang="en" rows={2} maxLength={1000}
+        value={draft.status === 'TRANSCRIBING' ? 'Đang nhận diện giọng nói của bạn…' : transcript}
+        disabled={draft.status === 'TRANSCRIBING' || Boolean(status)}
+        onChange={event => setTranscript(event.target.value)} />
+      {draft.status === 'READY' ? <div className="actions">
+        <button className="button-primary" type="button" disabled={disabled || Boolean(status) || !transcript.trim()} onClick={() => void confirm()}><Icon name="check" size={20} />Gửi vào hội thoại</button>
+        <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Xóa &amp; nói lại</button>
+      </div> : null}
     </div> : null}
     {draft && ['FAILED', 'EXPIRED', 'CONFIRMED'].includes(draft.status) ? <div>
       <p role="status">{draft.status === 'FAILED' ? draftError(draft) :

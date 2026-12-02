@@ -88,27 +88,27 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
     {lessonId ? <a className="back-link" href={selectedDrillId ? `#/pronunciation?lesson=${lessonId}` : '#/pronunciation'}><Icon name="back" />{selectedDrillId ? 'Về danh sách mẫu câu' : 'Về chủ đề phát âm'}</a> : null}
     <PageHeading id="pronunciation-title" title={lessonId ? selectedLesson?.title ?? 'Bài luyện phát âm' : 'Luyện phát âm'} description={selectedDrillId ? drill ? modeName(drill.mode) : 'Luyện câu mẫu đã chọn.' : lessonId ? 'Chọn câu mẫu và kiểu luyện để bắt đầu.' : 'Chọn chủ đề, nghe câu mẫu và luyện bằng giọng của bạn.'} />
     <div className="pronunciation-layout"><div className="pronunciation-main">{!selectedDrillId && <div className="pronunciation-picker">
-    {catalogError ? <p role="alert">{catalogError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
-    {!catalog && !catalogError ? <p role="status">Đang tải bài phát âm…</p> : null}
-    {catalog ? <>
-      {!lessonId ? <>
-      <header className="pronunciation-catalog-heading"><h2>Chọn chủ đề luyện</h2><span>{lessonGroups.length} chủ đề</span></header>
-      <PronunciationTopics lessons={lessonGroups} />
-      </> : null}
-      {!drills.length ? <p>Chưa có bài phát âm khả dụng.</p> : null}
-      {lessonId && <section className="pronunciation-drill-choices" aria-label="Các bài luyện">
-        {selectedLesson ? <>
-          <h2>Chọn câu mẫu</h2>
-          <ul>{choices.map(item => <li key={item.id}>
-            <a className="pronunciation-drill-option" href={`#/pronunciation?lesson=${item.lessonId}&drill=${item.id}`}>
-              <span className="pronunciation-option-heading"><span className="pronunciation-option-mode"><Icon name={item.mode === 'SHADOWING' ? 'headphones' : 'microphone'} size={20} />{modeName(item.mode)}</span><span className="level-badge">{item.level}</span></span>
-              <strong className="pronunciation-option-sentence" lang="en">{item.referenceText}</strong>
-              <span className="pronunciation-option-footer" aria-hidden="true"><Icon name="chevron" size={20} /></span>
-            </a>
-          </li>)}</ul>
+      {catalogError ? <p role="alert">{catalogError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
+      {!catalog && !catalogError ? <p role="status">Đang tải bài phát âm…</p> : null}
+      {catalog ? <>
+        {!lessonId ? <>
+          <header className="pronunciation-catalog-heading"><h2>Chọn chủ đề luyện</h2><span>{lessonGroups.length} chủ đề</span></header>
+          <PronunciationTopics lessons={lessonGroups} />
         </> : null}
-      </section>}
-    </> : null}</div>}
+        {!drills.length ? <p>Chưa có bài phát âm khả dụng.</p> : null}
+        {lessonId && <section className="pronunciation-drill-choices" aria-label="Các bài luyện">
+          {selectedLesson ? <>
+            <h2>Chọn câu mẫu</h2>
+            <ul>{choices.map(item => <li key={item.id}>
+              <a className="pronunciation-drill-option" href={`#/pronunciation?lesson=${item.lessonId}&drill=${item.id}`}>
+                <span className="pronunciation-option-heading"><span className="pronunciation-option-mode"><Icon name={item.mode === 'SHADOWING' ? 'headphones' : 'microphone'} size={20} />{modeName(item.mode)}</span><span className="level-badge">{item.level}</span></span>
+                <strong className="pronunciation-option-sentence" lang="en">{item.referenceText}</strong>
+                <span className="pronunciation-option-footer" aria-hidden="true"><Icon name="chevron" size={20} /></span>
+              </a>
+            </li>)}</ul>
+          </> : null}
+        </section>}
+      </> : null}</div>}
       {selectedDrillId && !catalog && !catalogError ? <p role="status">Đang tải bài luyện…</p> : null}
       {selectedDrillId && catalogError ? <p role="alert">{catalogError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
       {selectedDrillId && catalog && !drill ? <p role="status">Mẫu câu không còn khả dụng. Hãy quay lại để chọn mẫu câu khác.</p> : null}
@@ -119,9 +119,9 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
           refresh()
         }} /> : null}
 
-    {attemptId !== undefined ? <AttemptResult key={attemptId} id={attemptId}
-      onSessionExpired={() => expired.current()} onFinished={refresh}
-      speech={speech} canPlay={mic.phase === 'idle'} onPlay={() => preview.current?.pause()} /> : null}
+      {attemptId !== undefined ? <AttemptResult key={attemptId} id={attemptId}
+        onSessionExpired={() => expired.current()} onFinished={refresh}
+        speech={speech} canPlay={mic.phase === 'idle'} onPlay={() => preview.current?.pause()} /> : null}
     </div>{!lessonId && <section className="pronunciation-history" aria-labelledby="pronunciation-history-title">
       <header className="pronunciation-section-heading"><Icon name="history" /><h2 id="pronunciation-history-title">Lịch sử phát âm</h2></header><p className="pronunciation-help">Mở một lượt để xem lại nhận xét.</p>
       {historyError ? <p role="alert">{historyError} <button type="button" onClick={refresh}>Tải lại</button></p> : null}
@@ -137,7 +137,7 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
         </button>
       </li>)}</ul></div> : null}
       {history && (history.attempts.length > 0 || page > 0) ? <nav className="pronunciation-pagination" aria-label="Phân trang lịch sử phát âm"><button type="button" disabled={page === 0} onClick={() => setPage(page - 1)}>Trang trước</button><span>Trang {page + 1}</span>
-      <button type="button" disabled={!history.hasNext || page !== history.page} onClick={() => setPage(page + 1)}>Trang sau</button></nav> : null}
+        <button type="button" disabled={!history.hasNext || page !== history.page} onClick={() => setPage(page + 1)}>Trang sau</button></nav> : null}
 
     </section>}</div>
   </section>
@@ -225,36 +225,36 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
       </li>)}</ol></details> : null}
     {speech.speechError ? <p role="status">{speech.speechError}</p> : null}
     <div className="pronunciation-recording-area"><h3><Icon name="microphone" />Bản ghi của bạn</h3><p className="pronunciation-help">Có thể thu tối đa 60 giây. Để gửi chấm, hãy giữ bản ghi trong 30 giây.</p>
-    {!mic.supported ? <p role="status">Trình duyệt này chưa hỗ trợ thu âm.</p> : null}
-    {mic.phase === 'recording' ? <p className="pronunciation-recording-status"><span>Đang thu</span><span role="timer" aria-live="off">{mic.seconds} / 60 giây</span></p> : null}
-    {mic.phase === 'permission' ? <p role="status">Đang chờ quyền micro…</p> : null}
-    {mic.phase === 'converting' ? <p role="status">Đang chuẩn bị bản nghe lại…</p> : null}
-    {mic.error ? <p role="alert">{mic.error}</p> : null}
-    <div className="pronunciation-actions">
-      {!busy && mic.supported ? <button className="button-primary" type="button" disabled={posting} onClick={() => {
-        speech.stop()
-        preview.current?.pause()
-        setError('')
-        void mic.start()
-      }}><Icon name="microphone" />{mic.recording ? 'Thu lại' : 'Bắt đầu thu'}</button> : null}
-      {mic.phase === 'recording' ? <button className="button-danger" type="button" onClick={mic.stop}><Icon name="close" />Dừng thu</button> : null}
-      {busy || mic.recording ? <button type="button" disabled={posting} onClick={() => {
-        preview.current?.pause()
-        mic.discard()
-        setError('')
-      }}>Hủy bản ghi</button> : null}
-    </div>
-    {mic.recording ? <div className="pronunciation-preview">
-      <p>Nghe lại bản ghi của bạn</p>
-      <audio ref={preview} controls preload="metadata" src={mic.recording.url} onPlay={speech.stop} />
-      {tooLong ? <p role="alert">Bản ghi dài hơn 30 giây. Hãy thu lại một đoạn ngắn hơn để gửi chấm.</p> : null}
-      <p>Khi bấm gửi, bản ghi được chuyển đến Microsoft Azure để chấm. Tệp tạm được dọn sau khi xử lý, với hạn lưu 1 giờ.</p>
-      <button className="button-primary" type="button" disabled={!scoringAvailable || posting || tooLong} onClick={() => void submit()}>
-        {posting ? 'Đang gửi…' : error ? 'Gửi lại bản này' : 'Gửi chấm'}
-      </button>
-    </div> : null}
-    {!scoringAvailable ? <p role="status">Chấm phát âm chưa khả dụng. Bạn vẫn có thể nghe mẫu, thu âm và nghe lại trên thiết bị.</p> : null}
-    {error ? <p role="alert">{error}</p> : null}
+      {!mic.supported ? <p role="status">Trình duyệt này chưa hỗ trợ thu âm.</p> : null}
+      {mic.phase === 'recording' ? <p className="pronunciation-recording-status"><span>Đang thu</span><span role="timer" aria-live="off">{mic.seconds} / 60 giây</span></p> : null}
+      {mic.phase === 'permission' ? <p role="status">Đang chờ quyền micro…</p> : null}
+      {mic.phase === 'converting' ? <p role="status">Đang chuẩn bị bản nghe lại…</p> : null}
+      {mic.error ? <p role="alert">{mic.error}</p> : null}
+      <div className="pronunciation-actions">
+        {!busy && mic.supported ? <button className="button-primary" type="button" disabled={posting} onClick={() => {
+          speech.stop()
+          preview.current?.pause()
+          setError('')
+          void mic.start()
+        }}><Icon name="microphone" />{mic.recording ? 'Thu lại' : 'Bắt đầu thu'}</button> : null}
+        {mic.phase === 'recording' ? <button className="button-danger" type="button" onClick={mic.stop}><Icon name="close" />Dừng thu</button> : null}
+        {busy || mic.recording ? <button type="button" disabled={posting} onClick={() => {
+          preview.current?.pause()
+          mic.discard()
+          setError('')
+        }}>Hủy bản ghi</button> : null}
+      </div>
+      {mic.recording ? <div className="pronunciation-preview">
+        <p>Nghe lại bản ghi của bạn</p>
+        <audio ref={preview} controls preload="metadata" src={mic.recording.url} onPlay={speech.stop} />
+        {tooLong ? <p role="alert">Bản ghi dài hơn 30 giây. Hãy thu lại một đoạn ngắn hơn để gửi chấm.</p> : null}
+        <p>Khi bấm gửi, bản ghi được chuyển đến hệ thống chấm phát âm để phân tích. Tệp tạm được dọn sau khi xử lý, với hạn lưu 1 giờ.</p>
+        <button className="button-primary" type="button" disabled={!scoringAvailable || posting || tooLong} onClick={() => void submit()}>
+          {posting ? 'Đang gửi…' : error ? 'Gửi lại bản này' : 'Gửi chấm'}
+        </button>
+      </div> : null}
+      {!scoringAvailable ? <p role="status">Chấm phát âm chưa khả dụng. Bạn vẫn có thể nghe mẫu, thu âm và nghe lại trên thiết bị.</p> : null}
+      {error ? <p role="alert">{error}</p> : null}
     </div>
   </section>
 }
@@ -304,21 +304,29 @@ function AttemptResult({ id, onSessionExpired, onFinished, speech, canPlay, onPl
       <div className="pronunciation-result-text"><h3>Câu mẫu</h3><p lang="en-US">{attempt.referenceText}</p></div>
       {attempt.recognizedText ? <div className="pronunciation-result-text"><h3>Lời nhận dạng</h3><p lang="en-US">{attempt.recognizedText}</p></div> : null}
       {attempt.status === 'SUCCEEDED' ? <>
-        <p className="pronunciation-help">Điểm phản ánh bản ghi so với câu mẫu, không phải chứng nhận trình độ hay tỷ lệ phát âm đúng tuyệt đối.</p>
-        <dl className="pronunciation-scores">
-          {([['Tổng thể', attempt.overall], ['Độ chính xác', attempt.accuracy],
-            ['Độ trôi chảy', attempt.fluency], ['Độ đầy đủ', attempt.completeness]] as const).map(([label, score]) =>
-            <div key={label}><dt>{label}</dt><dd>{score === null ? 'Chưa có điểm' : `${score}/100`}</dd></div>)}
-        </dl>
-        {attempt.words.length ? <ul className="pronunciation-words">{attempt.words.map((word, index) => <li key={index}>
-          <div className="pronunciation-word-heading"><strong lang="en-US">{word.word}</strong>
-            {word.errorCode === 'OMISSION' ? <span className="status-badge status-warning">Bỏ sót</span> : word.errorCode === 'INSERTION' ? <span className="status-badge">Nói thêm</span> : word.errorCode === 'MISPRONUNCIATION' ? <span className="status-badge status-warning">Cần luyện thêm</span> : null}
-            {word.accuracy !== null ? <span className="pronunciation-word-score">{word.accuracy}/100</span> : null}
+        {attempt.words.length ? <>
+          <p className="pronunciation-help">Bấm vào từng từ để nghe phát âm chuẩn. Màu sắc: Xanh (tốt), Vàng (cần nhấn mạnh/chỉnh nhẹ), Đỏ (cần đọc rõ lại).</p>
+          <div className="pronunciation-word-chips" aria-label="Đánh giá phát âm từng từ">
+            {attempt.words.map((word, index) => {
+              const tier = word.errorCode === 'OMISSION' || word.errorCode === 'MISPRONUNCIATION' || (word.accuracy !== null && word.accuracy < 55)
+                ? 'poor' : word.errorCode === 'MONOTONE' || (word.accuracy !== null && word.accuracy < 78) ? 'fair' : 'good'
+              const ipa = word.phonemes.map(s => s.expectedIpa).join('')
+              return <button key={index} type="button" disabled={!canPlay}
+                className={`pronunciation-chip-btn is-${tier}`}
+                onClick={() => { onPlay(); speech.play(`word-${index}`, word.word) }}>
+                <span lang="en-US" className="pronunciation-chip-word">{word.word}</span>
+                {ipa ? <span lang="en" className="pronunciation-chip-ipa">/{ipa}/</span> : null}
+              </button>
+            })}
           </div>
-          <button type="button" disabled={!canPlay} onClick={() => { onPlay(); speech.play(`word-${index}`, word.word) }}><Icon name="volume" size={20} />Nghe từ <span lang="en-US">{word.word}</span></button>
-          {word.phonemes.length ? <p>Âm vị {word.phonemes.map(sound =>
-            `/${sound.expectedIpa}/${sound.accuracy === null ? '' : ` ${sound.accuracy}/100`}`).join(' · ')}</p> : null}
-        </li>)}</ul> : null}
+          <ul className="pronunciation-tips">
+            {attempt.words.some(w => w.errorCode === 'OMISSION') ? <li><strong>Bị lướt / thiếu:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode === 'OMISSION').map(w => w.word).join(', ')}</span> — hãy đọc đầy đủ từ này.</li> : null}
+            {attempt.words.some(w => w.errorCode === 'MISPRONUNCIATION' || (w.accuracy !== null && w.accuracy < 55)) ? <li><strong>Chưa rõ:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode !== 'OMISSION' && (w.errorCode === 'MISPRONUNCIATION' || (w.accuracy !== null && w.accuracy < 55))).map(w => w.word).join(', ')}</span> — bấm vào từ để nghe mẫu rồi đọc lại chậm hơn.</li> : null}
+            {attempt.words.some(w => w.errorCode === 'MONOTONE') ? <li><strong>Cần nhấn mạnh:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode === 'MONOTONE').map(w => w.word).join(', ')}</span> (nói nhẹ các từ nối xung quanh).</li> : null}
+            {!attempt.words.some(w => w.errorCode === 'OMISSION' || w.errorCode === 'MISPRONUNCIATION' || w.errorCode === 'MONOTONE' || (w.accuracy !== null && w.accuracy < 78))
+              ? <li>Phát âm rõ ràng và ngữ điệu tự nhiên!</li> : null}
+          </ul>
+        </> : null}
         {speech.playing?.startsWith('word-') ? <button type="button" onClick={speech.stop}>Dừng nghe từ</button> : null}
         {speech.speechError ? <p role="status">{speech.speechError}</p> : null}
       </> : null}

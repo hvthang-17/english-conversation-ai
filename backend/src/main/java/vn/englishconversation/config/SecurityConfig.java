@@ -111,7 +111,9 @@ public class SecurityConfig {
                         "/api/v1/practice-sessions/*/operations/*/skip",
                         "/api/v1/practice-sessions/*/feedback", "/api/v1/practice-sessions/*/feedback/retry",
                         "/api/v1/practice-sessions/*/audio", "/api/v1/practice-sessions/*/audio/*/confirm",
-                        "/api/v1/practice-sessions/*/messages/*/explanation")
+                        "/api/v1/practice-sessions/*/messages/*/explanation",
+                        "/api/v1/practice-sessions/*/messages/*/coach",
+                        "/api/v1/practice-sessions/*/coach-practice")
                     .authenticated()
                     .requestMatchers(HttpMethod.GET, "/api/v1/learning/progress", "/api/v1/learning/progress/lessons/*").hasRole("LEARNER")
                     .requestMatchers(HttpMethod.GET, "/api/v1/learning/progress/notifications").hasAnyRole("LEARNER","ADMIN")

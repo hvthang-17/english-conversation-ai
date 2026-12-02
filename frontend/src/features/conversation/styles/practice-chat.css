@@ -158,3 +158,67 @@
   .practice-chat .pronunciation-score-summary dt { margin: 0; }
   .practice-chat .pronunciation-breakdown { padding: 12px; }
 }
+
+/* Color-coded pronunciation chips, stress tips, 1-1 auto-mic toggle, and inline grammar/vocab coaching */
+.pronunciation-inline-feedback { margin-top: 12px; padding: 12px; border-radius: var(--radius-control); background: var(--surface); color: var(--text); }
+.pronunciation-word-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pronunciation-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-weight: 600; font-size: 0.9rem; border: 1px solid transparent; }
+.pronunciation-chip.is-good, .pronunciation-word-card.is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
+.pronunciation-chip.is-fair, .pronunciation-word-card.is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
+.pronunciation-chip.is-poor, .pronunciation-word-card.is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
+.pronunciation-tips { margin: 10px 0 0; padding-left: 18px; font-size: var(--font-size-meta); color: var(--text); }
+.pronunciation-tips li { margin-bottom: 4px; }
+.pronunciation-retry-actions { margin-top: 10px; gap: 8px; }
+.practice-automic-toggle { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: var(--font-size-meta); color: var(--text-muted); cursor: pointer; }
+.turn-coach { margin-top: 10px; }
+.turn-coach-trigger { min-height: 36px; padding: 6px 12px; font-size: var(--font-size-meta); background: rgba(255, 255, 255, 0.92); color: var(--primary); border-color: rgba(255, 255, 255, 0.5); }
+.turn-coach-card { padding: 12px; border-radius: var(--radius-control); background: var(--surface); color: var(--text); font-size: var(--font-size-meta); }
+.turn-coach-card p { margin: 6px 0 0; }
+.turn-coach-header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; }
+.turn-coach-header .status-badge.is-ok { background: #e8f7ee; color: #146c38; }
+.turn-coach-alert { padding: 8px 10px; border-radius: var(--radius-control); background: var(--warning-soft); color: var(--warning); }
+
+/* Clean 2-column workspace + Personalized Coach Panel */
+.practice-chat { max-width: 1220px; }
+.practice-workspace-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr); gap: 20px; align-items: start; }
+@media (max-width: 1024px) { .practice-workspace-grid { grid-template-columns: minmax(0, 1fr); } }
+.learner-inspect-btn { min-height: 28px; padding: 2px 10px; font-size: 0.78rem; border-radius: 999px; background: rgba(255, 255, 255, 0.2); color: #fff; border: 1px solid rgba(255, 255, 255, 0.45); }
+.learner-inspect-btn:hover { background: rgba(255, 255, 255, 0.32); }
+.practice-learner.is-selected { box-shadow: 0 0 0 2px var(--primary-soft), 0 6px 16px rgba(15, 76, 92, 0.18); }
+.learner-mini-warn { display: inline-block; margin-top: 8px; padding: 3px 8px; border-radius: 6px; background: #fff7df; color: #8a5a00; font-size: 0.8rem; font-weight: 600; }
+.learner-mini-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.practice-coach-panel { position: sticky; top: 16px; border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); padding: 20px; display: grid; gap: 14px; }
+.coach-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+.coach-panel-header h3 { margin: 0; font-size: 1.05rem; color: var(--text); }
+.coach-quote { margin: 4px 0 0; font-size: var(--font-size-meta); color: var(--primary); font-weight: 500; }
+.coach-empty { display: grid; gap: 8px; justify-items: start; color: var(--text-muted); font-size: var(--font-size-meta); }
+.coach-empty h3 { margin: 0; color: var(--text); font-size: 1rem; }
+.coach-loading { margin: 0; color: var(--primary); font-size: var(--font-size-meta); }
+.coach-badges { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.coach-badges .status-badge.is-ok { background: #e8f7ee; color: #146c38; }
+.coach-callout.is-warning { padding: 12px; border-radius: var(--radius-control); background: #fff7df; border: 1px solid #f3d27a; color: #6e4700; font-size: var(--font-size-meta); }
+.coach-callout.is-warning p { margin: 4px 0 0; }
+.coach-section { padding: 12px 14px; border-radius: var(--radius-control); background: var(--surface-muted); font-size: var(--font-size-meta); display: grid; gap: 6px; }
+.coach-section p { margin: 0; line-height: 1.5; }
+.coach-section-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.coach-suggestion-box { background: #eef8f6; border: 1px solid #bfe3dc; }
+.coach-corrected { font-size: 1rem; font-weight: 600; color: #0e4f5c; }
+.coach-muted { color: var(--text-muted); }
+.coach-listen-btn { min-height: 32px; padding: 4px 10px; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 4px; }
+.coach-pron-wrap { border-top: 1px solid var(--border); padding-top: 12px; }
+
+/* Independent scrollbars for both columns, IPA display, inline mic, and speaker button */
+.practice-main { max-height: calc(100vh - 140px); overflow-y: auto; scrollbar-gutter: stable; }
+.practice-coach-panel { position: sticky; top: 16px; max-height: calc(100vh - 140px); overflow-y: auto; scrollbar-gutter: stable; }
+.coach-said-wrap { min-width: 0; flex: 1; }
+.coach-said-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.coach-speak-btn { width: 32px; min-width: 32px; height: 32px; padding: 5px; flex: none; }
+.coach-ipa { font-size: 0.9rem; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
+.pronunciation-chip-col { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 10px; border-radius: 10px; border: 1px solid transparent; }
+.pronunciation-chip-col.is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
+.pronunciation-chip-col.is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
+.pronunciation-chip-col.is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
+.pronunciation-chip-word { font-weight: 600; font-size: 0.92rem; }
+.pronunciation-chip-ipa { font-size: 0.74rem; opacity: 0.85; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.coach-retry-box { padding: 12px 14px; border-radius: var(--radius-control); background: var(--surface-muted); border: 1px dashed var(--control-border); display: grid; gap: 10px; }
+.coach-mic-btn { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px; }

@@ -1,6 +1,7 @@
 package vn.englishconversation.ai.config;
 
 import java.math.BigDecimal;
+import java.util.Locale;
 import vn.englishconversation.config.features.FeatureEnabled;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
@@ -9,7 +10,7 @@ import org.springframework.stereotype.Component;
 @FeatureEnabled(FeatureEnabled.Feature.CORE)
 public class ChatSettings {
     public final boolean enabled;
-    public final String apiKey, model, fingerprintSecret, pricingReference;
+    public final String provider, apiKey, model, audioModel, fingerprintSecret, pricingReference;
     public final int timeoutSeconds,
             leaseSeconds,
             maxAttempts,
@@ -25,8 +26,16 @@ public class ChatSettings {
 
     public ChatSettings(Environment e) {
         enabled = e.getProperty("app.gemini.enabled", Boolean.class, false);
-        apiKey = e.getProperty("GEMINI_API_KEY", "");
-        model = e.getProperty("GEMINI_CHAT_MODEL", "");
+        provider = e.getProperty("app.ai.provider", "gemini").trim().toLowerCase(Locale.ROOT);
+        if ("groq".equals(provider)) {
+            apiKey = firstNonBlank(e.getProperty("GROQ_API_KEY", ""), e.getProperty("GEMINI_API_KEY", ""));
+            model = firstNonBlank(e.getProperty("GROQ_CHAT_MODEL", ""), e.getProperty("GEMINI_CHAT_MODEL", ""));
+            audioModel = firstNonBlank(e.getProperty("GROQ_AUDIO_MODEL", ""), "whisper-large-v3-turbo");
+        } else {
+            apiKey = e.getProperty("GEMINI_API_KEY", "");
+            model = e.getProperty("GEMINI_CHAT_MODEL", "");
+            audioModel = "";
+        }
         fingerprintSecret = e.getProperty("CHAT_FINGERPRINT_SECRET", "");
         timeoutSeconds = number(e, "timeout-seconds", 30, 1, 60);
         leaseSeconds = timeoutSeconds + 30;
@@ -42,9 +51,13 @@ public class ChatSettings {
         pricingReference = e.getProperty("app.chat.pricing-reference", "");
         inputPrice = e.getProperty("app.chat.input-usd-per-million", BigDecimal.class);
         outputPrice = e.getProperty("app.chat.output-usd-per-million", BigDecimal.class);
-        if (enabled && (!model.matches("[a-zA-Z0-9._-]{1,120}") || apiKey.isBlank()))
+        if (enabled && (!model.matches("[a-zA-Z0-9._/-]{1,120}") || apiKey.isBlank()))
             throw new IllegalStateException(
-                    "Gemini enabled but model/key configuration is missing or invalid");
+                    "AI provider enabled but model/key configuration is missing or invalid");
+    }
+
+    private static String firstNonBlank(String primary, String fallback) {
+        return primary != null && !primary.isBlank() ? primary : (fallback != null ? fallback : "");
     }
 
     private int number(Environment e, String name, int fallback, int min, int max) {

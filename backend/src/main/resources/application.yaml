@@ -72,6 +72,8 @@ app:
     raw-ttl-seconds: ${VOICE_RAW_TTL_SECONDS:3600}
     draft-ttl-seconds: ${VOICE_DRAFT_TTL_SECONDS:1800}
     cleanup-delay-ms: ${VOICE_CLEANUP_DELAY_MS:300000}
+  ai:
+    provider: ${AI_PROVIDER:gemini}
   gemini:
     enabled: ${GEMINI_CHAT_ENABLED:false}
   chat:

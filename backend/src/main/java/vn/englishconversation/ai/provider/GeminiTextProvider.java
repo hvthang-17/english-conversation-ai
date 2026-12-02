@@ -9,12 +9,14 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.Flow;
 import vn.englishconversation.config.features.FeatureEnabled;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
 import vn.englishconversation.ai.config.ChatSettings;
 
 @Component
 @FeatureEnabled(FeatureEnabled.Feature.CORE)
+@ConditionalOnProperty(name = "app.ai.provider", havingValue = "gemini", matchIfMissing = true)
 public class GeminiTextProvider implements TextProvider {
   private final ChatSettings settings;
   private final HttpClient client;

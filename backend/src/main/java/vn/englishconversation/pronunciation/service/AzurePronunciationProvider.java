@@ -15,6 +15,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import vn.englishconversation.config.features.FeatureEnabled;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
@@ -22,6 +23,7 @@ import vn.englishconversation.pronunciation.dto.PronunciationData.Assessment;
 
 @Component
 @FeatureEnabled(FeatureEnabled.Feature.PRONUNCIATION)
+@ConditionalOnProperty(name = "app.pronunciation.provider", havingValue = "azure", matchIfMissing = true)
 public class AzurePronunciationProvider implements PronunciationProvider {
   private final boolean enabled;
   private final String key;

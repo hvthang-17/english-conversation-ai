@@ -23,12 +23,15 @@ public class PracticeController {
   private final vn.englishconversation.voice.service.VoiceDraftService voice;
   private final vn.englishconversation.conversation.service.HintService hints;
   private final vn.englishconversation.conversation.service.ExplanationService explanations;
+  private final vn.englishconversation.conversation.service.TurnCoachService turnCoach;
 
   public PracticeController(PracticeService practice,
       vn.englishconversation.voice.service.VoiceDraftService voice,
       vn.englishconversation.conversation.service.HintService hints,
-      vn.englishconversation.conversation.service.ExplanationService explanations) {
+      vn.englishconversation.conversation.service.ExplanationService explanations,
+      vn.englishconversation.conversation.service.TurnCoachService turnCoach) {
     this.voice = voice; this.hints = hints; this.explanations = explanations;
+    this.turnCoach = turnCoach;
     this.practice = practice;
   }
 
@@ -125,6 +128,22 @@ public class PracticeController {
   public ExplanationResponse explain(@AuthenticationPrincipal AccountPrincipal owner,
       @PathVariable long id, @PathVariable long messageId, @Valid @RequestBody ExplanationRequest input) {
     return explanations.explain(owner, id, messageId, input);
+  }
+
+  @PostMapping("/{id}/messages/{messageId}/coach")
+  public TurnCoachResponse coachTurn(@AuthenticationPrincipal AccountPrincipal owner,
+      @PathVariable long id, @PathVariable long messageId) {
+    return turnCoach.coach(owner, id, messageId);
+  }
+
+  @PostMapping(path = "/{id}/coach-practice", consumes = "multipart/form-data")
+  public vn.englishconversation.pronunciation.dto.PronunciationData.Assessment coachPractice(
+      @AuthenticationPrincipal AccountPrincipal owner,
+      @PathVariable long id,
+      @RequestParam String reference,
+      @RequestPart MultipartFile file) {
+    var audio = WaveAudio.read(file, WaveAudio.CONVERSATION_MAX_SECONDS);
+    return turnCoach.practicePronunciation(owner, id, reference, audio);
   }
 
   @PostMapping("/{id}/operations/{operation}/retry")

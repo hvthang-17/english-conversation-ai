@@ -18,10 +18,15 @@ app:
       key: ${AZURE_SPEECH_KEY:}
       region: ${AZURE_SPEECH_REGION:}
   pronunciation:
+    provider: ${PRONUNCIATION_PROVIDER:azure}
     audio-directory: ${PRONUNCIATION_AUDIO_DIRECTORY:../.runtime/pronunciation}
     fingerprint-key: ${PRONUNCIATION_FINGERPRINT_KEY:}
     daily-request-limit: ${PRONUNCIATION_DAILY_REQUEST_LIMIT:6}
     provider-daily-limit: ${PRONUNCIATION_PROVIDER_DAILY_LIMIT:6}
+    local:
+      enabled: ${PRONUNCIATION_LOCAL_ENABLED:false}
+      url: ${PRONUNCIATION_LOCAL_URL:http://127.0.0.1:8090/assess}
+      timeout-seconds: ${PRONUNCIATION_LOCAL_TIMEOUT_SECONDS:45}
     azure:
       enabled: ${PRONUNCIATION_AZURE_ENABLED:false}
       key: ${AZURE_SPEECH_KEY:}

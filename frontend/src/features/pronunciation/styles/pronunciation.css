@@ -131,3 +131,12 @@
   .pronunciation-topic-card { min-height: 76px; padding: 12px 14px; }
   .pronunciation-topic-card strong, .pronunciation-option-sentence { font-size: 1rem; }
 }
+
+.pronunciation-word-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.pronunciation-chip-btn { display: inline-flex; flex-direction: column; align-items: center; padding: 6px 12px; border-radius: 10px; border: 1px solid transparent; cursor: pointer; }
+.pronunciation-chip-btn.is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
+.pronunciation-chip-btn.is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
+.pronunciation-chip-btn.is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
+.pronunciation-chip-word { font-weight: 600; font-size: 0.95rem; }
+.pronunciation-chip-ipa { font-size: 0.78rem; opacity: 0.85; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.pronunciation-tips { margin: 8px 0 12px; padding-left: 18px; font-size: var(--font-size-meta); }

@@ -37,11 +37,11 @@ const ruleLabels: Partial<Record<string, string>> = {
 const categoryLabels: Partial<Record<string, string>> = { GRAMMAR: 'Ngữ pháp', VOCABULARY: 'Từ vựng', EXPRESSION: 'Diễn đạt' }
 const feedbackErrors: Partial<Record<string, string>> = {
   FEEDBACK_INVALID: 'Kết quả chưa đối chiếu được với hội thoại.',
-  PROVIDER_REQUEST_REJECTED: 'Gemini đã từ chối yêu cầu tạo nhận xét.',
-  PROVIDER_INVALID_ARGUMENT: 'Gemini không chấp nhận định dạng yêu cầu nhận xét. Hãy báo quản trị viên.',
-  PROVIDER_AUTH: 'Dịch vụ Gemini chưa xác thực được. Hãy báo quản trị viên.',
-  PROVIDER_RATE_LIMIT: 'Gemini đang giới hạn lượt gọi. Hãy chờ rồi thử lại.',
-  PROVIDER_INCOMPLETE_OR_BLOCKED: 'Gemini không trả về bản nhận xét hoàn chỉnh.',
+  PROVIDER_REQUEST_REJECTED: 'AI đã từ chối yêu cầu tạo nhận xét.',
+  PROVIDER_INVALID_ARGUMENT: 'AI không chấp nhận định dạng yêu cầu nhận xét. Hãy báo quản trị viên.',
+  PROVIDER_AUTH: 'Dịch vụ AI chưa xác thực được. Hãy báo quản trị viên.',
+  PROVIDER_RATE_LIMIT: 'AI đang giới hạn lượt gọi. Hãy chờ rồi thử lại.',
+  PROVIDER_INCOMPLETE_OR_BLOCKED: 'AI không trả về bản nhận xét hoàn chỉnh.',
 }
 
 export function SessionFeedback({ id, messages, speech, onSessionExpired }: {
@@ -52,6 +52,7 @@ export function SessionFeedback({ id, messages, speech, onSessionExpired }: {
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [acknowledged, setAcknowledged] = useState(false)
+  const [autoStarted, setAutoStarted] = useState(false)
   const [section, setSection] = useState<'goals' | 'corrections' | 'words'>('goals')
   const sectionId = useId()
   const path = `practice-sessions/${id}/feedback`
@@ -90,6 +91,14 @@ export function SessionFeedback({ id, messages, speech, onSessionExpired }: {
     } finally { setPending(false) }
   }
 
+  useEffect(() => {
+    if (review?.status === 'NOT_STARTED' && !pending && !running && !autoStarted) {
+      setAutoStarted(true)
+      void generate(false)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [review?.status, pending, running, autoStarted])
+
   const result = review?.result
   const errors = result?.corrections.filter(item => item.itemType === 'ERROR') ?? []
   const improvements = result?.corrections.filter(item => item.itemType === 'IMPROVEMENT') ?? []
@@ -99,14 +108,14 @@ export function SessionFeedback({ id, messages, speech, onSessionExpired }: {
     {pending || running ? <p className="feedback-progress" role="status">Đang tạo nhận xét… Bạn có thể đọc lại hội thoại trong lúc chờ.</p> : null}
     {!review && !error && !pending ? <p role="status">Đang tải nhận xét…</p> : null}
     {review?.status === 'NOT_STARTED' && !pending ? <div className="feedback-start">
-      <p>Gemini sẽ đọc nội dung buổi luyện để nhận xét và gợi ý cách diễn đạt.</p>
+      <p>AI sẽ đọc nội dung buổi luyện để nhận xét và gợi ý cách diễn đạt.</p>
       <button className="button-primary" type="button" onClick={() => void generate(false)}><Icon name="lightbulb" />Tạo nhận xét</button>
     </div> : null}
     {review && !pending && (review.status === 'UNKNOWN' || review.status === 'FAILED') ? <div className="notice feedback-retry">
       <p role="status">{review.status === 'UNKNOWN' ? 'Chưa rõ kết quả lần gọi trước. Thử lại có thể dùng thêm hạn mức AI.' :
         feedbackErrors[review.errorCode ?? ''] ?? 'Chưa nhận được kết quả phân tích.'}</p>
       {review.retryable && review.status === 'UNKNOWN' ? <label><input type="checkbox" checked={acknowledged}
-        onChange={event => setAcknowledged(event.target.checked)} /> Tôi muốn gọi lại Gemini</label> : null}
+        onChange={event => setAcknowledged(event.target.checked)} /> Tôi muốn gọi lại AI</label> : null}
       {review.retryable ? <button type="button" disabled={review.status === 'UNKNOWN' && !acknowledged}
         onClick={() => void generate(true)}>Thử tạo lại nhận xét</button> : <p>Yêu cầu này chưa thể thử lại. Hội thoại vẫn có trong lịch sử.</p>}
     </div> : null}

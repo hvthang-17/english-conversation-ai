@@ -1,0 +1,8 @@
+fastapi>=0.115.0
+uvicorn>=0.32.0
+python-multipart>=0.0.12
+numpy>=1.26.0,<2.0.0
+scipy>=1.13.0
+eng-to-ipa>=0.0.2
+transformers>=4.45.0
+torch>=2.0.0
