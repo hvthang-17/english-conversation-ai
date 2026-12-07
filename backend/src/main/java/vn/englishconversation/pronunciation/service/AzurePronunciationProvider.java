@@ -50,9 +50,10 @@ public class AzurePronunciationProvider implements PronunciationProvider {
   @Override
   public Assessment assess(Path wav, String reference, String locale) {
     if (!available()) throw new Failure("AZURE_UNAVAILABLE", false, false);
+    boolean hasReference = reference != null && !reference.isBlank();
     var settings = json.writeValueAsString(Map.of(
-        "referenceText", reference == null ? "" : reference, "gradingSystem", "HundredMark", "granularity", "Phoneme",
-        "phonemeAlphabet", "IPA", "enableMiscue", reference != null));
+        "referenceText", hasReference ? reference.strip() : "", "gradingSystem", "HundredMark", "granularity", "Phoneme",
+        "phonemeAlphabet", "IPA", "enableMiscue", hasReference));
     try (var speech = SpeechConfig.fromSubscription(key, region);
          var audio = AudioConfig.fromWavFileInput(wav.toString());
          var config = PronunciationAssessmentConfig.fromJson(settings)) {

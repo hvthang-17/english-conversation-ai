@@ -42,13 +42,20 @@ type TurnCoach = {
   vocabularyLevel: string
   levelMatchVi: string
   vocabularyTipVi: string
+  naturalExpression?: string
+  naturalNuanceVi?: string
+  similarExample?: string
 }
 
-function wordTier(word: PronunciationWord): 'good' | 'fair' | 'poor' {
-  if (word.errorCode === 'MISPRONUNCIATION' || word.errorCode === 'OMISSION' || (word.accuracy !== null && word.accuracy < 55)) {
+function normalizeTokens(text: string) {
+  return text.toLowerCase().match(/[a-z']+/g) ?? []
+}
+
+function wordTier(word: PronunciationWord, mismatched = false): 'good' | 'fair' | 'poor' {
+  if (mismatched || word.errorCode === 'MISPRONUNCIATION' || word.errorCode === 'OMISSION' || (word.accuracy !== null && word.accuracy < 65)) {
     return 'poor'
   }
-  if (word.errorCode === 'MONOTONE' || (word.accuracy !== null && word.accuracy < 78)) {
+  if (word.errorCode === 'MONOTONE' || (word.accuracy !== null && word.accuracy < 84)) {
     return 'fair'
   }
   return 'good'
@@ -60,10 +67,23 @@ function PronunciationDetails({ result, content, speech }: {
   speech: ReturnType<typeof useSpeech>
 }) {
   const words = result.words ?? []
-  const stressWords = words.filter(w => w.errorCode === 'MONOTONE').map(w => w.word)
-  const omittedWords = words.filter(w => w.errorCode === 'OMISSION').map(w => w.word)
-  const clarifyWords = words.filter(w => w.errorCode !== 'OMISSION' && wordTier(w) === 'poor').map(w => w.word)
-  const fairWords = words.filter(w => w.errorCode !== 'MONOTONE' && wordTier(w) === 'fair').map(w => w.word)
+  const expectedTokens = normalizeTokens(content)
+  const expectedSet = new Set(expectedTokens)
+  const recognizedNormalized = normalizeTokens(result.recognizedText ?? '').join(' ')
+  const contentNormalized = expectedTokens.join(' ')
+  const transcriptMismatch = Boolean(recognizedNormalized && contentNormalized && recognizedNormalized !== contentNormalized)
+
+  const tiers = words.map(w => {
+    const token = w.word.toLowerCase().replace(/[^a-z']/g, '')
+    const mismatched = Boolean(expectedSet.size > 0 && token && !expectedSet.has(token))
+    return { word: w, mismatched, tier: wordTier(w, mismatched) }
+  })
+
+  const stressWords = tiers.filter(t => t.word.errorCode === 'MONOTONE').map(t => t.word.word)
+  const omittedWords = tiers.filter(t => t.word.errorCode === 'OMISSION').map(t => t.word.word)
+  const mismatchedWords = tiers.filter(t => t.mismatched).map(t => t.word.word)
+  const clarifyWords = tiers.filter(t => !t.mismatched && t.word.errorCode !== 'OMISSION' && t.tier === 'poor').map(t => t.word.word)
+  const fairWords = tiers.filter(t => !t.mismatched && t.word.errorCode !== 'MONOTONE' && t.tier === 'fair').map(t => t.word.word)
 
   return <div className="coach-section">
     <div className="coach-section-title">
@@ -72,11 +92,17 @@ function PronunciationDetails({ result, content, speech }: {
         <Icon name="volume" size={20} />Nghe mẫu
       </button>
     </div>
-    {words.length ? <div className="pronunciation-word-chips" aria-label="Đánh giá phát âm từng từ">
-      {words.map((word, index) => {
-        const tier = wordTier(word)
+    {transcriptMismatch && result.recognizedText ? <p className="coach-muted">
+      <strong>Azure nghe thành:</strong> “<span lang="en">{result.recognizedText}</span>” (khác với câu bạn xác nhận — một số từ đã bị nhận nhầm do phát âm lệch).
+    </p> : null}
+    {tiers.length ? <div className="pronunciation-word-chips" aria-label="Đánh giá phát âm từng từ">
+      {tiers.map(({ word, mismatched, tier }, index) => {
         const ipa = word.phonemes?.map(p => p.expectedIpa).join('') ?? ''
-        const note = word.errorCode && wordNotes[word.errorCode] ? wordNotes[word.errorCode] : (tier === 'good' ? 'Phát âm tốt' : 'Cần đọc rõ hơn')
+        const note = mismatched
+          ? 'Phát âm lệch khiến hệ thống nghe nhầm sang từ khác'
+          : word.errorCode && wordNotes[word.errorCode]
+            ? wordNotes[word.errorCode]
+            : (tier === 'good' ? 'Phát âm tốt' : tier === 'fair' ? 'Cần đọc rõ hơn' : 'Cần luyện lại từ này')
         return <span key={index} className={`pronunciation-chip-col is-${tier}`} title={note}>
           <span lang="en" className="pronunciation-chip-word">{word.word}</span>
           {ipa ? <span lang="en" className="pronunciation-chip-ipa">/{ipa}/</span> : null}
@@ -84,11 +110,12 @@ function PronunciationDetails({ result, content, speech }: {
       })}
     </div> : null}
     <ul className="pronunciation-tips">
+      {mismatchedWords.length > 0 ? <li><strong>Nghe nhầm sang từ khác:</strong> <span lang="en">{mismatchedWords.join(', ')}</span> — âm phát ra bị lệch khỏi từ bạn định nói.</li> : null}
       {omittedWords.length > 0 ? <li><strong>Bị lướt / thiếu:</strong> <span lang="en">{omittedWords.join(', ')}</span> — hãy đọc đầy đủ từ này.</li> : null}
       {clarifyWords.length > 0 ? <li><strong>Chưa rõ:</strong> <span lang="en">{clarifyWords.join(', ')}</span> — bấm Nghe mẫu, tách rõ từng âm tiết rồi đọc lại.</li> : null}
-      {fairWords.length > 0 ? <li><strong>Âm cuối nhẹ:</strong> <span lang="en">{fairWords.join(', ')}</span> — chú ý bật rõ âm cuối.</li> : null}
+      {fairWords.length > 0 ? <li><strong>Âm cuối nhẹ / chưa nét:</strong> <span lang="en">{fairWords.join(', ')}</span> — chú ý bật rõ âm cuối.</li> : null}
       {stressWords.length > 0 ? <li><strong>Cần nhấn mạnh:</strong> <span lang="en">{stressWords.join(', ')}</span> (nói nhẹ các từ nối xung quanh).</li> : null}
-      {omittedWords.length === 0 && clarifyWords.length === 0 && fairWords.length === 0 && stressWords.length === 0
+      {mismatchedWords.length === 0 && omittedWords.length === 0 && clarifyWords.length === 0 && fairWords.length === 0 && stressWords.length === 0
         ? <li>Phát âm rõ ràng và ngữ điệu tự nhiên!</li> : null}
     </ul>
   </div>
@@ -106,11 +133,6 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired }: {
   const [retryResult, setRetryResult] = useState<Pronunciation | null>(null)
   const recorderRef = useRef<{ recorder: MediaRecorder; stream: MediaStream } | null>(null)
   const codec = recordingType()
-
-  useEffect(() => {
-    setRetryResult(null)
-    setError('')
-  }, [reference])
 
   async function toggleMic() {
     if (checking) return
@@ -266,7 +288,19 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
         <p>{coach.vocabularyTipVi}</p>
       </div>
 
-      <CoachPracticeMic sessionId={sessionId} reference={coach.correctedSentence} speech={speech} onSessionExpired={onSessionExpired} />
+      {coach.naturalExpression ? <div className="coach-section">
+        <div className="coach-section-title">
+          <strong>Cách nói tự nhiên hơn</strong>
+          <button type="button" className="coach-listen-btn" onClick={() => speech.play(`natural-${selectedLine.id}`, coach.naturalExpression ?? '', 0.9)}>
+            <Icon name="volume" size={20} />Nghe mẫu
+          </button>
+        </div>
+        <p className="coach-corrected" lang="en">{coach.naturalExpression}</p>
+        {coach.naturalNuanceVi ? <p className="coach-muted">{coach.naturalNuanceVi}</p> : null}
+        {coach.similarExample ? <p className="coach-muted"><strong>Ví dụ tương tự:</strong> <span lang="en">{coach.similarExample}</span></p> : null}
+      </div> : null}
+
+      <CoachPracticeMic key={coach.correctedSentence} sessionId={sessionId} reference={coach.correctedSentence} speech={speech} onSessionExpired={onSessionExpired} />
     </> : !loading ? <button type="button" className="button-primary" onClick={() => onAnalyze(selectedLine.id)}>
       <Icon name="lightbulb" size={20} />Phân tích câu này
     </button> : null}
@@ -559,9 +593,16 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
             {coachMap[line.id]?.answeredQuestion === false
               ? <span className="learner-mini-warn">⚠ Chưa trả lời đúng câu hỏi</span> : null}
             {line.pronunciation?.status === 'SUCCEEDED' && line.pronunciation.words?.length
-              ? <div className="learner-mini-chips">
-                  {line.pronunciation.words.map((w, i) => <span key={i} lang="en" className={`pronunciation-chip is-${wordTier(w)}`}>{w.word}</span>)}
-                </div> : null}
+              ? (() => {
+                  const expected = new Set(normalizeTokens(line.content))
+                  return <div className="learner-mini-chips">
+                    {line.pronunciation.words.map((w, i) => {
+                      const token = w.word.toLowerCase().replace(/[^a-z']/g, '')
+                      const mismatched = Boolean(expected.size > 0 && token && !expected.has(token))
+                      return <span key={i} lang="en" className={`pronunciation-chip is-${wordTier(w, mismatched)}`}>{w.word}</span>
+                    })}
+                  </div>
+                })() : null}
           </li>
         : <AssistantMessage key={line.id} id={line.id} sessionId={id} content={line.content} role={data.aiRole}
           index={assistantMessages.indexOf(line) + 1} listenFirst={listenFirst} capturing={capturing} speech={speech}>

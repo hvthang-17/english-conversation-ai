@@ -224,4 +224,32 @@ version=version+1 WHERE ai_request_id=?
   public java.util.List<Turn> turns(long session) {
     return db.rows("SELECT * FROM conversation_turns WHERE session_id=? ORDER BY turn_no", session).stream().map(row -> new Turn(row.number("id"), row.number("turn_no"), row.text("client_request_id"), row.text("kind"), row.text("status"), row.number("ai_request_id"))).toList();
   }
+
+  /** Summarizes prior recurring errors and learning goal for Personal AI Memory (no PII). */
+  public String learnerMemorySummary(long sessionId) {
+    var owner = db.find("SELECT user_id FROM practice_sessions WHERE id=?", sessionId);
+    if (owner.isEmpty()) return "";
+    long userId = owner.get().number("user_id");
+    var goal = db.find("SELECT learning_goal FROM learner_profiles WHERE user_id=?", userId)
+        .map(r -> r.text("learning_goal"))
+        .filter(g -> g != null && !g.isBlank())
+        .orElse("");
+    var errors = db.rows("""
+        SELECT fi.category, fi.rule_code, COUNT(*) AS cnt
+        FROM feedback_items fi
+        JOIN practice_sessions ps ON ps.id = fi.session_id
+        WHERE ps.user_id = ? AND ps.id <> ? AND fi.item_type = 'ERROR'
+        GROUP BY fi.category, fi.rule_code
+        ORDER BY cnt DESC
+        LIMIT 3
+        """, userId, sessionId).stream()
+        .map(r -> r.text("category") + "/" + r.text("rule_code"))
+        .toList();
+    if (goal.isBlank() && errors.isEmpty()) return "";
+    var parts = new java.util.ArrayList<String>();
+    if (!goal.isBlank()) parts.add("goal=" + goal.strip());
+    if (!errors.isEmpty()) parts.add("frequent prior errors=" + String.join(", ", errors)
+        + " (gently create natural opportunities to practice these without lecturing)");
+    return String.join("; ", parts);
+  }
 }

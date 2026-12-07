@@ -37,18 +37,24 @@ public class TurnCoachService {
                   "correctedSentenceIpa",
                   "vocabularyLevel",
                   "levelMatchVi",
-                  "vocabularyTipVi"),
+                  "vocabularyTipVi",
+                  "naturalExpression",
+                  "naturalNuanceVi",
+                  "similarExample"),
           "properties",
-              Map.of(
-                  "answeredQuestion", Map.of("type", "boolean"),
-                  "relevanceFeedbackVi", Map.of("type", "string"),
-                  "grammarOk", Map.of("type", "boolean"),
-                  "grammarFeedbackVi", Map.of("type", "string"),
-                  "correctedSentence", Map.of("type", "string"),
-                  "correctedSentenceIpa", Map.of("type", "string"),
-                  "vocabularyLevel", Map.of("type", "string"),
-                  "levelMatchVi", Map.of("type", "string"),
-                  "vocabularyTipVi", Map.of("type", "string")));
+              Map.ofEntries(
+                  Map.entry("answeredQuestion", Map.of("type", "boolean")),
+                  Map.entry("relevanceFeedbackVi", Map.of("type", "string")),
+                  Map.entry("grammarOk", Map.of("type", "boolean")),
+                  Map.entry("grammarFeedbackVi", Map.of("type", "string")),
+                  Map.entry("correctedSentence", Map.of("type", "string")),
+                  Map.entry("correctedSentenceIpa", Map.of("type", "string")),
+                  Map.entry("vocabularyLevel", Map.of("type", "string")),
+                  Map.entry("levelMatchVi", Map.of("type", "string")),
+                  Map.entry("vocabularyTipVi", Map.of("type", "string")),
+                  Map.entry("naturalExpression", Map.of("type", "string")),
+                  Map.entry("naturalNuanceVi", Map.of("type", "string")),
+                  Map.entry("similarExample", Map.of("type", "string"))));
 
   private final PracticeRepository practices;
   private final TextProvider provider;
@@ -105,6 +111,9 @@ public class TurnCoachService {
             - vocabularyLevel: short CEFR estimate of the words used, e.g. "A1", "A2", "B1", "B2".
             - levelMatchVi: concise Vietnamese note stating whether the grammar & vocabulary fit target level %s.
             - vocabularyTipVi: 1-2 short Vietnamese tips suggesting better/level-appropriate words or phrases.
+            - naturalExpression: a more natural, everyday native-like English expression conveying the same idea.
+            - naturalNuanceVi: concise Vietnamese explanation of how naturalExpression differs in tone or nuance.
+            - similarExample: one short similar English sentence using the same grammar/expression pattern.
             Respond with valid JSON only.
             """
                 .formatted(
@@ -139,7 +148,10 @@ public class TurnCoachService {
           text(node.path("correctedSentenceIpa"), ""),
           text(node.path("vocabularyLevel"), session.selectedLevel()),
           text(node.path("levelMatchVi"), "Phù hợp trình độ " + session.selectedLevel() + "."),
-          text(node.path("vocabularyTipVi"), "Tiếp tục giữ cách diễn đạt tự nhiên như vậy."));
+          text(node.path("vocabularyTipVi"), "Tiếp tục giữ cách diễn đạt tự nhiên như vậy."),
+          text(node.path("naturalExpression"), text(node.path("correctedSentence"), target.content())),
+          text(node.path("naturalNuanceVi"), "Cách diễn đạt tự nhiên và gần gũi hơn trong giao tiếp hàng ngày."),
+          text(node.path("similarExample"), ""));
     } catch (Exception e) {
       throw new ApiException(502, "COACH_INVALID_OUTPUT", "Chưa đọc được phản hồi phân tích câu.");
     }

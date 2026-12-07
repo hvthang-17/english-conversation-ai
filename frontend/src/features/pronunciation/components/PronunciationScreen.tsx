@@ -21,6 +21,43 @@ const api = 'pronunciation'
 const inProgress = (status: string) => status === 'PENDING' || status === 'RUNNING'
 const modeName = (mode: Drill['mode']) => mode === 'SHADOWING' ? 'Nói đuổi' : 'Đọc theo mẫu'
 
+const ipaArticulationTips: Record<string, string> = {
+  θ: '/θ/ (th vô thanh): Đặt nhẹ đầu lưỡi giữa hai hàm răng và đẩy hơi ra, không rung cổ họng (vd: think, thank).',
+  ð: '/ð/ (th hữu thanh): Đặt đầu lưỡi giữa hai hàm răng giống /θ/ nhưng làm rung dây thanh (vd: this, that).',
+  ʃ: '/ʃ/ (sh): Chu nhẹ môi ra trước, nâng mặt lưỡi gần vòm miệng và đẩy hơi dài (vd: she, shop).',
+  ʒ: '/ʒ/: Khẩu hình giống /ʃ/ nhưng rung cổ họng (vd: television, usual).',
+  tʃ: '/tʃ/ (ch): Chặn hơi bằng đầu lưỡi sau lợi trên rồi bật nhanh qua khẩu hình chu môi (vd: check, chair).',
+  dʒ: '/dʒ/ (j): Khẩu hình giống /tʃ/ nhưng bật âm có rung cổ họng (vd: job, orange).',
+  r: '/r/: Cuộn nhẹ đầu lưỡi lên phía sau lợi nhưng không chạm vòm miệng, hơi tròn môi (vd: red, right).',
+  ɹ: '/r/: Cuộn nhẹ đầu lưỡi lên phía sau lợi nhưng không chạm vòm miệng, hơi tròn môi (vd: red, right).',
+  l: '/l/: Chạm đầu lưỡi chắc vào phần lợi ngay sau răng cửa trên, để hơi thoát hai bên lưỡi (vd: like, feel).',
+  æ: '/æ/: Hạ thấp hàm dưới, mở rộng miệng theo chiều ngang như vừa nói /a/ vừa pha /e/ (vd: cat, bad).',
+  ɪ: '/ɪ/: Môi thả lỏng, đọc ngắn và dứt khoát hơn âm "i" tiếng Việt (vd: sit, ship).',
+  v: '/v/: Răng cửa trên chạm nhẹ lên môi dưới và rung cổ họng đẩy hơi ra (vd: very, five).',
+  w: '/w/: Tròn môi nhỏ như chuẩn bị huýt sáo rồi mở nhanh ra âm sau (vd: water, we).',
+  ŋ: '/ŋ/ (ng): Nâng cuống lưỡi chạm ngạc mềm, đẩy âm vang qua mũi, không bật /g/ ở cuối (vd: sing, morning).',
+  z: '/z/: Đầu lưỡi gần lợi trên như /s/ nhưng giữ cổ họng rung liên tục (vd: zoo, is).',
+}
+
+function articulationHintsFor(words: Word[]) {
+  const seen = new Set<string>()
+  const hints: string[] = []
+  for (const w of words) {
+    if (w.errorCode !== 'MISPRONUNCIATION' && w.errorCode !== 'OMISSION' && (w.accuracy === null || w.accuracy >= 65)) continue
+    for (const p of w.phonemes) {
+      if (p.accuracy !== null && p.accuracy >= 65) continue
+      const key = p.expectedIpa.replace(/[ˈˌː/]/g, '')
+      const tip = ipaArticulationTips[key]
+      if (tip && !seen.has(tip)) {
+        seen.add(tip)
+        hints.push(tip)
+        if (hints.length >= 3) return hints
+      }
+    }
+  }
+  return hints
+}
+
 function statusText(status: string, error: string | null) {
   if (status === 'PENDING' && error === 'AZURE_QUOTA') return 'Dịch vụ đang bận, sẽ tự thử lại một lần.'
   if (status === 'PENDING') return 'Đang chờ chấm.'
@@ -120,6 +157,7 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
         }} /> : null}
 
       {attemptId !== undefined ? <AttemptResult key={attemptId} id={attemptId}
+        previousAttempts={history?.attempts ?? []}
         onSessionExpired={() => expired.current()} onFinished={refresh}
         speech={speech} canPlay={mic.phase === 'idle'} onPlay={() => preview.current?.pause()} /> : null}
     </div>{!lessonId && <section className="pronunciation-history" aria-labelledby="pronunciation-history-title">
@@ -259,8 +297,8 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
   </section>
 }
 
-function AttemptResult({ id, onSessionExpired, onFinished, speech, canPlay, onPlay }: {
-  id: number; onSessionExpired: () => void; onFinished: () => void
+function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, speech, canPlay, onPlay }: {
+  id: number; previousAttempts: Attempt[]; onSessionExpired: () => void; onFinished: () => void
   speech: ReturnType<typeof useSpeech>; canPlay: boolean; onPlay: () => void
 }) {
   const [attempt, setAttempt] = useState<Attempt | null>(null)
@@ -304,6 +342,14 @@ function AttemptResult({ id, onSessionExpired, onFinished, speech, canPlay, onPl
       <div className="pronunciation-result-text"><h3>Câu mẫu</h3><p lang="en-US">{attempt.referenceText}</p></div>
       {attempt.recognizedText ? <div className="pronunciation-result-text"><h3>Lời nhận dạng</h3><p lang="en-US">{attempt.recognizedText}</p></div> : null}
       {attempt.status === 'SUCCEEDED' ? <>
+        {(() => {
+          const prev = previousAttempts.find(a => a.id !== attempt.id && a.drillId === attempt.drillId && a.status === 'SUCCEEDED' && a.overall !== null)
+          if (!prev || prev.overall === null || attempt.overall === null) return null
+          const delta = Math.round((attempt.overall - prev.overall) * 10) / 10
+          return <p className="notice" role="status">
+            <strong>So sánh với lần trước:</strong> {prev.overall} → {attempt.overall}/100 ({delta >= 0 ? `+${delta}` : delta} điểm)
+          </p>
+        })()}
         {attempt.words.length ? <>
           <p className="pronunciation-help">Bấm vào từng từ để nghe phát âm chuẩn. Màu sắc: Xanh (tốt), Vàng (cần nhấn mạnh/chỉnh nhẹ), Đỏ (cần đọc rõ lại).</p>
           <div className="pronunciation-word-chips" aria-label="Đánh giá phát âm từng từ">
@@ -325,6 +371,7 @@ function AttemptResult({ id, onSessionExpired, onFinished, speech, canPlay, onPl
             {attempt.words.some(w => w.errorCode === 'MONOTONE') ? <li><strong>Cần nhấn mạnh:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode === 'MONOTONE').map(w => w.word).join(', ')}</span> (nói nhẹ các từ nối xung quanh).</li> : null}
             {!attempt.words.some(w => w.errorCode === 'OMISSION' || w.errorCode === 'MISPRONUNCIATION' || w.errorCode === 'MONOTONE' || (w.accuracy !== null && w.accuracy < 78))
               ? <li>Phát âm rõ ràng và ngữ điệu tự nhiên!</li> : null}
+            {articulationHintsFor(attempt.words).map((hint, idx) => <li key={`ipa-${idx}`}><strong>Khẩu hình gợi ý:</strong> {hint}</li>)}
           </ul>
         </> : null}
         {speech.playing?.startsWith('word-') ? <button type="button" onClick={speech.stop}>Dừng nghe từ</button> : null}

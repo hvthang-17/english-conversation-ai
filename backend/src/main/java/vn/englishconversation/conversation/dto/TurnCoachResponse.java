@@ -10,4 +10,7 @@ public record TurnCoachResponse(
     String correctedSentenceIpa,
     String vocabularyLevel,
     String levelMatchVi,
-    String vocabularyTipVi) {}
+    String vocabularyTipVi,
+    String naturalExpression,
+    String naturalNuanceVi,
+    String similarExample) {}

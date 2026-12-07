@@ -106,12 +106,147 @@ def tokenize_words(text: str) -> list[str]:
     return re.findall(r"[A-Za-z']+", text or "")
 
 
+# Map IPA variants (eng_to_ipa vs wav2vec2-xls-r-300m-phoneme) to canonical symbols
+IPA_CHAR_MAP = {
+    "ɡ": "g",
+    "ɹ": "r",
+    "ɾ": "t",
+    "ʔ": "t",
+    "ɫ": "l",
+    "ʍ": "w",
+    "ʝ": "j",
+    "ɒ": "ɑ",
+    "ɜ": "ə",
+    "ʌ": "ə",
+}
+
+# Phoneme similarity groups: phonemes in the same group get partial credit (0.75)
+PHONEME_GROUPS = [
+    {"i", "ɪ", "y"},
+    {"u", "ʊ"},
+    {"e", "ɛ", "æ"},
+    {"ɑ", "ɔ", "o", "a"},
+    {"ə", "ɜ", "ʌ"},
+    {"t", "d", "ɾ"},
+    {"p", "b"},
+    {"k", "g"},
+    {"f", "v"},
+    {"θ", "ð", "s", "z"},
+    {"ʃ", "ʒ"},
+    {"n", "ŋ", "m"},
+]
+
+_GROUP_LOOKUP: dict[str, int] = {}
+for _gid, _grp in enumerate(PHONEME_GROUPS):
+    for _ch in _grp:
+        _GROUP_LOOKUP[_ch] = _gid
+
+
+def normalize_ipa_chars(raw_ipa: str) -> list[str]:
+    cleaned = (
+        raw_ipa.replace("*", "")
+        .replace("ˈ", "")
+        .replace("ˌ", "")
+        .replace("ː", "")
+        .replace("ʰ", "")
+        .replace("ʲ", "")
+        .replace("ʷ", "")
+        .replace("͡", "")
+        .replace("ɚ", "ər")
+        .replace("ɝ", "ər")
+    )
+    out: list[str] = []
+    for ch in cleaned:
+        if ch.isspace():
+            continue
+        out.append(IPA_CHAR_MAP.get(ch, ch))
+    return out
+
+
 def word_to_ipa_chars(word: str) -> list[str]:
-    raw_ipa = ipa.convert(word.lower()).replace("*", "").replace("ˈ", "").replace("ˌ", "").strip()
-    chars = [c for c in raw_ipa if not c.isspace()]
+    raw_ipa = ipa.convert(word.lower()).strip()
+    chars = normalize_ipa_chars(raw_ipa)
     if not chars:
         chars = list(word.lower())
     return chars
+
+
+def phoneme_similarity(a: str, b: str) -> float:
+    if a == b:
+        return 1.0
+    ga = _GROUP_LOOKUP.get(a)
+    gb = _GROUP_LOOKUP.get(b)
+    if ga is not None and ga == gb:
+        return 0.75
+    return 0.0
+
+
+def align_phonemes(expected: list[str], actual: list[str]) -> list[float]:
+    """Needleman-Wunsch alignment returning a [0..1] match score per expected phoneme."""
+    n, m = len(expected), len(actual)
+    if n == 0:
+        return []
+    if m == 0:
+        return [0.0] * n
+
+    gap = -0.35
+    dp = [[0.0] * (m + 1) for _ in range(n + 1)]
+    back = [[0] * (m + 1) for _ in range(n + 1)]  # 1: diag, 2: up (del expected), 3: left (ins actual)
+
+    for i in range(1, n + 1):
+        dp[i][0] = i * gap
+        back[i][0] = 2
+    for j in range(1, m + 1):
+        dp[0][j] = j * gap
+        back[0][j] = 3
+
+    for i in range(1, n + 1):
+        ei = expected[i - 1]
+        for j in range(1, m + 1):
+            sim = phoneme_similarity(ei, actual[j - 1])
+            sub_score = 1.0 if sim == 1.0 else (0.55 if sim > 0.0 else -0.6)
+            diag = dp[i - 1][j - 1] + sub_score
+            up = dp[i - 1][j] + gap
+            left = dp[i][j - 1] + gap
+            if diag >= up and diag >= left:
+                dp[i][j] = diag
+                back[i][j] = 1
+            elif up >= left:
+                dp[i][j] = up
+                back[i][j] = 2
+            else:
+                dp[i][j] = left
+                back[i][j] = 3
+
+    scores = [0.0] * n
+    i, j = n, m
+    while i > 0 or j > 0:
+        move = back[i][j]
+        if move == 1 and i > 0 and j > 0:
+            scores[i - 1] = phoneme_similarity(expected[i - 1], actual[j - 1])
+            i -= 1
+            j -= 1
+        elif move == 2 and i > 0:
+            scores[i - 1] = 0.0
+            i -= 1
+        else:
+            j -= 1
+    return scores
+
+
+def match_transcript_words(ref_words: list[str], transcript: str) -> set[int]:
+    """Return indices of ref_words that were clearly recognized in ASR transcript."""
+    hyp_words = [w.lower() for w in tokenize_words(transcript)]
+    if not hyp_words:
+        return set()
+    ref_lower = [w.lower() for w in ref_words]
+    matcher = SequenceMatcher(None, ref_lower, hyp_words, autojunk=False)
+    matched: set[int] = set()
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            for idx in range(i1, i2):
+                matched.add(idx)
+    return matched
 
 
 def recognize_phonemes(audio: np.ndarray) -> str:
@@ -126,7 +261,7 @@ def recognize_phonemes(audio: np.ndarray) -> str:
 
 def compute_fluency_and_stress(audio: np.ndarray, words: list[str]) -> tuple[float, list[float]]:
     if len(audio) < TARGET_SR * 0.2 or not words:
-        return 60.0, [0.5] * len(words)
+        return 60.0, [1.0] * len(words)
 
     frame_len = int(0.025 * TARGET_SR)
     hop = int(0.010 * TARGET_SR)
@@ -135,14 +270,20 @@ def compute_fluency_and_stress(audio: np.ndarray, words: list[str]) -> tuple[flo
         chunk = audio[start:start + frame_len]
         rms_frames.append(float(np.sqrt(np.mean(chunk * chunk) + 1e-12)))
     rms = np.array(rms_frames, dtype=np.float32)
+    if len(rms) == 0:
+        return 60.0, [1.0] * len(words)
 
-    threshold = max(0.02, float(np.percentile(rms, 30)) * 1.5)
-    speech_ratio = float(np.mean(rms > threshold))
-    fluency = min(98.0, max(45.0, 55.0 + speech_ratio * 45.0))
+    # Trim leading/trailing silence before computing speech ratio & per-word energy
+    silence_gate = max(0.015, float(np.max(rms)) * 0.08)
+    active_idx = np.where(rms > silence_gate)[0]
+    active_rms = rms[active_idx[0]:active_idx[-1] + 1] if len(active_idx) > 0 else rms
 
-    # Split active energy across words proportionally
+    threshold = max(0.015, float(np.max(active_rms)) * 0.12)
+    speech_ratio = float(np.mean(active_rms > threshold))
+    fluency = min(98.0, max(50.0, 58.0 + speech_ratio * 42.0))
+
     n = len(words)
-    segments = np.array_split(rms, n)
+    segments = np.array_split(active_rms, n)
     word_energies = [float(np.mean(seg)) if len(seg) else 0.0 for seg in segments]
     mean_energy = float(np.mean(word_energies)) + 1e-6
     rel_energies = [e / mean_energy for e in word_energies]
@@ -173,18 +314,19 @@ async def assess(
         return {"recognizedText": "", "words": []}
 
     recognized_ipa = recognize_phonemes(audio)
-    rec_chars = [c for c in recognized_ipa if not c.isspace()]
+    rec_chars = normalize_ipa_chars(recognized_ipa)
     if not rec_chars:
         return {"recognizedText": "", "words": []}
 
+    transcribed = transcribe_with_groq(raw)
     ref_words = tokenize_words(reference)
-    if not ref_words:
-        transcribed = transcribe_with_groq(raw)
-        if transcribed:
-            reference = transcribed
-            ref_words = tokenize_words(reference)
+    if not ref_words and transcribed:
+        reference = transcribed
+        ref_words = tokenize_words(reference)
     if not ref_words:
         return {"recognizedText": recognized_ipa, "words": []}
+
+    asr_matched = match_transcript_words(ref_words, transcribed) if transcribed else set()
 
     expected_per_word = [word_to_ipa_chars(w) for w in ref_words]
     flat_expected: list[str] = []
@@ -194,12 +336,7 @@ async def assess(
         flat_expected.extend(chars)
         word_spans.append((start, len(flat_expected)))
 
-    matcher = SequenceMatcher(None, flat_expected, rec_chars, autojunk=False)
-    matched_indices = set()
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            for idx in range(i1, i2):
-                matched_indices.add(idx)
+    phoneme_scores = align_phonemes(flat_expected, rec_chars)
 
     fluency_score, rel_energies = compute_fluency_and_stress(audio, ref_words)
     total_ms = int(duration_sec * 1000)
@@ -212,19 +349,27 @@ async def assess(
     for idx, word in enumerate(ref_words):
         start_i, end_i = word_spans[idx]
         expected_chars = expected_per_word[idx]
-        hits = sum(1 for pos in range(start_i, end_i) if pos in matched_indices)
-        ratio = hits / max(1, len(expected_chars))
-        # Scale ratio to realistic 0-100 pronunciation accuracy
+        w_scores = phoneme_scores[start_i:end_i]
+        ratio = sum(w_scores) / max(1, len(expected_chars))
+
+        # If Whisper ASR clearly recognized this word, protect against strict IPA symbol drift
+        in_asr = idx in asr_matched
+        if in_asr:
+            if len(expected_chars) <= 2:
+                ratio = max(ratio, 0.78)
+            elif ratio >= 0.25:
+                ratio = max(ratio, 0.72)
+
         acc = round(min(100.0, max(15.0, ratio * 100.0)), 2)
 
         is_function = word.lower() in FUNCTION_WORDS
         rel_e = rel_energies[idx] if idx < len(rel_energies) else 1.0
 
-        if acc < 35.0:
+        if acc < 30.0 and not in_asr:
             error_type = "Omission"
-        elif acc < 68.0:
+        elif acc < 55.0:
             error_type = "Mispronunciation"
-        elif not is_function and rel_e < 0.65 and len(ref_words) >= 3:
+        elif not is_function and rel_e < 0.45 and len(ref_words) >= 3:
             # Content word spoken too weakly -> needs stress
             error_type = "MONOTONE"
         else:
@@ -237,10 +382,12 @@ async def assess(
         word_acc_list.append(acc)
         phonemes = []
         for p_idx, ch in enumerate(expected_chars):
-            p_hit = (start_i + p_idx) in matched_indices
+            p_sim = w_scores[p_idx] if p_idx < len(w_scores) else 0.0
+            if in_asr and p_sim == 0.0:
+                p_sim = 0.65
             phonemes.append({
                 "expectedIpa": ch,
-                "accuracy": 92.0 if p_hit else 45.0,
+                "accuracy": round(max(45.0, p_sim * 95.0), 1),
                 "offsetMs": idx * step_ms,
                 "endMs": (idx + 1) * step_ms,
             })
