@@ -54,17 +54,31 @@ public class LocalPronunciationProvider implements PronunciationProvider {
   }
 
   @Override
+  public String providerName() { return "LOCAL"; }
+
+  @Override
+  public String assessmentVersion(boolean scripted) {
+    return "local-en-us-phoneme-v1";
+  }
+
+  @Override
   public boolean available() {
     return enabled && !endpoint.toString().isBlank();
   }
 
   @Override
+  public boolean supportsUnscripted() {
+    return false;
+  }
+
+  @Override
   public Assessment assess(Path wav, String reference, String locale) {
     if (!available()) throw new Failure("AZURE_UNAVAILABLE", false, false);
+    if (reference == null || reference.isBlank()) return null;
     try {
       byte[] audioBytes = Files.readAllBytes(wav);
       String boundary = "----LocalPronBoundary" + UUID.randomUUID().toString().replace("-", "");
-      byte[] body = buildMultipart(boundary, audioBytes, reference == null ? "" : reference, locale == null ? "en-US" : locale);
+      byte[] body = buildMultipart(boundary, audioBytes, reference, locale == null ? "en-US" : locale);
       var request =
           HttpRequest.newBuilder(endpoint)
               .timeout(Duration.ofSeconds(timeoutSeconds))
@@ -94,7 +108,6 @@ public class LocalPronunciationProvider implements PronunciationProvider {
     var wordsNode = root.path("words");
     if (!wordsNode.isArray() || wordsNode.isEmpty()) return null;
     String recognizedText = root.path("recognizedText").asString("").strip();
-    if (recognizedText.isBlank()) return null;
 
     var words = new ArrayList<Word>();
     for (var w : wordsNode) {

@@ -39,13 +39,15 @@ public class PronunciationWorker {
   @Scheduled(fixedDelayString = "${app.pronunciation.poll-ms:2000}")
   public void assessPending() {
     if (!service.scoringAvailable()) return;
+    int processed = 0;
     for (var candidate : store.candidates()) {
       long user = candidate.userId();
       var job = tx.execute(transaction -> store.lockActiveUser(user)
-          ? store.claim(candidate.id(), user, service::reserveProviderCall).orElse(null) : null);
+          ? store.claim(candidate.id(), user, provider.providerName(), provider.assessmentVersion(true),
+              provider.assessmentVersion(false), provider.supportsUnscripted(), service::reserveProviderCall).orElse(null) : null);
       if (job != null) {
         assess(job);
-        return;
+        if (++processed == 4) return;
       }
     }
   }
@@ -90,6 +92,11 @@ public class PronunciationWorker {
   public void cleanup() {
     for (var row : store.cleanupCandidates()) {
       cleanupAttempt(row.id(), row.userId());
+    }
+    for (var row : store.expiredCoachReadings()) {
+      tx.executeWithoutResult(ignored -> {
+        if (store.lockUser(row.userId())) store.expireCoachReading(row.userId(), row.id());
+      });
     }
     store.pruneTechnicalAttempts();
     audio.removeOrphans(Instant.now().minus(1, ChronoUnit.HOURS), store::hasAudio);

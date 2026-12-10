@@ -61,7 +61,7 @@ function articulationHintsFor(words: Word[]) {
 function statusText(status: string, error: string | null) {
   if (status === 'PENDING' && error === 'AZURE_QUOTA') return 'Dịch vụ đang bận, sẽ tự thử lại một lần.'
   if (status === 'PENDING') return 'Đang chờ chấm.'
-  if (status === 'RUNNING') return 'Azure đang chấm bản ghi.'
+  if (status === 'RUNNING') return 'Dịch vụ đang chấm bản ghi.'
   if (status === 'SUCCEEDED') return 'Đã chấm.'
   if (status === 'INSUFFICIENT_EVIDENCE') return 'Chưa đủ tiếng nói để chấm. Hãy thu lại ở nơi yên tĩnh.'
   if (status === 'UNKNOWN') return 'Chưa xác định được kết quả. Bạn có thể thu một bản mới.'
@@ -286,7 +286,7 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
         <p>Nghe lại bản ghi của bạn</p>
         <audio ref={preview} controls preload="metadata" src={mic.recording.url} onPlay={speech.stop} />
         {tooLong ? <p role="alert">Bản ghi dài hơn 30 giây. Hãy thu lại một đoạn ngắn hơn để gửi chấm.</p> : null}
-        <p>Khi bấm gửi, bản ghi được chuyển đến hệ thống chấm phát âm để phân tích. Tệp tạm được dọn sau khi xử lý, với hạn lưu 1 giờ.</p>
+        <p>Khi bấm gửi, bản ghi được chuyển đến hệ thống chấm phát âm để phân tích, có thể qua Microsoft Azure hoặc dịch vụ chấm phát âm local tùy cấu hình. Tệp tạm được dọn sau khi xử lý, với hạn lưu 1 giờ.</p>
         <button className="button-primary" type="button" disabled={!scoringAvailable || posting || tooLong} onClick={() => void submit()}>
           {posting ? 'Đang gửi…' : error ? 'Gửi lại bản này' : 'Gửi chấm'}
         </button>

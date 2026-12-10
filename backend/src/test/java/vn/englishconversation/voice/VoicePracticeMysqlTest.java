@@ -18,6 +18,26 @@ class VoicePracticeMysqlTest extends FullSystemMysqlFixture {
 
   @Test
   @EnabledIfEnvironmentVariable(named = "G6_AZURE_FIXTURE", matches = "true")
+  void unavailableUnscriptedCapabilitySkipsAssessmentWithoutConsumingQuota() {
+    org.mockito.Mockito.when(pronunciationProvider.available()).thenReturn(true);
+    org.mockito.Mockito.when(pronunciationProvider.providerName()).thenReturn("LOCAL");
+    org.mockito.Mockito.when(pronunciationProvider.supportsUnscripted()).thenReturn(false);
+    assertTrue(pronunciation.scoringAvailable());
+    var owner = owner();
+    var practice = service.create(owner, voicePractice());
+    assertFalse(practice.pronunciationAvailable());
+    long session = Long.parseLong(practice.id());
+    var draft = service.uploadVoice(owner, session, "local-without-asr",
+        WaveAudio.read(wave(16000, 900, 1)), false);
+    var confirmed = service.confirmVoice(owner, session, Long.parseLong(draft.id()), "Tea, please.", true);
+    assertEquals(1, confirmed.learnerTurns());
+    assertEquals("ASSESSMENT_DISABLED", confirmed.messages().get(1).pronunciation().errorCode());
+    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM ai_requests WHERE session_id=? AND task_type='PRONUNCIATION'",
+        Integer.class, session));
+  }
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "G6_AZURE_FIXTURE", matches = "true")
   void queuesOriginalVoiceOnlyAfterConfirmation() throws Exception {
     org.mockito.Mockito.when(pronunciationProvider.available()).thenReturn(true);
     org.mockito.Mockito.when(pronunciationProvider.assess(
@@ -186,6 +206,30 @@ class VoicePracticeMysqlTest extends FullSystemMysqlFixture {
     assertEquals(409, assertThrows(ApiException.class, () -> service.confirmVoice(owner, id, audioId, "An edit too late.")).status);
     assertNull(service.getVoice(owner, id, audioId).transcript());
     assertEquals("AUDIO", jdbc.queryForObject("SELECT input_type FROM messages WHERE audio_submission_id=?", String.class, audioId));
+  }
+
+  @Test
+  void voiceUnavailableKeepsDraftAndRequiresAnExplicitRetry() {
+    var owner = owner();
+    long id = Long.parseLong(service.create(owner, voicePractice()).id());
+    WaveAudio wave = WaveAudio.read(wave(160, 47, 1));
+    provider.transcriptionUnavailable = true;
+    int before = provider.calls.get();
+
+    var failed = service.uploadVoice(owner, id, "voice-outage-id", wave, false);
+    assertEquals("FAILED", failed.status());
+    assertEquals("PROVIDER_UNAVAILABLE", failed.errorCode());
+    assertTrue(failed.unknown());
+    assertTrue(failed.retryable());
+    assertEquals(failed, service.uploadVoice(owner, id, "voice-outage-id", wave, false));
+    assertEquals(before + 1, provider.calls.get());
+    assertEquals(0, service.get(owner, id).learnerTurns());
+
+    provider.transcriptionUnavailable = false;
+    var ready = service.uploadVoice(owner, id, "voice-outage-id", wave, true);
+    assertEquals(failed.id(), ready.id());
+    assertEquals("READY", ready.status());
+    assertEquals(before + 2, provider.calls.get());
   }
 
   @Test

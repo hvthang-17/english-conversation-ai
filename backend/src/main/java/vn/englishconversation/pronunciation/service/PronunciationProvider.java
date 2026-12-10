@@ -6,6 +6,14 @@ import vn.englishconversation.pronunciation.dto.PronunciationData.Assessment;
 public interface PronunciationProvider {
   boolean available();
 
+  default String providerName() { return "AZURE_SPEECH"; }
+
+  default boolean supportsUnscripted() { return available(); }
+
+  default String assessmentVersion(boolean scripted) {
+    return scripted ? "azure-en-us-ipa-short-v1" : "azure-en-us-unscripted-v1";
+  }
+
   Assessment assess(Path wav, String reference, String locale);
 
   final class Failure extends RuntimeException {

@@ -51,6 +51,10 @@ public class PronunciationService {
     return provider.available() && fingerprintKey.length >= 32 && dailyLimit > 0 && providerDailyLimit > 0;
   }
 
+  public boolean conversationScoringAvailable() {
+    return scoringAvailable() && provider.supportsUnscripted();
+  }
+
   public Attempt submit(long user, long drillId, String key, MultipartFile file) {
     if (key == null || !key.matches("[a-zA-Z0-9_-]{16,64}"))
       throw new ApiException(400, "INVALID_REQUEST_ID", "Mã lần gửi không hợp lệ.");
@@ -90,7 +94,7 @@ public class PronunciationService {
           if (status == STATUS_ROLLED_BACK) audio.remove(fileKey);
         }
       });
-      return get(user, store.stage(user, drill, key, fingerprint, fileKey));
+      return get(user, store.stage(user, drill, key, fingerprint, fileKey, provider.providerName(), provider.assessmentVersion(true)));
     });
   }
 
@@ -122,7 +126,20 @@ public class PronunciationService {
   }
 
   public boolean reserveProviderCall() {
+    // Keep the existing shared quota bucket when switching pronunciation providers.
     return store.reserveDaily(hash("pronunciation:azure:global"), providerDailyLimit);
+  }
+
+  public void expireCoachReading(long user, long request) { store.expireCoachReading(user, request); }
+
+  /** Caller giữ khóa tài khoản trong transaction đặt chỗ; không gọi provider tại đây. */
+  public void reserveCoachCall(long user) {
+    if (!scoringAvailable())
+      throw new ApiException(503, "PRONUNCIATION_DISABLED", "Chấm phát âm chưa khả dụng.");
+    if (store.busy(user))
+      throw new ApiException(409, "PRONUNCIATION_BUSY", "Một bản ghi đang được chấm.");
+    if (!store.reserveDaily(hash("pronunciation:user:" + user), dailyLimit) || !reserveProviderCall())
+      throw new ApiException(429, "PRONUNCIATION_QUOTA", "Đã dùng hết lượt chấm hôm nay.");
   }
 
   private String fingerprint(long user, long drill, String digest) {

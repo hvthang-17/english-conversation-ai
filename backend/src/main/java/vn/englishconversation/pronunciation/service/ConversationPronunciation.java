@@ -32,10 +32,12 @@ public class ConversationPronunciation {
   private final ObjectMapper json;
   private final TransactionTemplate tx;
   private final PronunciationRepository repository;
+  private final PronunciationProvider provider;
   private final boolean enabled;
 
   public ConversationPronunciation(ConversationPronunciationRepository persistence, PronunciationService scoring, PronunciationAudio files,
       VoiceStorage voice, ObjectMapper json, TransactionTemplate tx, PronunciationRepository repository,
+      PronunciationProvider provider,
       @Value("${app.pronunciation.conversation-enabled:false}") boolean enabled) {
     this.persistence = persistence;
     this.scoring = scoring;
@@ -44,11 +46,12 @@ public class ConversationPronunciation {
     this.json = json;
     this.tx = tx;
     this.repository = repository;
+    this.provider = provider;
     this.enabled = enabled;
   }
 
   public boolean available() {
-    return enabled && scoring.scoringAvailable();
+    return enabled && scoring.conversationScoringAvailable();
   }
 
   public void schedule(long session, long audioId, boolean requested) {
@@ -109,8 +112,9 @@ public class ConversationPronunciation {
       }
     });
     String operation = "voice:" + audioId;
-    long request = persistence.createRequest(user, session, operation, raw.requestFingerprint());
-    persistence.createAttempt(user, request, operation, key, audioId);
+    String version = provider.assessmentVersion(false);
+    long request = persistence.createRequest(user, session, operation, raw.requestFingerprint(), version);
+    persistence.createAttempt(user, request, operation, key, audioId, provider.providerName(), version);
     setPreparation(audioId, "PREPARED", null);
   }
 

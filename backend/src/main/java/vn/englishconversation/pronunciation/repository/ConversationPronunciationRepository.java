@@ -52,20 +52,20 @@ public class ConversationPronunciationRepository {
         """, audio, session).map(row -> new RawAudio(row.text("storage_key"), row.number("duration_ms"), row.flag("expired"), row.text("request_fingerprint")));
   }
 
-  public long createRequest(long owner,long session,String operation,String fingerprint) {
+  public long createRequest(long owner,long session,String operation,String fingerprint,String version) {
     return db.insert("""
         INSERT INTO ai_requests(user_id,session_id,task_type,operation_key,request_fingerprint,prompt_version,created_at)
-        VALUES (?,?,'PRONUNCIATION',?,?,'azure-en-us-unscripted-v1',UTC_TIMESTAMP(6))
-        """, owner, session, operation, fingerprint);
+        VALUES (?,?,'PRONUNCIATION',?,?,?,UTC_TIMESTAMP(6))
+        """, owner, session, operation, fingerprint, version);
   }
 
-  public long createAttempt(long owner,long request,String operation,String key,long audio) {
+  public long createAttempt(long owner,long request,String operation,String key,long audio,String provider,String version) {
     return db.insert("""
         INSERT INTO pronunciation_attempts(user_id,ai_request_id,client_request_id,mode,status,
           provider,locale,assessment_version,audio_submission_id,audio_storage_key,audio_expires_at,created_at)
-        SELECT ?,?,?,'UNSCRIPTED','PENDING','AZURE_SPEECH','en-US','azure-en-us-unscripted-v1',id,?,
+        SELECT ?,?,?,'UNSCRIPTED','PENDING',?,'en-US',?,id,?,
           expires_at,UTC_TIMESTAMP(6) FROM audio_submissions WHERE id=?
-        """, owner, request, operation, key, audio);
+        """, owner, request, operation, provider, version, key, audio);
   }
 
   public void setPreparation(String status,String reason,long audio) {

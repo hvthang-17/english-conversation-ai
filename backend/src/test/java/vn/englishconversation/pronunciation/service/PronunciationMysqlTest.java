@@ -53,7 +53,7 @@ class PronunciationMysqlTest {
   @Autowired PronunciationWorker worker;
   @Autowired PronunciationService service;
   @Autowired TransactionTemplate transactions;
-  @MockitoBean PronunciationProvider provider;
+  @MockitoBean(answers = org.mockito.Answers.CALLS_REAL_METHODS) PronunciationProvider provider;
   @Value("${local.server.port}") int port;
 
   @DynamicPropertySource
@@ -79,8 +79,8 @@ class PronunciationMysqlTest {
     var baseline = Flyway.configure().dataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"), System.getenv("SPRING_DATASOURCE_PASSWORD")).target("12").load();
     assertEquals(12, baseline.migrate().migrationsExecuted);
     var upgrade = Flyway.configure().dataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"), System.getenv("SPRING_DATASOURCE_PASSWORD")).load();
-    assertEquals(21, upgrade.migrate().migrationsExecuted);
-    assertEquals("33", upgrade.info().current().getVersion().getVersion());
+    assertEquals(25, upgrade.migrate().migrationsExecuted);
+    assertEquals("37", upgrade.info().current().getVersion().getVersion());
     assertEquals(0, upgrade.migrate().migrationsExecuted);
     var source = new org.springframework.jdbc.datasource.DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"), System.getenv("SPRING_DATASOURCE_PASSWORD"));
     var upgraded = new JdbcTemplate(source);

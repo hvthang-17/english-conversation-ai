@@ -1,51 +1,22 @@
+import asyncio
 import io
 import os
 import re
 import wave
-from difflib import SequenceMatcher
 from typing import Any
 
 import eng_to_ipa as ipa
 import numpy as np
-import requests
 import torch
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from scipy.signal import resample_poly
+from starlette.concurrency import run_in_threadpool
 from transformers import AutoProcessor, AutoModelForCTC
 
 MODEL_ID = os.getenv("PHONEME_MODEL_ID", "vitouphy/wav2vec2-xls-r-300m-phoneme")
 TARGET_SR = 16000
+assessment_slot = asyncio.Lock()
 
-
-def load_groq_key() -> str:
-    if os.getenv("GROQ_API_KEY"):
-        return os.getenv("GROQ_API_KEY", "").strip()
-    env_path = os.path.join(os.path.dirname(__file__), "..", ".env")
-    if os.path.exists(env_path):
-        with open(env_path, "r", encoding="utf-8") as f:
-            for line in f:
-                if line.startswith("GROQ_API_KEY="):
-                    return line.split("=", 1)[1].strip()
-    return ""
-
-
-def transcribe_with_groq(raw_wav: bytes) -> str:
-    api_key = load_groq_key()
-    if not api_key:
-        return ""
-    try:
-        resp = requests.post(
-            "https://api.groq.com/openai/v1/audio/transcriptions",
-            headers={"Authorization": f"Bearer {api_key}"},
-            data={"model": "whisper-large-v3-turbo", "language": "en", "response_format": "json"},
-            files={"file": ("recording.wav", raw_wav, "audio/wav")},
-            timeout=20,
-        )
-        if resp.ok:
-            return (resp.json().get("text") or "").strip()
-    except Exception:
-        pass
-    return ""
 
 FUNCTION_WORDS = {
     "a", "an", "the", "to", "in", "on", "at", "of", "for", "from", "by", "with",
@@ -234,21 +205,6 @@ def align_phonemes(expected: list[str], actual: list[str]) -> list[float]:
     return scores
 
 
-def match_transcript_words(ref_words: list[str], transcript: str) -> set[int]:
-    """Return indices of ref_words that were clearly recognized in ASR transcript."""
-    hyp_words = [w.lower() for w in tokenize_words(transcript)]
-    if not hyp_words:
-        return set()
-    ref_lower = [w.lower() for w in ref_words]
-    matcher = SequenceMatcher(None, ref_lower, hyp_words, autojunk=False)
-    matched: set[int] = set()
-    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
-        if tag == "equal":
-            for idx in range(i1, i2):
-                matched.add(idx)
-    return matched
-
-
 def recognize_phonemes(audio: np.ndarray) -> str:
     processor, model = get_model()
     inputs = processor(audio, sampling_rate=TARGET_SR, return_tensors="pt", padding=True)
@@ -291,8 +247,8 @@ def compute_fluency_and_stress(audio: np.ndarray, words: list[str]) -> tuple[flo
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "model": MODEL_ID}
+def health() -> dict[str, str | bool]:
+    return {"status": "ok", "model": MODEL_ID, "unscriptedAvailable": False}
 
 
 @app.post("/assess")
@@ -301,7 +257,12 @@ async def assess(
     reference: str = Form(""),
     locale: str = Form("en-US"),
 ) -> dict[str, Any]:
-    raw = await file.read()
+    async with assessment_slot:
+        raw = await file.read()
+        return await run_in_threadpool(assess_recording, raw, reference, locale)
+
+
+def assess_recording(raw: bytes, reference: str, locale: str) -> dict[str, Any]:
     if not raw:
         raise HTTPException(status_code=400, detail="Empty audio file")
 
@@ -318,15 +279,9 @@ async def assess(
     if not rec_chars:
         return {"recognizedText": "", "words": []}
 
-    transcribed = transcribe_with_groq(raw)
     ref_words = tokenize_words(reference)
-    if not ref_words and transcribed:
-        reference = transcribed
-        ref_words = tokenize_words(reference)
     if not ref_words:
-        return {"recognizedText": recognized_ipa, "words": []}
-
-    asr_matched = match_transcript_words(ref_words, transcribed) if transcribed else set()
+        return {"recognizedText": "", "words": []}
 
     expected_per_word = [word_to_ipa_chars(w) for w in ref_words]
     flat_expected: list[str] = []
@@ -352,20 +307,12 @@ async def assess(
         w_scores = phoneme_scores[start_i:end_i]
         ratio = sum(w_scores) / max(1, len(expected_chars))
 
-        # If Whisper ASR clearly recognized this word, protect against strict IPA symbol drift
-        in_asr = idx in asr_matched
-        if in_asr:
-            if len(expected_chars) <= 2:
-                ratio = max(ratio, 0.78)
-            elif ratio >= 0.25:
-                ratio = max(ratio, 0.72)
-
         acc = round(min(100.0, max(15.0, ratio * 100.0)), 2)
 
         is_function = word.lower() in FUNCTION_WORDS
         rel_e = rel_energies[idx] if idx < len(rel_energies) else 1.0
 
-        if acc < 30.0 and not in_asr:
+        if acc < 30.0:
             error_type = "Omission"
         elif acc < 55.0:
             error_type = "Mispronunciation"
@@ -383,8 +330,6 @@ async def assess(
         phonemes = []
         for p_idx, ch in enumerate(expected_chars):
             p_sim = w_scores[p_idx] if p_idx < len(w_scores) else 0.0
-            if in_asr and p_sim == 0.0:
-                p_sim = 0.65
             phonemes.append({
                 "expectedIpa": ch,
                 "accuracy": round(max(45.0, p_sim * 95.0), 1),
@@ -409,7 +354,7 @@ async def assess(
     pron_score = round(0.55 * accuracy_score + 0.25 * fluency_score + 0.20 * completeness_score, 2)
 
     return {
-        "recognizedText": reference.strip(),
+        "recognizedText": "",
         "pronScore": pron_score,
         "accuracyScore": accuracy_score,
         "fluencyScore": fluency_score,

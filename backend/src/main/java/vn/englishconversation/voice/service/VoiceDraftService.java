@@ -49,7 +49,6 @@ public class VoiceDraftService {
     String key = UUID.randomUUID().toString();
     String preparedFingerprint = sessions.prepareFingerprint("wave|" + audio.digest());
     Work work = sessions.reserve(() -> {
-      sessions.lockAccount(owner);
       Session session = sessions.lock(owner, id);
       sessions.expire(id);
       var prior = voiceDrafts.priorAudio(id, clientId);
@@ -170,8 +169,8 @@ public class VoiceDraftService {
     String text = content.strip();
     if (!sessions.validText(text, config.inputLimit))
       throw sessions.error(400, "INVALID_MESSAGE", "Bản chép lời trống, quá dài hoặc có ký tự không hợp lệ.");
+    String memory = sessions.prepareMemory(owner, id);
     Work work = sessions.reserve(() -> {
-      sessions.lockAccount(owner);
       Session session = sessions.lock(owner, id);
       sessions.expire(id);
       VoiceDraft draft = voiceDraft(id, audioOperation(id, audioId));
@@ -183,7 +182,7 @@ public class VoiceDraftService {
       if (!"READY".equals(draft.status()))
         throw sessions.error(409, "AUDIO_NOT_READY", "Bản chép lời chưa sẵn sàng hoặc đã hết hạn.");
       sessions.requireVoiceMode(session);
-      Work claimed = sessions.acceptLearner(owner, id, session, "audio:" + audioId, text, audioId);
+      Work claimed = sessions.acceptLearner(owner, id, session, "audio:" + audioId, text, audioId, memory);
       voiceDrafts.confirmAudio(audioId);
       pronunciation.schedule(id, audioId, assessPronunciation);
       return claimed;
@@ -193,7 +192,6 @@ public class VoiceDraftService {
 
   public void discardVoice(AccountPrincipal owner, long id, long audioId) {
     sessions.inTransaction().executeWithoutResult(ignored -> {
-      sessions.lockAccount(owner);
       sessions.lock(owner, id);
       sessions.expire(id);
       VoiceDraft draft = voiceDraft(id, audioOperation(id, audioId));

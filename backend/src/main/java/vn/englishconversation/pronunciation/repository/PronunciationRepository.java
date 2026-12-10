@@ -16,8 +16,6 @@ import vn.englishconversation.common.repository.JdbcStore.Row;
 @Repository
 @FeatureEnabled(FeatureEnabled.Feature.PRONUNCIATION)
 public class PronunciationRepository {
-  public static final String VERSION = "azure-en-us-ipa-short-v1";
-  public static final String PROVIDER = "AZURE_SPEECH";
   private static final String CATALOG = """
       SELECT d.*, l.title AS lesson_title, l.level
       FROM pronunciation_drills d JOIN lessons l ON l.id=d.lesson_id
@@ -75,22 +73,25 @@ public class PronunciationRepository {
   }
 
   public boolean busy(long user) {
-    return db.count("SELECT COUNT(*) FROM pronunciation_attempts WHERE user_id=? AND status IN ('RUNNING','PENDING')",
-        user) > 0;
+    return db.count("""
+        SELECT COUNT(*) FROM ai_requests
+        WHERE user_id=? AND task_type='PRONUNCIATION'
+          AND (status='PENDING' OR status='RUNNING' AND processing_expires_at>UTC_TIMESTAMP(6))
+        """, user) > 0;
   }
 
-  public long stage(long user, Drill drill, String key, String fingerprint, String file) {
+  public long stage(long user, Drill drill, String key, String fingerprint, String file, String provider, String version) {
     long request = db.insert("""
         INSERT INTO ai_requests (user_id,task_type,operation_key,request_fingerprint,prompt_version,created_at)
         VALUES (?,'PRONUNCIATION',?,?,?,UTC_TIMESTAMP(6))
-        """, user, key, fingerprint, VERSION);
+        """, user, key, fingerprint, version);
     return db.insert("""
         INSERT INTO pronunciation_attempts
         (user_id,drill_id,ai_request_id,client_request_id,drill_mode,status,reference_text_snapshot,
          provider,locale,assessment_version,audio_storage_key,audio_expires_at,created_at)
         VALUES (?,?,?,?,?,'PENDING',?,?,?,?,?,UTC_TIMESTAMP(6)+INTERVAL 1 HOUR,UTC_TIMESTAMP(6))
-        """, user, drill.id(), request, key, drill.mode(), drill.referenceText(), PROVIDER,
-        drill.locale(), VERSION, file);
+        """, user, drill.id(), request, key, drill.mode(), drill.referenceText(), provider,
+        drill.locale(), version, file);
   }
 
   public Optional<Attempt> find(long user, long id) {
@@ -119,7 +120,8 @@ public class PronunciationRepository {
 
   public record Job(long id, long user, long request, int run, String audio, String reference, String locale) {}
 
-  public Optional<Job> claim(long id, long user, BooleanSupplier reserveCall) {
+  public Optional<Job> claim(long id, long user, String provider, String scriptedVersion, String unscriptedVersion,
+      boolean supportsUnscripted, BooleanSupplier reserveCall) {
     return db.find("""
         SELECT p.*,r.attempt_count FROM pronunciation_attempts p JOIN ai_requests r ON r.id=p.ai_request_id
         WHERE p.id=? AND p.user_id=? AND p.status='PENDING' AND r.status='PENDING'
@@ -128,27 +130,38 @@ public class PronunciationRepository {
         FOR UPDATE
         """, id, user).flatMap(row -> {
       long request = row.number("ai_request_id");
+      boolean scripted = "SCRIPTED".equals(row.text("mode"));
+      if (!scripted && !supportsUnscripted) {
+        failPending(id, request, "ASSESSMENT_DISABLED");
+        return Optional.empty();
+      }
       if (!reserveCall.getAsBoolean()) {
-        db.update("""
-            UPDATE ai_requests SET status='FAILED',error_code='AZURE_QUOTA',retryable=FALSE,
-              retry_not_before=NULL,finished_at=UTC_TIMESTAMP(6) WHERE id=?
-            """, request);
-        db.update("UPDATE pronunciation_attempts SET status='FAILED',error_code='AZURE_QUOTA' WHERE id=?", id);
+        failPending(id, request, "AZURE_QUOTA");
         return Optional.empty();
       }
       int run = (int) row.number("attempt_count") + 1;
+      String version = scripted ? scriptedVersion : unscriptedVersion;
       db.update("""
           UPDATE ai_requests SET status='RUNNING',attempt_count=?,retryable=FALSE,retry_not_before=NULL,
-            processing_expires_at=UTC_TIMESTAMP(6)+INTERVAL 90 SECOND WHERE id=?
-          """, run, request);
-      db.update("UPDATE pronunciation_attempts SET status='RUNNING',error_code=NULL WHERE id=?", id);
+            prompt_version=?,processing_expires_at=UTC_TIMESTAMP(6)+INTERVAL 90 SECOND WHERE id=?
+          """, run, version, request);
+      db.update("UPDATE pronunciation_attempts SET status='RUNNING',error_code=NULL,provider=?,assessment_version=? WHERE id=?",
+          provider, version, id);
       db.update("""
           INSERT INTO ai_attempts(ai_request_id,attempt_no,provider,model_name,started_at)
           VALUES (?,?,?,'PRONUNCIATION_ASSESSMENT',UTC_TIMESTAMP(6))
-          """, request, run, PROVIDER);
+          """, request, run, provider);
       return Optional.of(new Job(id, user, request, run, row.text("audio_storage_key"), row.text("reference_text_snapshot"),
           row.text("locale")));
     });
+  }
+
+  private void failPending(long id, long request, String error) {
+    db.update("""
+        UPDATE ai_requests SET status='FAILED',error_code=?,retryable=FALSE,
+          retry_not_before=NULL,finished_at=UTC_TIMESTAMP(6) WHERE id=?
+        """, error, request);
+    db.update("UPDATE pronunciation_attempts SET status='FAILED',error_code=? WHERE id=?", error, id);
   }
 
   public boolean ownsClaim(Job job) {
@@ -192,6 +205,30 @@ public class PronunciationRepository {
     if (row.isEmpty()) return;
     long request = row.get().number("ai_request_id");
     String status = "RUNNING".equals(row.get().text("status")) ? "UNKNOWN" : "FAILED";
+    expireRequest(request, status);
+    db.update("UPDATE pronunciation_attempts SET status=?,error_code='PROCESSING_EXPIRED' WHERE id=?", status, id);
+  }
+
+  public List<Candidate> expiredCoachReadings() {
+    return db.rows("""
+        SELECT r.id,r.user_id FROM ai_requests r
+        WHERE r.task_type='PRONUNCIATION' AND r.status='RUNNING' AND r.processing_expires_at<=UTC_TIMESTAMP(6)
+          AND r.operation_key LIKE CONCAT(r.session_id, ':coach-pron:%')
+        ORDER BY r.id LIMIT 50
+        """).stream().map(row -> new Candidate(row.number("id"), row.number("user_id"))).toList();
+  }
+
+  /** Caller holds the account lock, as do the live claim and completion. */
+  public void expireCoachReading(long user, long request) {
+    db.find("""
+        SELECT r.id FROM ai_requests r
+        WHERE r.id=? AND r.user_id=? AND r.task_type='PRONUNCIATION' AND r.status='RUNNING'
+          AND r.processing_expires_at<=UTC_TIMESTAMP(6)
+          AND r.operation_key LIKE CONCAT(r.session_id, ':coach-pron:%') FOR UPDATE
+        """, request, user).ifPresent(row -> expireRequest(request, "UNKNOWN"));
+  }
+
+  private void expireRequest(long request, String status) {
     db.update("""
         UPDATE ai_attempts SET status='UNKNOWN',error_code='PROCESSING_EXPIRED',finished_at=UTC_TIMESTAMP(6),
         latency_ms=TIMESTAMPDIFF(MICROSECOND,started_at,UTC_TIMESTAMP(6)) DIV 1000
@@ -201,7 +238,6 @@ public class PronunciationRepository {
         UPDATE ai_requests SET status=?,error_code='PROCESSING_EXPIRED',retryable=FALSE,finished_at=UTC_TIMESTAMP(6),
         retry_not_before=NULL,processing_expires_at=NULL WHERE id=?
         """, status, request);
-    db.update("UPDATE pronunciation_attempts SET status=?,error_code='PROCESSING_EXPIRED' WHERE id=?", status, id);
   }
 
   public List<Candidate> cleanupCandidates() {
@@ -229,8 +265,8 @@ public class PronunciationRepository {
 
   public void pruneTechnicalAttempts() {
     db.update("""
-        DELETE FROM ai_attempts WHERE provider='AZURE_SPEECH' AND model_name='PRONUNCIATION_ASSESSMENT'
-        AND finished_at<UTC_TIMESTAMP(6)-INTERVAL 30 DAY LIMIT 500
+        DELETE FROM ai_attempts WHERE finished_at<UTC_TIMESTAMP(6)-INTERVAL 30 DAY
+          AND ai_request_id IN (SELECT id FROM ai_requests WHERE task_type='PRONUNCIATION') LIMIT 500
         """);
   }
 
