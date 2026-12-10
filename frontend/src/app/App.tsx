@@ -1,7 +1,6 @@
 import { AuthPanel } from '../features/auth/components/AuthPanel'
 import { accountPages, catalogPages, laterPages, listeningPages, protectedPages, route, startPage } from './routing/routes'
 import { userResponse, type User } from '../features/auth/model/user'
-import { LearningWorkspace } from './workspace/LearningWorkspace'
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getJson, mutateJson } from '../shared/api/client'
 import { AppFrame } from './layouts/AppFrame'
@@ -10,6 +9,10 @@ import { RecoveryPanel } from '../features/auth/components/RecoveryPanel'
 import { LearningDataPanel } from '../features/learning/components/LearningDataPanel'
 import { Icon } from '../shared/ui/Icon'
 const AdminWorkspace = lazy(async () => ({ default: (await import('../features/admin/components/AdminWorkspace')).AdminWorkspace }))
+const LearningWorkspace = lazy(async () => ({ default: (await import('./workspace/LearningWorkspace')).LearningWorkspace }))
+
+type Capabilities = { learning: boolean; catalog: boolean; materials: boolean; listening: boolean; pronunciation: boolean }
+const noCapabilities: Capabilities = { learning: false, catalog: false, materials: false, listening: false, pronunciation: false }
 
 export function App() {
   const [page, setPage] = useState(() => route())
@@ -21,6 +24,7 @@ export function App() {
   const [listeningAvailable, setListeningAvailable] = useState(false)
   const [pronunciationAvailable, setPronunciationAvailable] = useState(false)
   const returnTo = useRef('')
+  const capabilitiesRequest = useRef<Promise<Capabilities>>(Promise.resolve(noCapabilities))
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [pending, setPending] = useState(false)
@@ -51,14 +55,14 @@ export function App() {
         setListeningAvailable(features.listeningAvailable === true)
         setPronunciationAvailable(features.pronunciationAvailable === true)
       }
-      return { learning, catalog }
-    })
-    Promise.allSettled([getJson('auth/me', controller.signal), features]).then(([identity, capabilities]) => {
-      if (controller.signal.aborted) return
-      if (identity.status === 'rejected') throw identity.reason
-      const { learning, catalog } = capabilities.status === 'fulfilled' ? capabilities.value : { learning: false, catalog: false }
-      const value = identity.value
+      return { learning, catalog, materials: features.lessonMaterialsAvailable === true,
+        listening: features.listeningAvailable === true, pronunciation: features.pronunciationAvailable === true }
+    }).catch(() => noCapabilities)
+    capabilitiesRequest.current = features
+    getJson('auth/me', controller.signal).then(async value => {
       const account = userResponse(value)
+      const { learning, catalog } = account.role === 'ADMIN' ? noCapabilities : await features
+      if (controller.signal.aborted) return
       setUser(account)
       if (account.role === 'ADMIN') window.location.hash = '/admin'
       else if (route() === 'login' || route() === 'register')
@@ -87,18 +91,19 @@ export function App() {
         window.location.hash = '/login'; setMessage('Tạo tài khoản thành công. Bạn có thể đăng nhập ngay.')
       } else {
         const account = userResponse(await mutateJson('auth/login', { email: data.get('email'), password: data.get('password') }))
+        const capabilities = account.role === 'ADMIN' ? noCapabilities : await capabilitiesRequest.current
         setUser(account)
         const requested = returnTo.current
         returnTo.current = ''
         const requestedPage = route(requested)
         const allowed = accountPages.includes(requestedPage)
-          || (lessonCatalogAvailable && catalogPages.includes(requestedPage))
-          || (lessonMaterialsAvailable && requestedPage === 'notebook')
-          || (listeningAvailable && listeningPages.includes(requestedPage))
-          || (pronunciationAvailable && requestedPage === 'pronunciation')
-          || (learningAvailable && laterPages.includes(requestedPage))
+          || (capabilities.catalog && catalogPages.includes(requestedPage))
+          || (capabilities.materials && requestedPage === 'notebook')
+          || (capabilities.listening && listeningPages.includes(requestedPage))
+          || (capabilities.pronunciation && requestedPage === 'pronunciation')
+          || (capabilities.learning && laterPages.includes(requestedPage))
         window.location.hash = account.role === 'ADMIN' ? '/admin'
-          : allowed ? requested : startPage(lessonCatalogAvailable, learningAvailable)
+          : allowed ? requested : startPage(capabilities.catalog, capabilities.learning)
       }
       form.reset()
     } catch (e) {
@@ -137,12 +142,12 @@ export function App() {
     learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} pending={pending} onLogout={() => void logout()}>
     <LearningDataPanel learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} onSessionExpired={onSessionExpired} />
   </AppFrame>
-  if (user && page !== 'account') return <LearningWorkspace key={user.id}
+  if (user && page !== 'account') return <Suspense fallback={<p role="status">Đang mở không gian học…</p>}><LearningWorkspace key={user.id}
     page={(learningAvailable && laterPages.includes(page)) || (lessonCatalogAvailable && catalogPages.includes(page))
       || (lessonMaterialsAvailable && page === 'notebook') || (listeningAvailable && listeningPages.includes(page)) || (pronunciationAvailable && page === 'pronunciation') ? page : 'profile'} location={location} email={user.email}
     accountId={user.id} isAdmin={false} onSessionExpired={onSessionExpired} onLogout={() => void logout()}
     pending={pending} learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable}
-    lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} actionError={error} />
+    lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} actionError={error} /></Suspense>
   const panel = <AuthPanel page={page} user={user} pending={pending} message={message} error={error} fields={fields} submit={submit} refresh={refresh} onSessionExpired={onSessionExpired} onDeleted={() => { setUser(null); window.location.hash='/login'; setMessage('Đã nhận yêu cầu xóa. Tài khoản đã bị chặn, mọi phiên đã kết thúc và hệ thống đang dọn dữ liệu.'); }} />
   return user ? <AppFrame page="account" email={user.email} isAdmin={false} learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} pending={pending} onLogout={() => void logout()}>{panel}</AppFrame> : <PublicLayout>{panel}</PublicLayout>
 }

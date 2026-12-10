@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { ApiError } from '../../shared/api/client'
 import { getProfile, type Profile } from '../../features/profile/api/profile-api'
 import { ProfileForm } from '../../features/profile/components/ProfileForm'
 import { getTopics, type Topic } from '../../features/scenarios/api/catalog-api'
 import { ScenarioList } from '../../features/scenarios/components/ScenarioList'
 import { ScenarioDetail } from '../../features/scenarios/components/ScenarioDetail'
-import { PracticeChat } from '../../features/conversation/components/PracticeChat'
 import { ReviewCards } from '../../features/review/components/ReviewCards'
 import { StudyHeartbeat } from '../../features/learning/components/StudyHeartbeat'
 import { ProgressInbox } from '../../features/statistics/components/ProgressDashboard'
@@ -13,11 +12,13 @@ import { SupportWorkspace } from '../../features/support/components/SupportWorks
 import { LearningPlanScreen } from '../../features/learning/components/LearningPlanScreen'
 import { NotebookCardPanel, NotebookPanel } from '../../features/learning/components/NotebookPanel'
 import { PracticeHistory } from '../../features/history/components/PracticeHistory'
-import { LearningStats } from '../../features/statistics/components/LearningStats'
 import { LessonCatalog, LessonDetail } from '../../features/lessons/components/LessonCatalog'
 import { ListeningAttemptScreen, ListeningHistory } from '../../features/listening/components/ListeningScreens'
 import { AppFrame } from '../layouts/AppFrame'
-import { PronunciationScreen } from '../../features/pronunciation/components/PronunciationScreen'
+
+const PracticeChat = lazy(() => import('../../features/conversation/components/PracticeChat').then(module => ({ default: module.PracticeChat })))
+const LearningStats = lazy(() => import('../../features/statistics/components/LearningStats').then(module => ({ default: module.LearningStats })))
+const PronunciationScreen = lazy(() => import('../../features/pronunciation/components/PronunciationScreen').then(module => ({ default: module.PronunciationScreen })))
 
 type Props = { page: string; location: string; email: string; accountId: string; isAdmin: boolean; onSessionExpired: () => void; onLogout: () => void; pending: boolean; actionError: string; learningAvailable: boolean; lessonCatalogAvailable: boolean; lessonMaterialsAvailable: boolean; listeningAvailable: boolean; pronunciationAvailable: boolean }
 const learningActivities = {
@@ -28,7 +29,7 @@ const learningActivities = {
 export function LearningWorkspace(props: Props) {
   const [retry, setRetry] = useState(0)
   const cardId = new URLSearchParams(props.location.split('?')[1]).get('card')
-  return <AppFrame page={props.page} email={props.email} isAdmin={props.isAdmin} pending={props.pending} learningAvailable={props.learningAvailable} lessonCatalogAvailable={props.lessonCatalogAvailable} lessonMaterialsAvailable={props.lessonMaterialsAvailable} listeningAvailable={props.listeningAvailable} pronunciationAvailable={props.pronunciationAvailable} onLogout={props.onLogout}><div className="learning-workspace">{props.learningAvailable && <StudyHeartbeat key={props.location} activity={learningActivities[props.page as keyof typeof learningActivities]} />}{props.actionError ? <p role="alert">{props.actionError}</p> : null}{
+  return <AppFrame page={props.page} email={props.email} isAdmin={props.isAdmin} pending={props.pending} learningAvailable={props.learningAvailable} lessonCatalogAvailable={props.lessonCatalogAvailable} lessonMaterialsAvailable={props.lessonMaterialsAvailable} listeningAvailable={props.listeningAvailable} pronunciationAvailable={props.pronunciationAvailable} onLogout={props.onLogout}><div className="learning-workspace">{props.learningAvailable && <StudyHeartbeat key={props.location} activity={learningActivities[props.page as keyof typeof learningActivities]} />}{props.actionError ? <p role="alert">{props.actionError}</p> : null}<Suspense fallback={<p role="status">Đang tải trang học…</p>}>{
     props.page === 'admin' ? <p role="alert">Trang này yêu cầu quyền quản trị. <a href="#/scenarios">Về tình huống</a></p> :
     props.page === 'review' ? <ReviewCards onSessionExpired={props.onSessionExpired} /> :
     props.page === 'notifications' ? <ProgressInbox onSessionExpired={props.onSessionExpired} /> :
@@ -44,7 +45,7 @@ export function LearningWorkspace(props: Props) {
     props.page === 'listening-attempt' ? <ListeningAttemptScreen key={props.location} id={props.location.split(/[/?]/)[3] ?? ''} onSessionExpired={props.onSessionExpired} /> :
     props.page === 'lesson' ? <LessonDetail key={props.location} id={props.location.split(/[/?]/)[2] ?? ''} onSessionExpired={props.onSessionExpired} progressAvailable={props.learningAvailable} materialsAvailable={props.lessonMaterialsAvailable} listeningAvailable={props.listeningAvailable} pronunciationAvailable={props.pronunciationAvailable} /> :
     <WorkspaceContent key={retry} {...props} onRetry={() => setRetry(r => r + 1)} />
-  }</div></AppFrame>
+  }</Suspense></div></AppFrame>
 }
 function WorkspaceContent({ page, location, learningAvailable, onSessionExpired, onRetry }: Props & { onRetry: () => void }) {
   const [data, setData] = useState<{ profile: Profile | null; topics: Topic[] } | null>(null)

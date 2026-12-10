@@ -85,10 +85,14 @@ public class ProgressService {
     if (start.isBefore(now.minusSeconds(30))) start = now.minusSeconds(30);
     progress.interval(owner.id(), event.toString(), stream.toString(), kind.name(), start, now);
     if (!progress.badges(owner.id()).contains("THREE_DAY_STREAK")) {
-      var days = days(owner.id(), ZoneId.of(progress.profile(owner.id()).timeZone()));
+      var zone = ZoneId.of(progress.profile(owner.id()).timeZone());
+      boolean checked = progress.streakHistoryChecked(owner.id(), zone.getId());
+      var days = checked ? days(progress.recentIntervals(owner.id(),
+          now.atZone(zone).toLocalDate().minusDays(3).atStartOfDay(zone).toInstant()), zone) : days(owner.id(), zone);
       if (days.keySet().stream().anyMatch(day -> StudyTime.qualified(days, day)
           && StudyTime.qualified(days, day.minusDays(1)) && StudyTime.qualified(days, day.minusDays(2))))
         progress.badge(owner.id(), "THREE_DAY_STREAK");
+      if (!checked) progress.markStreakHistoryChecked(owner.id(), zone.getId());
     }
   }
 
@@ -134,7 +138,11 @@ public class ProgressService {
   }
 
   private NavigableMap<LocalDate, Long> days(long owner, ZoneId zone) {
-    return StudyTime.byDay(progress.intervals(owner).stream().map(row -> new StudyTime.Interval(
+    return days(progress.intervals(owner), zone);
+  }
+
+  private NavigableMap<LocalDate, Long> days(List<ProgressRepository.Interval> intervals, ZoneId zone) {
+    return StudyTime.byDay(intervals.stream().map(row -> new StudyTime.Interval(
         Instant.parse(row.startedAt()), Instant.parse(row.endedAt()))).toList(), zone);
   }
 

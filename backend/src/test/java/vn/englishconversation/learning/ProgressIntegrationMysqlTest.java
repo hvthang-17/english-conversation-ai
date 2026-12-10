@@ -90,6 +90,7 @@ class ProgressIntegrationMysqlTest extends FullSystemMysqlFixture {
       assertEquals(200, post(browser,json,base,path+"/lessons/101",null,true).statusCode());
       var vietnam = java.time.ZoneId.of("Asia/Ho_Chi_Minh");
       var today = java.time.LocalDate.now(vietnam);
+      jdbc.update("UPDATE learner_profiles SET streak_checked_zone=? WHERE user_id=?", vietnam.getId(), owner);
       for (int day=1;day<=3;day++) {
         var start = today.minusDays(day).atTime(12,0).atZone(vietnam).toInstant();
         for (int segment=0;segment<2;segment++) {

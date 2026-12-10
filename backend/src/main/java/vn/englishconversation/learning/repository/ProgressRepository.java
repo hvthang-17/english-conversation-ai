@@ -74,6 +74,24 @@ public class ProgressRepository {
     return db.rows("SELECT DATE_FORMAT(started_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS started_at,DATE_FORMAT(ended_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ended_at FROM study_intervals WHERE user_id=? AND started_at<ended_at ORDER BY study_intervals.started_at,id", owner);
   }
 
+  public List<Interval> recentIntervals(long owner, Instant earliest) {
+    return db.rows("""
+        SELECT DATE_FORMAT(started_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS started_at,
+               DATE_FORMAT(ended_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS ended_at
+        FROM study_intervals WHERE user_id=? AND started_at>=? AND ended_at>? AND started_at<ended_at
+        ORDER BY study_intervals.started_at,id
+        """, owner, Timestamp.from(earliest.minusSeconds(30)), Timestamp.from(earliest))
+        .stream().map(ProgressRepository::mapInterval).toList();
+  }
+
+  public boolean streakHistoryChecked(long owner, String zone) {
+    return db.count("SELECT COUNT(*) FROM learner_profiles WHERE user_id=? AND streak_checked_zone=?", owner, zone) > 0;
+  }
+
+  public void markStreakHistoryChecked(long owner, String zone) {
+    db.update("UPDATE learner_profiles SET streak_checked_zone=? WHERE user_id=?", zone, owner);
+  }
+
   private Row profileRows(long owner) {
     return db.find("""
         SELECT p.selected_level,p.daily_goal_minutes,COALESCE(s.time_zone,'Asia/Ho_Chi_Minh') AS time_zone
