@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { ApiError, getJson, mutateForm, mutateJson } from '../../../shared/api/client'
 import { recordingType, toWave } from '../../../shared/lib/audio/recording'
@@ -11,7 +11,7 @@ type Draft = {
 }
 type Recording = { blob: Blob; url: string; key: string }
 const maxRecordingSeconds = 30
-type Capture = { recorder: MediaRecorder; stream: MediaStream; timer: number; audioCtx?: AudioContext }
+type Capture = { recorder: MediaRecorder; stream: MediaStream; timer: number; audioCtx?: AudioContext; releaseMic: () => void }
 
 function parseDraft(value: unknown) {
   const draft = value as Partial<Draft> | null
@@ -29,6 +29,9 @@ function recordingError(failure: unknown) {
 }
 
 function draftError(draft: Draft) {
+  if (draft.errorCode === 'PROVIDER_UNAVAILABLE') return draft.retryable
+    ? 'Gemini đang tạm gián đoạn. Bạn có thể nhập văn bản hoặc thử chép lời sau. Thử lại có thể dùng thêm hạn mức.'
+    : 'Gemini đang tạm gián đoạn. Bạn có thể nhập văn bản để tiếp tục.'
   if (draft.unknown) return 'Chưa rõ AI đã xử lý bản ghi hay chưa. Bấm thử lại có thể dùng thêm hạn mức.'
   if (draft.errorCode === 'NO_SPEECH') return 'AI chưa nghe rõ lời nói. Hãy ghi lại hoặc nhập văn bản.'
   if (draft.errorCode === 'PROVIDER_RATE_LIMIT') return 'AI đang giới hạn lượt gọi. Hãy đợi trước khi thử lại.'
@@ -37,16 +40,22 @@ function draftError(draft: Draft) {
 
 function release(capture: Capture) {
   window.clearInterval(capture.timer)
+  if (capture.recorder.state !== 'inactive') {
+    capture.recorder.onstop = null
+    capture.recorder.stop()
+  }
   capture.stream.getTracks().forEach(track => track.stop())
+  capture.releaseMic()
   if (capture.audioCtx && capture.audioCtx.state !== 'closed') {
     void capture.audioCtx.close().catch(() => undefined)
   }
 }
 
-export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoStartSignal = 0, onConfirmed, onSessionExpired, onBusy, onRecording, onCapture, onUseKeyboard }: {
-  sessionId: string; disabled: boolean; pronunciationAvailable: boolean; autoStartSignal?: number; onConfirmed: (value: unknown) => void
+export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfirmed, onSessionExpired, onBusy, onRecording, onCapture, onUseKeyboard, acquireMic, micInUseByCoach }: {
+  sessionId: string; disabled: boolean; pronunciationAvailable: boolean; onConfirmed: (value: unknown) => void
   onSessionExpired: () => void; onBusy: (busy: boolean) => void; onRecording: () => void
   onCapture: (capturing: boolean) => void; onUseKeyboard: () => void
+  acquireMic: () => (() => void) | null; micInUseByCoach: boolean
 }) {
   const [mode, setMode] = useState<'idle' | 'permission' | 'recording' | 'stopping'>('idle')
   const [seconds, setSeconds] = useState(0)
@@ -55,6 +64,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
   const [transcript, setTranscript] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
+  const [poll, setPoll] = useState(0)
   const [restoreAttempt, setRestoreAttempt] = useState(0)
   const [restore, setRestore] = useState<{ attempt: number; error?: string } | null>(null)
   const capture = useRef<Capture | null>(null)
@@ -62,6 +72,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
   const operation = useRef<AbortController | null>(null)
   const encoded = useRef<Blob | null>(null)
   const playback = useRef<HTMLAudioElement | null>(null)
+  const recordingNotice = useId()
   const codec = recordingType()
   const path = `practice-sessions/${sessionId}/audio`
   const restoring = restore?.attempt !== restoreAttempt
@@ -121,7 +132,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
     }
     timer = window.setTimeout(() => void refresh(), 1000)
     return () => { controller.abort(); window.clearTimeout(timer) }
-  }, [path, processingId, onSessionExpired])
+  }, [path, processingId, poll, onSessionExpired])
 
   const draftExpiry = draft?.status === 'READY' ? draft.expiresAt : null
   useEffect(() => {
@@ -133,20 +144,6 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
     }, Math.max(0, Date.parse(draftExpiry) - Date.now()))
     return () => window.clearTimeout(timer)
   }, [draftExpiry])
-
-  useEffect(() => {
-    if (autoStartSignal > 0 && codec && mode === 'idle' && !disabled && !recording && !draft && !restoring && !restoreError) {
-      void start()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoStartSignal])
-
-  useEffect(() => {
-    if (recording && !draft && !operation.current && !error) {
-      void upload(false)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recording?.key])
 
   function clear() {
     generation.current++
@@ -167,7 +164,9 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
   }
 
   async function start() {
-    if (!codec || mode !== 'idle' || restoring || restoreError) return
+    if (disabled || !codec || mode !== 'idle' || restoring || restoreError) return
+    const releaseMic = acquireMic()
+    if (!releaseMic) return
     clear()
     const version = generation.current
     setError(''); setMode('permission')
@@ -178,6 +177,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
       stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } })
       if (generation.current !== version) {
         stream.getTracks().forEach(track => track.stop())
+        releaseMic()
         return
       }
       const recorder = new MediaRecorder(stream, { mimeType: codec, audioBitsPerSecond: 64_000 })
@@ -237,10 +237,11 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
         }
         if (elapsed >= maxRecordingSeconds) stop()
       }, 200)
-      capture.current = { recorder, stream, timer, audioCtx }
+      capture.current = { recorder, stream, timer, audioCtx, releaseMic }
       setMode('recording')
     } catch (failure) {
       stream?.getTracks().forEach(track => track.stop())
+      releaseMic()
       if (generation.current === version) {
         setMode('idle'); setError(recordingError(failure)); onCapture(false)
       }
@@ -313,8 +314,11 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
       <button type="button" onClick={() => setRestoreAttempt(n => n + 1)}>Thử tải lại bản chép lời</button>
     </div> : null}
     {!codec ? <><p>Trình duyệt hoặc kết nối hiện tại chưa hỗ trợ ghi âm. Bạn vẫn có thể nhập văn bản.</p><button type="button" onClick={onUseKeyboard}>Dùng văn bản</button></> : null}
+    {codec && !draft && <p id={recordingNotice} className="voice-limit">Bạn có thể nghe lại hoặc bỏ bản ghi trên thiết bị. Khi bấm gửi, bản ghi được chuyển tới Gemini để chép lời.
+      {pronunciationAvailable ? ' Sau khi xác nhận, bản ghi gốc có thể được xử lý để chấm phát âm qua Microsoft Azure.' : null}</p>}
     {codec && !restoring && !restoreError && !recording && !draft ? <div className="actions voice-controls">
-      {mode === 'idle' ? <button className="button-primary" type="button" disabled={disabled} onClick={() => void start()}><Icon name="microphone" />Ghi câu trả lời</button> : null}
+      {mode === 'idle' ? <button className="button-primary" type="button" disabled={disabled || micInUseByCoach} aria-describedby={recordingNotice} onClick={() => void start()}><Icon name="microphone" />Ghi câu trả lời</button> : null}
+      {mode === 'idle' && micInUseByCoach ? <p role="status">Phần đọc lại đang dùng micro.</p> : null}
       {mode === 'recording' ? <button className="button-danger" type="button" onClick={stop}><Icon name="close" size={20} />Dừng ghi âm</button> : null}
       {mode !== 'idle' ? <button type="button" onClick={() => { clear(); setError('') }}>Hủy ghi âm</button> : null}
       {mode === 'recording' ? <span className="voice-timer" role="timer" aria-live="off" aria-label={`Đã ghi ${seconds} giây`}>{seconds} / {maxRecordingSeconds} giây</span> : null}
@@ -324,11 +328,13 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, autoSta
     {recording && !draft ? <>
       <audio ref={playback} controls src={recording.url} aria-label="Nghe lại bản ghi" />
       <div className="actions">
-        <button className="button-primary" type="button" disabled={disabled || Boolean(status)} onClick={() => void upload()}><Icon name="send" size={20} />Gửi bản ghi để chép lời</button>
+        <button className="button-primary" type="button" disabled={disabled || Boolean(status)} aria-describedby={recordingNotice} onClick={() => void upload()}><Icon name="send" size={20} />Gửi bản ghi để chép lời</button>
         <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Bỏ bản ghi</button>
       </div>
     </> : null}
     {draft?.status === 'TRANSCRIBING' || draft?.status === 'READY' ? <div className="form-field voice-confirmation">
+      {draft.status === 'READY' && pronunciationAvailable ? <p className="voice-limit">Khi xác nhận, bản ghi còn hạn có thể được chấm phát âm qua Microsoft Azure.</p> : null}
+      {draft.status === 'TRANSCRIBING' && error ? <button type="button" onClick={() => { setError(''); setPoll(n => n + 1) }}>Tải lại trạng thái bản ghi</button> : null}
       <label htmlFor="voice-transcript">
         {draft.status === 'TRANSCRIBING' ? 'Đang chuyển giọng nói thành chữ…' : 'Nội dung vừa nói (sửa nhanh hoặc xóa để nói lại)'}
       </label>

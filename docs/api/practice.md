@@ -13,11 +13,11 @@ Các route dùng Session cookie, owner từ principal và CSRF cho POST. ID là 
 | POST /{id}/messages/{messageId}/explanation | JSON `{clientRequestId,retry?,acknowledgeUnknown?}`. Tạo hoặc thử lại giải thích cho câu AI gần nhất của buổi đang luyện. |
 | POST /{id}/operations/{operation}/retry | `acknowledgeUnknown`. Dùng lại tác vụ/lượt hiện có. |
 | POST /{id}/operations/{operation}/skip | Bỏ phản hồi FAILED/UNKNOWN. Giữ nguyên câu người học. Khi OPENING lỗi, dùng retry hoặc kết thúc buổi. |
-| POST /{id}/finish | Kết thúc khi không còn tác vụ PENDING/RUNNING. COMPLETED khi có ít nhất một lượt người học được AI trả lời thành công, còn lại ABANDONED. |
+| POST /{id}/finish | Kết thúc khi các tác vụ giữ trạng thái bận của buổi đã hoàn tất. COACH, EXPLAIN và PRONUNCIATION đang chạy không chặn thao tác này. COMPLETED khi có ít nhất một lượt người học được AI trả lời thành công, còn lại ABANDONED. |
 
 Quy tắc kết thúc áp dụng khi buổi chuyển từ ACTIVE sang trạng thái cuối. Các buổi đã đóng giữ nguyên trạng thái và cách tính thống kê trước đó. Câu đã gửi và các phản hồi hiện có vẫn xem được trong lịch sử. Tạo nhận xét và đếm số buổi hoàn thành dùng trạng thái COMPLETED. Lượt người học đã được lưu vẫn tính vào số lượt hoạt động.
 
-Client dùng lại cùng mã yêu cầu khi gửi lại nội dung đã chuẩn hóa. Mã trùng với dữ liệu khác trả 409. Khi một tác vụ đang chạy, request giống nhau đọc trạng thái, request bắt đầu tác vụ khác nhận 409. Hạn mức cục bộ trả 429 trước khi gọi provider.
+Client dùng lại cùng mã yêu cầu khi gửi lại nội dung đã chuẩn hóa. Mã trùng với dữ liệu khác trả 409. Khi tác vụ hội thoại giữ khóa buổi, yêu cầu giống nhau đọc trạng thái, yêu cầu bắt đầu thao tác khác cần khóa này trả 409. EXPLAIN và COACH có điều phối riêng. Hạn mức cục bộ trả 429 trước khi gọi provider.
 
 Buổi trả `roleCode` cùng vai người học, vai AI, bối cảnh và mục tiêu trong snapshot. Bỏ `roleCode` khi tạo sẽ dùng `DEFAULT`. Mã đúng định dạng nhưng không thuộc tình huống trả 404 `ROLE_NOT_AVAILABLE`. Đổi vai với cùng mã tạo buổi trả 409. Để luyện vai khác, bắt đầu một buổi mới.
 
@@ -26,6 +26,14 @@ Kết quả provider lỗi được biểu diễn trong `operation.status` và `
 Mỗi buổi tối đa 20 câu LEARNER được nhận. OPENING, HINT và thử lại không tăng số lượt. Snapshot khóa theo buổi và API chỉ trả các trường dành cho người học. Nội dung gợi ý và dữ liệu phản hồi thô không nằm trong bảng ai_attempts.
 
 Admission trả `503 ADMISSION_BUSY` khi chờ khóa toàn hệ thống quá hạn; `503 ADMISSION_UNAVAILABLE` khi không thể mở transaction/lấy connection hoặc bảo đảm cleanup khóa. BR-14 chuẩn hóa cả lỗi mở transaction do pool cạn về ADMISSION_UNAVAILABLE. Khi thử lại, giữ nguyên clientRequestId và nội dung; không coi riêng 503 là bằng chứng transaction trước chưa commit. Đọc lại trạng thái/tác vụ và giữ quy tắc retry/acknowledgeUnknown hiện có; server không tự gọi provider lại vì lỗi cleanup. Không thay cấu trúc DTO hoặc quy tắc quota/idempotency.
+
+## Góp ý từng câu và đọc lại
+
+- `POST /{id}/messages/{messageId}/coach`: Session/CSRF và owner-only, tin nguồn phải là LEARNER. Giao diện chỉ gọi khi người học yêu cầu. Coach dùng hạn mức theo phút và đồng thời riêng. Hết hạn mức góp ý trả 429 `COACH_QUOTA`, còn trần tổng AI trả `AI_QUOTA` nếu được bật. Yêu cầu trùng đang xử lý trả 409 `COACH_BUSY`, kết quả đã lưu được phát lại. Output sai trả 502. Thất bại xác định được chỉ retry trong giới hạn/cooldown. UNKNOWN hoặc lease hết hạn không tự retry. Coach có thể tiếp tục xử lý sau khi buổi kết thúc, nhưng không lưu kết quả nếu buổi đã bị xóa. [ADR 0025](../decisions/0025-separate-coach-admission.md)
+- `POST /{id}/coach-practice` nhận multipart gồm `clientRequestId` (16–64 ký tự chữ/số/`_`/`-`), `reference` không rỗng tối đa 1000 ký tự và WAV `file` tối đa 30 giây. Dùng chung quota ngày với G5, trả 429 khi hết quota và 409 khi đang có bản ghi chấm. Cùng mã/nội dung trả kết quả đã lưu. Khác nội dung trả `PRONUNCIATION_REQUEST_CONFLICT`. Mã cũ có kết quả chưa rõ trả 409 `PRONUNCIATION_OUTCOME_UNKNOWN`. Bản thu mới dùng mã mới và đặt chỗ quota lại.
+- Phản hồi đọc lại: `recognizedText`, `overall`, `accuracy`, `fluency`, `completeness`, `words`; mỗi từ dùng `accuracy`, `errorCode`, `phonemes`. Không có transcript thì để trống, không dùng `reference` thay thế.
+
+Hai endpoint lưu kết quả từ V34. Điều phối COACH độc lập yêu cầu V35. Kết quả bị xóa cùng buổi. [ADR 0024](../decisions/0024-practice-coach-safety.md) · [ADR 0025](../decisions/0025-separate-coach-admission.md)
 
 ## Hai chế độ buổi luyện
 
@@ -55,7 +63,7 @@ DTO gợi ý gồm `messageId`, `operationId`, `status`, `hint`, `errorCode`, `r
 
 Mỗi câu AI có tối đa một bản giải thích. GET trả `NOT_STARTED` khi chưa có tác vụ. Gửi trùng trả trạng thái hiện có. Một mã đã dùng để tạo giải thích cho câu khác trong cùng buổi trả 409. Câu không thuộc buổi, câu của người học hoặc buổi thuộc người khác trả 404. Tạo hoặc gọi lại sau khi buổi đóng hay sau khi đã có câu AI mới bị từ chối.
 
-Phản hồi gồm `messageId`, `status`, `errorCode`, `retryable`, `retryNotBefore`, `simpleEnglish` và `meaningVi`. Hai phần nội dung chỉ có khi kết quả được xác thực và lưu thành công. Khi kết quả lần trước chưa rõ, gửi `retry=true` cùng `acknowledgeUnknown=true` để xác nhận gọi lại. EXPLAIN dùng hạn mức chung và giải phóng khóa của buổi sau timeout. Tác vụ không tăng số lượt người học, nội dung không nằm trong transcript. Giao diện ẩn nghĩa tiếng Việt đến khi người học mở.
+Phản hồi gồm `messageId`, `status`, `errorCode`, `retryable`, `retryNotBefore`, `simpleEnglish` và `meaningVi`. Hai phần nội dung chỉ có khi kết quả được xác thực và lưu thành công. Khi kết quả lần trước chưa rõ, gửi `retry=true` cùng `acknowledgeUnknown=true` để xác nhận gọi lại. Từ V36, EXPLAIN chạy song song với lượt học chính và có hạn mức riêng. Hết hạn mức trả `EXPLANATION_QUOTA`. Hết trần tổng AI trả `AI_QUOTA` nếu đã cấu hình. Buổi có thể kết thúc khi EXPLAIN đang chạy, phần nội dung đến muộn bị loại và tác vụ trả `PRACTICE_ENDED`. Phần giải thích nằm ngoài transcript và số lượt. Giao diện ẩn nghĩa tiếng Việt đến khi người học mở. [ADR 0026](../decisions/0026-separate-explanation-admission.md)
 
 CHAT và HINT dùng phần hội thoại gần nhất vừa với CHAT_CONTEXT_LIMIT, tính cả chỉ dẫn hệ thống. Transcript đầy đủ vẫn được lưu. Nếu ngay cả chỉ dẫn và tin mới nhất vượt giới hạn, API trả CONTEXT_LIMIT.
 

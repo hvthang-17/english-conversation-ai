@@ -58,7 +58,6 @@ public class FeedbackService {
     Work work =
         sessions.reserve(
             () -> {
-              sessions.lockAccount(owner);
               Session session = sessions.lock(owner, id);
               if (!"COMPLETED".equals(session.status()))
                 throw sessions.error(

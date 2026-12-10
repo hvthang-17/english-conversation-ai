@@ -4,6 +4,7 @@ import static vn.englishconversation.testing.FixtureProvider.VALID_EXPLANATION;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.util.List;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -11,9 +12,29 @@ import vn.englishconversation.common.exception.ApiException;
 import vn.englishconversation.conversation.dto.*;
 
 import vn.englishconversation.testing.FullSystemMysqlFixture;
+import vn.englishconversation.voice.service.WaveAudio;
 
 @EnabledIfEnvironmentVariable(named="PHASE1_MYSQL_TEST", matches="true")
 class AssistantHelpMysqlTest extends FullSystemMysqlFixture {
+  @org.springframework.beans.factory.annotation.Autowired
+  vn.englishconversation.ai.repository.AiWorkRepository aiWork;
+
+  @Test
+  void geminiRecordsAttemptsAndKeepsExplanationOutsideTextBudget() {
+    var owner = owner();
+    long before = aiWork.totalAttempts();
+    var practice = service.create(owner, draft());
+    long id = Long.parseLong(practice.id());
+    var sent = service.send(owner, id, new SendTextRequest("Tea, please.", "gemini-budget-text"));
+    service.explain(owner, id, Long.parseLong(sent.messages().getLast().id()),
+        new ExplanationRequest("gemini-budget-explain", false, false));
+    assertEquals(List.of("GEMINI", "GEMINI", "GEMINI"), jdbc.queryForList("""
+        SELECT a.provider FROM ai_attempts a JOIN ai_requests r ON r.id=a.ai_request_id
+        WHERE r.session_id=? ORDER BY a.id
+        """, String.class, id));
+    assertEquals(2, aiWork.userMinuteAttempts(owner.id()));
+    assertEquals(before + 3, aiWork.totalAttempts());
+  }
 
   @Test
   void explainsLatestAssistantOnceAndKeepsItOutsideDialogue() throws Exception {
@@ -30,13 +51,17 @@ class AssistantHelpMysqlTest extends FullSystemMysqlFixture {
     var release = new CountDownLatch(1);
     provider.entered = entered;
     provider.release = release;
+    provider.pauseExplanationOnly = true;
+    PracticeResponse sent;
     try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
       var job = executor.submit(() -> service.explain(owner, id, opening, input));
       try {
         assertTrue(entered.await(5, TimeUnit.SECONDS));
         assertEquals("RUNNING", service.explain(owner, id, opening, input).status());
-        assertEquals(409, assertThrows(ApiException.class, () -> service.send(owner, id,
-            new SendTextRequest("Soup, please.", "explain-overlap"))).status);
+        sent = service.send(owner, id, new SendTextRequest("Soup, please.", "explain-overlap"));
+        assertEquals(1, sent.learnerTurns());
+        assertFalse(provider.lastPrompt.history().stream().anyMatch(item ->
+            item.content().equals("What do you want to order?")));
       } finally {
         release.countDown();
         provider.entered = null;
@@ -48,13 +73,9 @@ class AssistantHelpMysqlTest extends FullSystemMysqlFixture {
       assertEquals("Bạn muốn gọi món gì?", result.meaningVi());
       assertEquals(result, service.getExplanation(owner, id, opening));
       assertEquals(result, service.explain(owner, id, opening, input));
-      assertEquals(before + 1, provider.calls.get());
+      assertEquals(before + 2, provider.calls.get());
     }
-    assertEquals(practice.messages(), service.get(owner, id).messages());
-    assertEquals(0, service.get(owner, id).learnerTurns());
-    var sent = service.send(owner, id, new SendTextRequest("Soup, please.", "explain-normal-turn"));
-    assertFalse(provider.lastPrompt.history().stream().anyMatch(item ->
-        item.content().equals("What do you want to order?")));
+    assertEquals(sent.messages(), service.get(owner, id).messages());
     long newest = Long.parseLong(sent.messages().getLast().id());
     assertEquals(409, assertThrows(ApiException.class, () -> service.explain(owner, id, newest, input)).status);
     var another = service.create(owner, voicePractice());
@@ -112,6 +133,61 @@ class AssistantHelpMysqlTest extends FullSystemMysqlFixture {
         new ExplanationRequest("explain-quota", false, false))).status);
     assertEquals(before, provider.calls.get());
     assertEquals("NOT_STARTED", service.getExplanation(owner, id, latest).status());
+    assertEquals(2, service.send(owner, id, new SendTextRequest("Thank you.", "text-with-explain-quota")).learnerTurns());
+  }
+
+  @Test
+  void voiceHintAndFinishContinueWhileExplanationIsRunning() throws Exception {
+    var owner = owner();
+    var practice = service.create(owner, voicePractice());
+    long id = Long.parseLong(practice.id());
+    long opening = Long.parseLong(practice.messages().getFirst().id());
+    var input = new ExplanationRequest("explain-while-finish", false, false);
+    provider.pauseExplanationOnly = true;
+    provider.entered = new CountDownLatch(1);
+    provider.release = new CountDownLatch(1);
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var job = executor.submit(() -> service.explain(owner, id, opening, input));
+      try {
+        assertTrue(provider.entered.await(5, TimeUnit.SECONDS));
+        assertEquals("SUCCEEDED", service.hint(owner, id, new HintRequest(Long.toString(opening), "hint-with-explain")).status());
+        var wave = WaveAudio.read(wave(16000, 900, 1), 30);
+        var draft = service.uploadVoice(owner, id, "voice-with-explain", wave, false);
+        assertEquals("READY", draft.status());
+        assertEquals(1, service.confirmVoice(owner, id, Long.parseLong(draft.id()), "Soup, please.").learnerTurns());
+        assertEquals("COMPLETED", service.finish(owner, id).status());
+      } finally { provider.release.countDown(); }
+      var late = job.get(5, TimeUnit.SECONDS);
+      assertEquals("PRACTICE_ENDED", late.errorCode());
+      assertNull(late.simpleEnglish());
+      assertFalse(late.retryable());
+    }
+  }
+
+  @Test
+  void expiredExplanationIgnoresLateCompletionAndRequiresExplicitRetry() throws Exception {
+    var owner = owner();
+    var practice = service.create(owner, draft());
+    long id = Long.parseLong(practice.id());
+    long opening = Long.parseLong(practice.messages().getFirst().id());
+    var input = new ExplanationRequest("explain-expired", false, false);
+    provider.pauseExplanationOnly = true;
+    provider.entered = new CountDownLatch(1);
+    provider.release = new CountDownLatch(1);
+    try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+      var job = executor.submit(() -> service.explain(owner, id, opening, input));
+      try {
+        assertTrue(provider.entered.await(5, TimeUnit.SECONDS));
+        jdbc.update("UPDATE ai_requests SET processing_expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE session_id=? AND task_type='EXPLAIN'", id);
+        var expired = service.getExplanation(owner, id, opening);
+        assertEquals("UNKNOWN", expired.status());
+        assertEquals("LEASE_EXPIRED", expired.errorCode());
+        assertEquals(expired, service.explain(owner, id, opening, input));
+        assertEquals("UNKNOWN_ACK_REQUIRED", assertThrows(ApiException.class, () -> service.explain(owner, id, opening,
+            new ExplanationRequest("explain-expired", true, false))).code);
+      } finally { provider.release.countDown(); }
+      assertNull(job.get(5, TimeUnit.SECONDS).simpleEnglish());
+    }
   }
 
   @Test

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { partOfSpeechLabel } from '../../../shared/lib/part-of-speech'
 import '../styles/feedback.css'
@@ -52,7 +52,7 @@ export function SessionFeedback({ id, messages, speech, onSessionExpired }: {
   const [error, setError] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [acknowledged, setAcknowledged] = useState(false)
-  const [autoStarted, setAutoStarted] = useState(false)
+  const autoStarted = useRef(false)
   const [section, setSection] = useState<'goals' | 'corrections' | 'words'>('goals')
   const sectionId = useId()
   const path = `practice-sessions/${id}/feedback`
@@ -92,12 +92,14 @@ export function SessionFeedback({ id, messages, speech, onSessionExpired }: {
   }
 
   useEffect(() => {
-    if (review?.status === 'NOT_STARTED' && !pending && !running && !autoStarted) {
-      setAutoStarted(true)
+    if (review?.status !== 'NOT_STARTED' || pending || running || autoStarted.current) return
+    const timer = window.setTimeout(() => {
+      autoStarted.current = true
       void generate(false)
-    }
+    }, 0)
+    return () => window.clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [review?.status, pending, running, autoStarted])
+  }, [review?.status, pending, running])
 
   const result = review?.result
   const errors = result?.corrections.filter(item => item.itemType === 'ERROR') ?? []

@@ -1,14 +1,16 @@
 package vn.englishconversation.conversation.service;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import vn.englishconversation.ai.provider.TextProvider;
+import vn.englishconversation.ai.provider.TextProvider.Outcome;
+import vn.englishconversation.ai.config.ChatSettings;
+import vn.englishconversation.ai.repository.AiWorkRepository;
+import vn.englishconversation.ai.service.AiRequestCoordinator;
+import vn.englishconversation.ai.service.AiRequestCoordinator.Work;
 import vn.englishconversation.ai.provider.TextProvider.Prompt;
 import vn.englishconversation.ai.provider.TextProvider.Text;
 import vn.englishconversation.auth.security.AccountPrincipal;
@@ -16,8 +18,11 @@ import vn.englishconversation.common.exception.ApiException;
 import vn.englishconversation.config.features.FeatureEnabled;
 import vn.englishconversation.conversation.dto.TurnCoachResponse;
 import vn.englishconversation.conversation.repository.PracticeRepository;
+import vn.englishconversation.conversation.repository.TurnCoachRepository;
 import vn.englishconversation.pronunciation.dto.PronunciationData.Assessment;
 import vn.englishconversation.pronunciation.service.PronunciationProvider;
+import vn.englishconversation.pronunciation.service.PronunciationService;
+import vn.englishconversation.pronunciation.service.PronunciationAudio;
 import vn.englishconversation.voice.service.WaveAudio;
 
 @Service
@@ -57,36 +62,104 @@ public class TurnCoachService {
                   Map.entry("similarExample", Map.of("type", "string"))));
 
   private final PracticeRepository practices;
-  private final TextProvider provider;
   private final Optional<PronunciationProvider> pronunciationProvider;
+  private final Optional<PronunciationService> pronunciation;
+  private final Optional<PronunciationAudio> audioFiles;
+  private final PracticeSessionService sessions;
+  private final TurnCoachRepository store;
+  private final AiWorkRepository aiWork;
+  private final AiRequestCoordinator coordinator;
+  private final ChatSettings config;
   private final ObjectMapper json;
 
   public TurnCoachService(
       PracticeRepository practices,
-      TextProvider provider,
       Optional<PronunciationProvider> pronunciationProvider,
-      ObjectMapper json) {
+      Optional<PronunciationService> pronunciation,
+      Optional<PronunciationAudio> audioFiles,
+      ObjectMapper json, PracticeSessionService sessions, TurnCoachRepository store,
+      AiWorkRepository aiWork, AiRequestCoordinator coordinator, ChatSettings config) {
     this.practices = practices;
-    this.provider = provider;
     this.pronunciationProvider = pronunciationProvider;
+    this.pronunciation = pronunciation;
+    this.audioFiles = audioFiles;
+    this.sessions = sessions;
+    this.store = store;
+    this.aiWork = aiWork;
+    this.coordinator = coordinator;
+    this.config = config;
     this.json = json;
   }
 
   public TurnCoachResponse coach(AccountPrincipal owner, long sessionId, long messageId) {
-    var session =
-        practices
-            .ownedSession(sessionId, owner.id(), false)
-            .orElseThrow(() -> new ApiException(404, "SESSION_NOT_FOUND", "Không tìm thấy buổi luyện."));
+    String key = sessionId + ":coach:" + messageId;
+    Work work = sessions.reserve(() -> {
+      sessions.lock(owner, sessionId);
+      var previous = store.find(sessionId, "COACH", key);
+      if (previous.isPresent()) {
+        long operation = previous.get().request();
+        coordinator.expireCoach(sessionId, operation);
+        var state = sessions.request(sessionId, operation);
+        if (!"FAILED".equals(state.status()) || !state.retryable() || state.attemptCount() >= config.maxAttempts)
+          return Work.replay(sessionId, state.id());
+        if (aiWork.retryDelayCount(state.id()) > 0)
+          throw new ApiException(429, "RETRY_TOO_EARLY", "Hãy đợi trước khi thử phân tích lại.");
+        sessions.requireProvider();
+        return coordinator.claimCoach(owner.id(), sessionId, operation, (int) state.attemptCount(),
+            () -> prompt(sessionId, messageId));
+      }
+      sessions.requireProvider();
+      var prompt = prompt(sessionId, messageId);
+      long operation = sessions.addRequest(owner, sessionId, "COACH", "coach:" + messageId,
+          sessions.hash("coach|" + messageId));
+      store.create(operation, sessionId, messageId);
+      return coordinator.claimCoach(owner.id(), sessionId, operation, 0, () -> prompt);
+    });
+    Optional<String> result;
+    if (work.attempt() == 0) {
+      result = sessions.inTransaction().execute(ignored -> {
+        sessions.lock(owner, sessionId);
+        return store.result(work.request());
+      });
+    } else {
+      var call = coordinator.invoke(work, 12_000);
+      result = coordinator.complete(work, () -> {
+        sessions.lock(owner, sessionId);
+        coordinator.expireCoach(sessionId, work.request());
+        return true;
+      }, state -> {
+        Outcome outcome = call.outcome();
+        if (outcome.success()) {
+          try {
+            var validated = validate(messageId, outcome.text());
+            store.save(work.request(), json.writeValueAsString(validated));
+          } catch (IllegalArgumentException invalid) {
+            outcome = new Outcome(null, outcome.model(), outcome.providerId(), outcome.inputTokens(),
+                outcome.outputTokens(), outcome.cacheUsed(), "COACH_INVALID_OUTPUT", false, false, 0);
+          }
+        }
+        coordinator.recordOutcome(work, outcome, call.latency());
+        if (outcome.unknown())
+          aiWork.completeRequest("FAILED", false, "COACH_OUTCOME_UNKNOWN", 0, work.request());
+      }, () -> store.result(work.request()));
+    }
+    if (result.isEmpty()) {
+      var state = sessions.request(sessionId, work.request());
+      if ("RUNNING".equals(state.status()))
+        throw new ApiException(409, "COACH_BUSY", "Câu này đang được phân tích. Hãy tải lại sau.");
+      throw new ApiException(502, "COACH_FAILED", "Chưa có kết quả phân tích hợp lệ. Có thể thử lại nếu tác vụ cho phép.");
+    }
+    return json.readValue(result.get(), TurnCoachResponse.class);
+  }
+
+  private Prompt prompt(long sessionId, long messageId) {
+    var session = practices.session(sessionId);
     var messages = practices.messages(sessionId);
     var target =
         messages.stream()
             .filter(m -> m.id() == messageId && "LEARNER".equals(m.sender()))
             .findFirst()
             .orElseThrow(() -> new ApiException(404, "MESSAGE_NOT_FOUND", "Không tìm thấy câu cần phân tích."));
-
-    if (!provider.ready()) {
-      throw new ApiException(503, "AI_NOT_CONFIGURED", "Hội thoại AI chưa được cấu hình.");
-    }
 
     String previousAssistant =
         messages.stream()
@@ -95,7 +168,7 @@ public class TurnCoachService {
             .map(PracticeRepository.Message::content)
             .orElse("");
 
-    var prompt =
+    return
         new Prompt(
             """
             You are a friendly English coach for a Vietnamese learner targeting CEFR level %s.
@@ -131,63 +204,124 @@ public class TurnCoachService {
             640,
             SCHEMA);
 
-    var outcome = provider.generate(prompt);
-    if (!outcome.success()) {
-      throw new ApiException(502, "COACH_FAILED", "Chưa phân tích được ngữ pháp và từ vựng lúc này.");
-    }
+  }
 
+  TurnCoachResponse validate(long messageId, String output) {
     try {
-      JsonNode node = json.readTree(outcome.text());
+      if (output == null || output.length() > 12_000) throw new IllegalArgumentException();
+      JsonNode node = json.readTree(output);
+      if (node == null || !node.isObject() || node.size() != 12
+          || !node.path("answeredQuestion").isBoolean() || !node.path("grammarOk").isBoolean())
+        throw new IllegalArgumentException();
+      for (var field : List.of("relevanceFeedbackVi", "grammarFeedbackVi", "correctedSentence",
+          "correctedSentenceIpa", "vocabularyLevel", "levelMatchVi", "vocabularyTipVi",
+          "naturalExpression", "naturalNuanceVi", "similarExample")) {
+        JsonNode value = node.path(field);
+        if (!value.isString() || value.asString().isBlank() || value.asString().length() > 1000
+            || value.asString().codePoints().anyMatch(c -> Character.isISOControl(c) && c != 10 && c != 13 && c != 9))
+          throw new IllegalArgumentException();
+      }
+      if (!List.of("A1", "A2", "B1", "B2", "C1", "C2").contains(node.path("vocabularyLevel").asString()))
+        throw new IllegalArgumentException();
       return new TurnCoachResponse(
           String.valueOf(messageId),
-          node.path("answeredQuestion").asBoolean(true),
-          text(node.path("relevanceFeedbackVi"), "Bạn đã trả lời đúng trọng tâm câu hỏi."),
-          node.path("grammarOk").asBoolean(true),
-          text(node.path("grammarFeedbackVi"), "Ngữ pháp nhìn chung ổn."),
-          text(node.path("correctedSentence"), target.content()),
+          node.path("answeredQuestion").asBoolean(),
+          text(node.path("relevanceFeedbackVi"), ""),
+          node.path("grammarOk").asBoolean(),
+          text(node.path("grammarFeedbackVi"), ""),
+          text(node.path("correctedSentence"), ""),
           text(node.path("correctedSentenceIpa"), ""),
-          text(node.path("vocabularyLevel"), session.selectedLevel()),
-          text(node.path("levelMatchVi"), "Phù hợp trình độ " + session.selectedLevel() + "."),
-          text(node.path("vocabularyTipVi"), "Tiếp tục giữ cách diễn đạt tự nhiên như vậy."),
-          text(node.path("naturalExpression"), text(node.path("correctedSentence"), target.content())),
-          text(node.path("naturalNuanceVi"), "Cách diễn đạt tự nhiên và gần gũi hơn trong giao tiếp hàng ngày."),
+          text(node.path("vocabularyLevel"), ""),
+          text(node.path("levelMatchVi"), ""),
+          text(node.path("vocabularyTipVi"), ""),
+          text(node.path("naturalExpression"), ""),
+          text(node.path("naturalNuanceVi"), ""),
           text(node.path("similarExample"), ""));
     } catch (Exception e) {
-      throw new ApiException(502, "COACH_INVALID_OUTPUT", "Chưa đọc được phản hồi phân tích câu.");
+      throw new IllegalArgumentException("COACH_INVALID_OUTPUT", e);
     }
   }
 
   public Assessment practicePronunciation(
-      AccountPrincipal owner, long sessionId, String reference, WaveAudio audio) {
-    practices
-        .ownedSession(sessionId, owner.id(), false)
-        .orElseThrow(() -> new ApiException(404, "SESSION_NOT_FOUND", "Không tìm thấy buổi luyện."));
-    var pron =
-        pronunciationProvider
-            .filter(PronunciationProvider::available)
-            .orElseThrow(
-                () -> new ApiException(503, "PRONUNCIATION_DISABLED", "Chấm phát âm chưa khả dụng."));
-    Path temp = null;
-    try {
-      temp = Files.createTempFile("coach-pron-", ".wav");
-      Files.write(temp, audio.bytes());
-      var result = pron.assess(temp, reference == null ? "" : reference.strip(), "en-US");
-      if (result == null) {
-        throw new ApiException(422, "INSUFFICIENT_EVIDENCE", "Chưa nghe rõ tiếng nói để chấm. Hãy thử đọc lại rõ hơn.");
+      AccountPrincipal owner, long sessionId, String clientRequestId, String reference, WaveAudio audio) {
+    if (clientRequestId == null || !clientRequestId.matches("[a-zA-Z0-9_-]{16,64}")
+        || reference == null || reference.isBlank() || reference.length() > 1000)
+      throw new ApiException(400, "INVALID_COACH_REQUEST", "Câu mẫu hoặc mã lần đọc lại không hợp lệ.");
+    String key = sessionId + ":coach-pron:" + clientRequestId;
+    var pron = pronunciationProvider.orElseThrow(TurnCoachService::pronunciationDisabled);
+    var limits = pronunciation.orElseThrow(TurnCoachService::pronunciationDisabled);
+    var files = audioFiles.orElseThrow(TurnCoachService::pronunciationDisabled);
+    Work work = sessions.reserve(() -> {
+      sessions.lock(owner, sessionId);
+      if (!config.fingerprintsReady()) throw pronunciationDisabled();
+      String fingerprint = sessions.hash("coach-pron|" + reference.strip() + "|" + audio.digest());
+      var previous = store.find(sessionId, "PRONUNCIATION", key);
+      if (previous.isPresent()) {
+        if (!java.security.MessageDigest.isEqual(fingerprint.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+            previous.get().fingerprint().getBytes(java.nio.charset.StandardCharsets.US_ASCII)))
+          throw new ApiException(409, "PRONUNCIATION_REQUEST_CONFLICT", "Mã lần gửi đã dùng cho nội dung khác.");
+        return Work.replay(sessionId, previous.get().request());
       }
-      return result;
-    } catch (ApiException e) {
-      throw e;
-    } catch (Exception e) {
-      throw new ApiException(502, "PRONUNCIATION_FAILED", "Chưa chấm được phát âm lúc này.");
-    } finally {
-      if (temp != null) {
-        try {
-          Files.deleteIfExists(temp);
-        } catch (Exception ignored) {
-        }
-      }
+      limits.reserveCoachCall(owner.id());
+      long operation = sessions.addRequest(owner, sessionId, "PRONUNCIATION", "coach-pron:" + clientRequestId, fingerprint);
+      store.create(operation, sessionId, null);
+      // Không retry tự động: mỗi lần đọc mới cần mã mới và phải đặt chỗ quota lại.
+      aiWork.claimRequest(1, Math.max(300, config.leaseSeconds), "coach-pronunciation-v1", operation);
+      aiWork.startPronunciationAttempt(operation, pron.providerName());
+      return new Work(sessionId, operation, 1, new Prompt("", List.of(), 0));
+    });
+    if (work.attempt() == 0) {
+      var replay = sessions.inTransaction().execute(ignored -> {
+        sessions.lock(owner, sessionId);
+        limits.expireCoachReading(owner.id(), work.request());
+        return new ReadingReplay(sessions.request(sessionId, work.request()).status(), store.result(work.request()));
+      });
+      if ("UNKNOWN".equals(replay.status()))
+        throw new ApiException(409, "PRONUNCIATION_OUTCOME_UNKNOWN", "Chưa xác định được kết quả lần đọc. Hãy thu một bản mới để thử lại.");
+      return replay.result().map(value -> json.readValue(value, Assessment.class)).orElseThrow(() ->
+          new ApiException(409, "PRONUNCIATION_ALREADY_SUBMITTED", "Lần đọc này đang xử lý hoặc đã thất bại. Hãy đọc lại."));
     }
+    String file = null;
+    Assessment assessment = null;
+    String error = null;
+    boolean unknown = false;
+    long started = System.nanoTime();
+    try {
+      file = files.save(audio.bytes());
+      assessment = pron.assess(files.path(file), reference.strip(), "en-US");
+      if (assessment == null) error = "INSUFFICIENT_EVIDENCE";
+    } catch (PronunciationProvider.Failure e) {
+      error = "PRONUNCIATION_FAILED";
+      unknown = e.unknown();
+    } catch (Exception e) {
+      error = "PRONUNCIATION_FAILED";
+      unknown = true;
+    } finally {
+      // Nếu dọn thất bại, sweep removeOrphans hiện có sẽ thử lại sau TTL.
+      if (file != null) files.remove(file);
+    }
+    final Assessment checked = assessment;
+    final String failure = error;
+    final boolean uncertain = unknown;
+    var result = coordinator.complete(work, () -> {
+      sessions.lock(owner, sessionId);
+      limits.expireCoachReading(owner.id(), work.request());
+      return true;
+    }, state -> {
+      if (failure == null) store.save(work.request(), json.writeValueAsString(checked));
+      String status = failure == null ? "SUCCEEDED" : uncertain ? "UNKNOWN" : "FAILED";
+      aiWork.completeAttempt(status, pron.providerName(), null, null, null,
+          (System.nanoTime() - started) / 1_000_000, null, null, failure, work.request(), 1);
+      aiWork.completeRequest(status, false, failure, 0, work.request());
+    }, () -> store.result(work.request()));
+    return result.map(value -> json.readValue(value, Assessment.class)).orElseThrow(() ->
+        new ApiException(502, "PRONUNCIATION_FAILED", "Chưa chấm được phát âm. Hãy đọc lại một bản mới."));
+  }
+
+  private record ReadingReplay(String status, Optional<String> result) {}
+
+  private static ApiException pronunciationDisabled() {
+    return new ApiException(503, "PRONUNCIATION_DISABLED", "Chấm phát âm chưa khả dụng.");
   }
 
   private static String text(JsonNode node, String fallback) {

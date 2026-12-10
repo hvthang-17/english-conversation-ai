@@ -226,10 +226,7 @@ version=version+1 WHERE ai_request_id=?
   }
 
   /** Summarizes prior recurring errors and learning goal for Personal AI Memory (no PII). */
-  public String learnerMemorySummary(long sessionId) {
-    var owner = db.find("SELECT user_id FROM practice_sessions WHERE id=?", sessionId);
-    if (owner.isEmpty()) return "";
-    long userId = owner.get().number("user_id");
+  public String learnerMemorySummary(long userId, long sessionId) {
     var goal = db.find("SELECT learning_goal FROM learner_profiles WHERE user_id=?", userId)
         .map(r -> r.text("learning_goal"))
         .filter(g -> g != null && !g.isBlank())
@@ -240,7 +237,7 @@ version=version+1 WHERE ai_request_id=?
         JOIN practice_sessions ps ON ps.id = fi.session_id
         WHERE ps.user_id = ? AND ps.id <> ? AND fi.item_type = 'ERROR'
         GROUP BY fi.category, fi.rule_code
-        ORDER BY cnt DESC
+        ORDER BY cnt DESC, fi.category, fi.rule_code
         LIMIT 3
         """, userId, sessionId).stream()
         .map(r -> r.text("category") + "/" + r.text("rule_code"))

@@ -140,10 +140,11 @@ public class PracticeController {
   public vn.englishconversation.pronunciation.dto.PronunciationData.Assessment coachPractice(
       @AuthenticationPrincipal AccountPrincipal owner,
       @PathVariable long id,
+      @RequestParam String clientRequestId,
       @RequestParam String reference,
       @RequestPart MultipartFile file) {
     var audio = WaveAudio.read(file, WaveAudio.CONVERSATION_MAX_SECONDS);
-    return turnCoach.practicePronunciation(owner, id, reference, audio);
+    return turnCoach.practicePronunciation(owner, id, clientRequestId, reference, audio);
   }
 
   @PostMapping("/{id}/operations/{operation}/retry")

@@ -78,6 +78,7 @@ DELETE s FROM feedback_suggestions s JOIN session_feedback f ON f.id=s.feedback_
 """,
         id);
     db.update("DELETE FROM session_feedback WHERE session_id=?", id);
+    db.update("DELETE FROM practice_coach_results WHERE session_id=?", id);
     db.update("DELETE FROM messages WHERE session_id=?", id);
     db.update("""
         UPDATE pronunciation_attempts p JOIN ai_requests r ON r.id=p.ai_request_id

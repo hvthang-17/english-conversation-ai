@@ -159,17 +159,16 @@
   .practice-chat .pronunciation-breakdown { padding: 12px; }
 }
 
-/* Color-coded pronunciation chips, stress tips, 1-1 auto-mic toggle, and inline grammar/vocab coaching */
-.pronunciation-inline-feedback { margin-top: 12px; padding: 12px; border-radius: var(--radius-control); background: var(--surface); color: var(--text); }
-.pronunciation-word-chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.pronunciation-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-weight: 600; font-size: 0.9rem; border: 1px solid transparent; }
-.pronunciation-chip.is-good, .pronunciation-word-card.is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
-.pronunciation-chip.is-fair, .pronunciation-word-card.is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
-.pronunciation-chip.is-poor, .pronunciation-word-card.is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
-.pronunciation-tips { margin: 10px 0 0; padding-left: 18px; font-size: var(--font-size-meta); color: var(--text); }
-.pronunciation-tips li { margin-bottom: 4px; }
-.pronunciation-retry-actions { margin-top: 10px; gap: 8px; }
-.practice-automic-toggle { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: var(--font-size-meta); color: var(--text-muted); cursor: pointer; }
+/* Pronunciation feedback within the conversation. */
+.practice-chat .pronunciation-inline-feedback { margin-top: 12px; padding: 12px; border-radius: var(--radius-control); background: var(--surface); color: var(--text); }
+.practice-chat .pronunciation-word-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.practice-chat .pronunciation-chip { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px; font-weight: 600; font-size: 0.9rem; border: 1px solid transparent; }
+.practice-chat :is(.pronunciation-chip, .pronunciation-word-card).is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
+.practice-chat :is(.pronunciation-chip, .pronunciation-word-card).is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
+.practice-chat :is(.pronunciation-chip, .pronunciation-word-card).is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
+.practice-chat .pronunciation-tips { margin: 10px 0 0; padding-left: 18px; font-size: var(--font-size-meta); color: var(--text); }
+.practice-chat .pronunciation-tips li { margin-bottom: 4px; }
+.practice-chat .pronunciation-retry-actions { margin-top: 10px; gap: 8px; }
 .turn-coach { margin-top: 10px; }
 .turn-coach-trigger { min-height: 36px; padding: 6px 12px; font-size: var(--font-size-meta); background: rgba(255, 255, 255, 0.92); color: var(--primary); border-color: rgba(255, 255, 255, 0.5); }
 .turn-coach-card { padding: 12px; border-radius: var(--radius-control); background: var(--surface); color: var(--text); font-size: var(--font-size-meta); }
@@ -214,11 +213,11 @@
 .coach-said-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
 .coach-speak-btn { width: 32px; min-width: 32px; height: 32px; padding: 5px; flex: none; }
 .coach-ipa { font-size: 0.9rem; color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; }
-.pronunciation-chip-col { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 10px; border-radius: 10px; border: 1px solid transparent; }
-.pronunciation-chip-col.is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
-.pronunciation-chip-col.is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
-.pronunciation-chip-col.is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
-.pronunciation-chip-word { font-weight: 600; font-size: 0.92rem; }
-.pronunciation-chip-ipa { font-size: 0.74rem; opacity: 0.85; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.practice-chat .pronunciation-chip-col { display: inline-flex; flex-direction: column; align-items: center; padding: 4px 10px; border-radius: 10px; border: 1px solid transparent; }
+.practice-chat .pronunciation-chip-col.is-good { background: #e8f7ee; color: #146c38; border-color: #a9DFBF; }
+.practice-chat .pronunciation-chip-col.is-fair { background: #fff7df; color: #8a5a00; border-color: #f3d27a; }
+.practice-chat .pronunciation-chip-col.is-poor { background: #fdeaea; color: #a61d24; border-color: #f5b5b8; }
+.practice-chat .pronunciation-chip-word { font-weight: 600; font-size: 0.92rem; }
+.practice-chat .pronunciation-chip-ipa { font-size: 0.74rem; opacity: 0.85; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .coach-retry-box { padding: 12px 14px; border-radius: var(--radius-control); background: var(--surface-muted); border: 1px dashed var(--control-border); display: grid; gap: 10px; }
 .coach-mic-btn { min-height: 36px; padding: 6px 12px; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px; }

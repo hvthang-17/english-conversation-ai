@@ -83,6 +83,7 @@ public class PracticeSessionService {
     long scenario = CatalogService.id(input.scenarioId());
     // Replay must still work when the provider/fingerprint configuration is disabled.
     String fingerprint = prepareFingerprint("start|" + scenario + "|" + input.level() + "|" + input.mode() + "|" + input.roleCode());
+    String memory = prepareMemory(owner, 0);
     Work work =
         reserve(
             () -> {
@@ -119,14 +120,13 @@ public class PracticeSessionService {
                   practices.createSession(owner.id(), scenario, input.clientRequestId(), fingerprint, input.level(), json.writeValueAsString(snapshot), input.mode(), input.mode(), input.roleCode());
               long request = addRequest(owner, id, "CHAT", "opening", fingerprint);
               addTurn(id, 0, "opening", fingerprint, "OPENING", request);
-              return claim(owner, id, request, 0);
+              return claimConversation(owner, id, request, 0, memory);
             });
     return execute(owner, work);
   }
 
   public PracticeResponse switchToText(AccountPrincipal owner, long id) {
     return tx.execute(ignored -> {
-      lockAccount(owner);
       Session session = lock(owner, id);
       if ("VOICE".equals(session.mode())) {
         active(session);
@@ -141,10 +141,10 @@ public class PracticeSessionService {
     if (!validText(text, config.inputLimit))
       throw error(400, "INVALID_MESSAGE", "Câu gửi trống, quá dài hoặc chứa ký tự điều khiển.");
     String fingerprint = prepareFingerprint("text|" + text);
+    String memory = prepareMemory(owner, id);
     Work work =
         reserve(
             () -> {
-              lockAccount(owner);
               Session session = lock(owner, id);
               expire(id);
               var prior =
@@ -155,18 +155,18 @@ public class PracticeSessionService {
                         .equals(prior.get().requestFingerprint())) throw reused();
                 return Work.replay(id, prior.get().aiRequestId());
               }
-              return acceptLearner(owner, id, session, input.clientRequestId(), text, null, fingerprint);
+              return acceptLearner(owner, id, session, input.clientRequestId(), text, null, fingerprint, memory);
             });
     return execute(owner, work);
   }
 
   public Work acceptLearner(
-      AccountPrincipal owner, long id, Session session, String key, String text, Long audioId) {
-    return acceptLearner(owner, id, session, key, text, audioId, null);
+      AccountPrincipal owner, long id, Session session, String key, String text, Long audioId, String memory) {
+    return acceptLearner(owner, id, session, key, text, audioId, null, memory);
   }
 
   private Work acceptLearner(
-      AccountPrincipal owner, long id, Session session, String key, String text, Long audioId, String fingerprint) {
+      AccountPrincipal owner, long id, Session session, String key, String text, Long audioId, String fingerprint, String memory) {
     eligible(session, id);
     int count = turnCount(id);
     if (practices.failedTurnCount(id, count) > 0)
@@ -178,7 +178,7 @@ public class PracticeSessionService {
     long turn = addTurn(id, count + 1, key, fingerprint,
         audioId == null ? "LEARNER_TEXT" : "LEARNER_AUDIO", operation);
     practices.addLearnerMessage(id, turn, text, audioId == null ? "TEXT" : "AUDIO", audioId);
-    return claim(owner, id, operation, 0);
+    return claimConversation(owner, id, operation, 0, memory);
   }
 
 
@@ -219,10 +219,10 @@ public class PracticeSessionService {
 
   public PracticeResponse retry(
       AccountPrincipal owner, long id, long operation, RetryRequest input) {
+    String memory = prepareMemory(owner, id);
     Work work =
         reserve(
             () -> {
-              lockAccount(owner);
               Session session = lock(owner, id);
               expire(id);
               var request = request(id, operation);
@@ -259,7 +259,7 @@ public class PracticeSessionService {
                   > 0) throw error(429, "RETRY_TOO_EARLY", "Hãy đợi trước khi thử lại.");
               idle(id, operation);
               requireProvider();
-              return claim(owner, id, operation, attempts);
+              return claimConversation(owner, id, operation, attempts, memory);
             });
     return execute(owner, work);
   }
@@ -267,7 +267,6 @@ public class PracticeSessionService {
   public PracticeResponse skip(AccountPrincipal owner, long id, long operation) {
     return tx.execute(
         status -> {
-          lockAccount(owner);
           active(lock(owner, id));
           expire(id);
           var request = request(id, operation);
@@ -289,7 +288,6 @@ public class PracticeSessionService {
   public PracticeResponse finish(AccountPrincipal owner, long id) {
     return tx.execute(
         status -> {
-          lockAccount(owner);
           if ("ACTIVE".equals(lock(owner, id).status())) {
             expire(id);
             if (aiWork.pendingSessionRequests(id)
@@ -348,14 +346,23 @@ public class PracticeSessionService {
     return coordinator.reserve(work);
   }
 
-  public Work claim(AccountPrincipal owner, long id, long operation, int previous) {
-    return claim(owner, id, operation, previous, null);
+  public String prepareMemory(AccountPrincipal owner, long session) {
+    return config.fingerprintsReady() ? practices.learnerMemorySummary(owner.id(), session) : "";
+  }
+
+  public Work claimConversation(AccountPrincipal owner, long id, long operation, int previous, String memory) {
+    return claim(owner, id, operation, previous, () -> buildPrompt(id, operation, memory));
   }
 
   public Work claim(AccountPrincipal owner, long id, long operation, int previous, Prompt supplied) {
-    lockAccount(owner);
+    return claim(owner, id, operation, previous, () -> supplied);
+  }
+
+  private Work claim(AccountPrincipal owner, long id, long operation, int previous, Supplier<Prompt> prompt) {
+    // Callers already hold the owner and session locks acquired by lock(owner, id),
+    // or the owner lock when this transaction created the session.
     return coordinator.claim(owner.id(), id, operation, previous,
-        () -> supplied == null ? buildPrompt(id, operation) : supplied, FeedbackAnalysis.VERSION, () -> {
+        prompt, FeedbackAnalysis.VERSION, () -> {
           practices.startTurn(config.leaseSeconds, operation);
           feedback.setStatus(operation, "RUNNING");
           touch(id);
@@ -414,12 +421,11 @@ public class PracticeSessionService {
     return coordinator.recordOutcome(work, result, latency);
   }
 
-  public Prompt buildPrompt(long id, long operation) {
+  private Prompt buildPrompt(long id, long operation, String memory) {
     Session session = practices.session(id);
     Snapshot snapshot = snapshot(session);
     boolean hint = "HINT".equals(request(id, operation).taskType());
     boolean opening = opening(id) == operation;
-    String memory = practices.learnerMemorySummary(id);
     String levelGuide = levelGuidance(session.selectedLevel());
     String instruction =
         """
@@ -479,7 +485,7 @@ Return plain English text only.
   public void expire(long id) {
     coordinator.expire(id, expired -> {
       long operation = expired.id();
-      if (Set.of("TRANSCRIPTION", "EXPLAIN", "HINT").contains(expired.taskType())) {
+      if (Set.of("TRANSCRIPTION", "HINT").contains(expired.taskType())) {
         if ("TRANSCRIPTION".equals(expired.taskType())) failVoice(operation);
       } else {
         practices.expireTurn(operation);
@@ -616,6 +622,7 @@ Return plain English text only.
     return coordinator.createRequest(owner.id(), id, task, id + ":" + key, fingerprint, switch (task) {
           case "FEEDBACK" -> FeedbackAnalysis.VERSION;
           case "EXPLAIN" -> ExplanationAnalysis.VERSION;
+          case "COACH" -> "turn-coach-v1";
           case "TRANSCRIPTION" -> "voice-transcription-v1";
           default -> "practice-text-v1";
         });

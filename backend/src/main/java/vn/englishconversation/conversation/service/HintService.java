@@ -27,8 +27,8 @@ public class HintService {
   public HintResponse hint(AccountPrincipal owner, long id, HintRequest input) {
     long message = CatalogService.id(input.messageId());
     String fingerprint = sessions.prepareFingerprint("hint|" + message);
+    String memory = sessions.prepareMemory(owner, id);
     Work work = sessions.reserve(() -> {
-      sessions.lockAccount(owner);
       Session session = sessions.lock(owner, id);
       sessions.assistantSource(id, message);
       sessions.expire(id);
@@ -45,7 +45,7 @@ public class HintService {
       long request = sessions.addRequest(owner, id, "HINT", "hint:" + input.clientRequestId(),
           fingerprint != null ? fingerprint : sessions.hash("hint|" + message));
       help.createHint(id, message, request);
-      return sessions.claim(owner, id, request, 0);
+      return sessions.claimConversation(owner, id, request, 0, memory);
     });
     if (work.attempt() != 0) sessions.execute(owner, work);
     return getHint(owner, id, message);

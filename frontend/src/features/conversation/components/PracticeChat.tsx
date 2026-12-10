@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { ApiError, getJson, mutateForm, mutateJson } from '../../../shared/api/client'
 import { recordingType, toWave } from '../../../shared/lib/audio/recording'
 import { PageHeading } from '../../../shared/ui/PageHeading'
@@ -93,7 +93,7 @@ function PronunciationDetails({ result, content, speech }: {
       </button>
     </div>
     {transcriptMismatch && result.recognizedText ? <p className="coach-muted">
-      <strong>Azure nghe thành:</strong> “<span lang="en">{result.recognizedText}</span>” (khác với câu bạn xác nhận — một số từ đã bị nhận nhầm do phát âm lệch).
+      <strong>Hệ thống nghe thành:</strong> “<span lang="en">{result.recognizedText}</span>” (khác với câu bạn xác nhận).
     </p> : null}
     {tiers.length ? <div className="pronunciation-word-chips" aria-label="Đánh giá phát âm từng từ">
       {tiers.map(({ word, mismatched, tier }, index) => {
@@ -121,92 +121,147 @@ function PronunciationDetails({ result, content, speech }: {
   </div>
 }
 
-function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired }: {
+function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acquireMic, micInUseByVoice }: {
   sessionId: string
   reference: string
   speech: ReturnType<typeof useSpeech>
   onSessionExpired: () => void
+  acquireMic: () => (() => void) | null
+  micInUseByVoice: boolean
 }) {
   const [recording, setRecording] = useState(false)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
   const [retryResult, setRetryResult] = useState<Pronunciation | null>(null)
-  const recorderRef = useRef<{ recorder: MediaRecorder; stream: MediaStream } | null>(null)
+  const recorderRef = useRef<{ recorder: MediaRecorder; stream: MediaStream; releaseMic: () => void } | null>(null)
+  const generation = useRef(0)
+  const [starting, setStarting] = useState(false)
+  const stopTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const request = useRef<AbortController | null>(null)
   const codec = recordingType()
 
-  async function toggleMic() {
-    if (checking) return
-    if (recording && recorderRef.current) {
-      recorderRef.current.recorder.stop()
-      recorderRef.current.stream.getTracks().forEach(t => t.stop())
+  useEffect(() => () => {
+    generation.current++
+    if (stopTimer.current) clearTimeout(stopTimer.current)
+    request.current?.abort()
+    const active = recorderRef.current
+    if (active) {
+      active.recorder.onstop = null
+      if (active.recorder.state !== 'inactive') active.recorder.stop()
+      active.stream.getTracks().forEach(track => track.stop())
+      active.releaseMic()
       recorderRef.current = null
-      setRecording(false)
+    }
+  }, [])
+
+  async function toggleMic() {
+    if (checking || starting) return
+    if (recording && recorderRef.current) {
+      const { recorder } = recorderRef.current
+      if (recorder.state === 'recording') recorder.stop()
       return
     }
     if (!codec) { setError('Trình duyệt chưa hỗ trợ ghi âm.'); return }
+    const releaseMic = acquireMic()
+    if (!releaseMic) return
     setError('')
+    const version = generation.current
+    setStarting(true)
+    let stream: MediaStream | undefined
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } })
+      speech.stop()
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1 } })
+      if (version !== generation.current) { stream.getTracks().forEach(t => t.stop()); releaseMic(); return }
       const recorder = new MediaRecorder(stream, { mimeType: codec, audioBitsPerSecond: 64_000 })
+      const activeStream = stream
       const chunks: Blob[] = []
       recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data) }
       recorder.onstop = async () => {
+        activeStream.getTracks().forEach(t => t.stop())
+        releaseMic()
+        recorderRef.current = null
+        if (stopTimer.current) clearTimeout(stopTimer.current)
+        if (version !== generation.current) return
+        setRecording(false)
         const blob = new Blob(chunks, { type: recorder.mimeType || codec })
         if (!blob.size) return
         setChecking(true)
         try {
           const wav = await toWave(blob, 30)
+          if (version !== generation.current) return
           const form = new FormData()
           form.set('file', wav, 'coach-retry.wav')
           form.set('reference', reference)
+          form.set('clientRequestId', crypto.randomUUID())
           const controller = new AbortController()
+          request.current = controller
           const res = await mutateForm(`practice-sessions/${sessionId}/coach-practice`, form, controller.signal) as {
-            recognizedText?: string; pronScore?: number; accuracyScore?: number; fluencyScore?: number
-            words?: { word: string; accuracyScore: number | null; errorCode: string | null; phonemes?: { expectedIpa: string; accuracy: number | null }[] }[]
+            recognizedText?: string; overall?: number; accuracy?: number; fluency?: number
+            words?: { word: string; accuracy: number | null; errorCode: string | null; phonemes?: { expectedIpa: string; accuracy: number | null }[] }[]
           }
+          if (version !== generation.current) return
           setRetryResult({
             status: 'SUCCEEDED',
-            overall: res.pronScore ?? null,
-            accuracy: res.accuracyScore ?? null,
-            fluency: res.fluencyScore ?? null,
-            recognizedText: res.recognizedText ?? reference,
+            overall: res.overall ?? null,
+            accuracy: res.accuracy ?? null,
+            fluency: res.fluency ?? null,
+            recognizedText: res.recognizedText ?? '',
             words: (res.words ?? []).map(w => ({
               word: w.word,
-              accuracy: w.accuracyScore,
+              accuracy: w.accuracy ?? null,
               errorCode: w.errorCode,
               phonemes: (w.phonemes ?? []).map(p => ({ expectedIpa: p.expectedIpa, accuracy: p.accuracy })),
             })),
           })
         } catch (failure) {
+          if (version !== generation.current) return
           if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
           else setError(failure instanceof Error ? failure.message : 'Chưa chấm được lần đọc lại.')
         } finally {
-          setChecking(false)
+          if (version === generation.current) setChecking(false)
         }
       }
+      recorder.onerror = () => {
+        recorder.onstop = null
+        if (recorder.state !== 'inactive') recorder.stop()
+        activeStream.getTracks().forEach(t => t.stop())
+        releaseMic()
+        recorderRef.current = null
+        if (stopTimer.current) clearTimeout(stopTimer.current)
+        if (version === generation.current) { setRecording(false); setError('Ghi âm bị gián đoạn. Hãy thử lại.') }
+      }
       recorder.start()
-      recorderRef.current = { recorder, stream }
+      recorderRef.current = { recorder, stream, releaseMic }
       setRecording(true)
+      stopTimer.current = setTimeout(() => {
+        if (recorder.state === 'recording') recorder.stop()
+      }, 30_000)
     } catch {
-      setError('Không truy cập được micro.')
+      stream?.getTracks().forEach(t => t.stop())
+      releaseMic()
+      if (version === generation.current) setError('Không truy cập được micro.')
+    } finally {
+      if (version === generation.current) setStarting(false)
     }
   }
 
   return <div className="coach-retry-box">
+    <p className="coach-muted">Bản ghi tối đa 30 giây. Dịch vụ chấm có thể xử lý âm thanh qua Microsoft Azure hoặc dịch vụ chấm phát âm local tùy cấu hình.</p>
     <div className="coach-section-title">
       <strong>Đọc lại câu này để kiểm tra</strong>
       <button type="button" className={recording ? 'button-danger coach-mic-btn' : 'button-primary coach-mic-btn'}
-        disabled={checking} onClick={() => void toggleMic()}>
+        disabled={checking || starting || micInUseByVoice} onClick={() => void toggleMic()}>
         <Icon name={recording ? 'close' : 'microphone'} size={20} />
-        {recording ? 'Dừng & chấm' : checking ? 'Đang chấm…' : 'Bấm đọc lại'}
+        {recording ? 'Dừng & chấm' : checking ? 'Đang chấm…' : starting ? 'Đang chờ quyền micro…' : 'Bấm đọc lại'}
       </button>
     </div>
+    {micInUseByVoice ? <p role="status" className="coach-muted">Phần ghi hội thoại đang dùng micro.</p> : null}
     {error ? <p role="alert" className="form-error">{error}</p> : null}
     {retryResult ? <PronunciationDetails result={retryResult} content={reference} speech={speech} /> : null}
   </div>
 }
 
-function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, coachMap, loadingId, errorMap, onAnalyze, onSessionExpired }: {
+function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, coachMap, loadingId, errorMap, onAnalyze, onSessionExpired, acquireMic, micInUseByVoice }: {
   sessionId: string
   selectedLine: { id: string; content: string; pronunciation?: Pronunciation | null } | null
   targetLevel: string
@@ -216,13 +271,15 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
   errorMap: Record<string, string>
   onAnalyze: (messageId: string) => void
   onSessionExpired: () => void
+  acquireMic: () => (() => void) | null
+  micInUseByVoice: boolean
 }) {
   if (!selectedLine) {
     return <aside className="practice-coach-panel" aria-label="Góp ý cá nhân hóa">
       <div className="coach-empty">
         <Icon name="lightbulb" size={24} />
         <h3>Góp ý cá nhân hóa ({targetLevel})</h3>
-        <p>Hãy nói hoặc gửi câu trả lời đầu tiên. Hệ thống sẽ phân tích ngay xem bạn đã trả lời đúng trọng tâm chưa, ngữ pháp, từ vựng và phát âm cần sửa ở đâu.</p>
+        <p>Sau khi gửi câu trả lời đầu tiên, bạn có thể chọn phân tích từng câu.</p>
       </div>
     </aside>
   }
@@ -248,7 +305,7 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
     </header>
 
     {loading ? <p className="coach-loading" role="status">Đang phân tích câu trả lời, ngữ pháp và từ vựng…</p> : null}
-    {error ? <div className="coach-error"><p role="alert">{error}</p><button type="button" onClick={() => onAnalyze(selectedLine.id)}>Thử phân tích lại</button></div> : null}
+    {error ? <div className="coach-error"><p role="alert">{error}</p><button type="button" disabled={loadingId !== null} onClick={() => onAnalyze(selectedLine.id)}>Thử phân tích lại</button></div> : null}
 
     {coach ? <>
       <div className="coach-badges">
@@ -300,9 +357,10 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
         {coach.similarExample ? <p className="coach-muted"><strong>Ví dụ tương tự:</strong> <span lang="en">{coach.similarExample}</span></p> : null}
       </div> : null}
 
-      <CoachPracticeMic key={coach.correctedSentence} sessionId={sessionId} reference={coach.correctedSentence} speech={speech} onSessionExpired={onSessionExpired} />
-    </> : !loading ? <button type="button" className="button-primary" onClick={() => onAnalyze(selectedLine.id)}>
-      <Icon name="lightbulb" size={20} />Phân tích câu này
+      <CoachPracticeMic key={selectedLine.id} sessionId={sessionId} reference={coach.correctedSentence} speech={speech}
+        onSessionExpired={onSessionExpired} acquireMic={acquireMic} micInUseByVoice={micInUseByVoice} />
+    </> : !loading && !error ? <button type="button" className="button-primary" disabled={loadingId !== null} onClick={() => onAnalyze(selectedLine.id)}>
+      <Icon name="lightbulb" size={20} />{loadingId ? 'Đang phân tích câu khác…' : 'Phân tích câu này'}
     </button> : null}
 
     {pron ? <div className="coach-pron-wrap">
@@ -392,11 +450,10 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   const [ack, setAck] = useState(false)
   const [hintAck, setHintAck] = useState<string | null>(null)
   const [voiceBusy, setVoiceBusy] = useState(false)
-  const [explainBusy, setExplainBusy] = useState(false)
   const [capturing, setCapturing] = useState(false)
+  const [micOwner, setMicOwner] = useState<'voice' | 'coach' | null>(null)
+  const microphone = useRef<symbol | null>(null)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
-  const [autoMic, setAutoMic] = useState(true)
-  const [autoStartSignal, setAutoStartSignal] = useState(0)
   const [selectedTurnId, setSelectedTurnId] = useState<string | null>(null)
   const [coachMap, setCoachMap] = useState<Record<string, TurnCoach>>({})
   const [coachLoadingId, setCoachLoadingId] = useState<string | null>(null)
@@ -408,14 +465,13 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   const followMessages = useRef(true)
   const speech = useSpeech()
   const lastAutoPlayedId = useRef<string | null>(null)
-  const wasPlayingAssistantId = useRef<string | null>(null)
   const draftKey = useRef<{ text: string; id: string } | null>(null)
   const hintKey = useRef<{ messageId: string; clientRequestId: string } | null>(null)
+  const statusRead = useRef<AbortController | null>(null)
   const busy = data?.operation?.status === 'RUNNING' || data?.operation?.status === 'PENDING'
 
   const assessments = data?.messages.flatMap(line => line.pronunciation ? [line.pronunciation] : []) ?? []
   const scoringCount = assessments.filter(pronunciationPending).length
-  const scoring = scoringCount > 0
   useEffect(() => {
     if (followMessages.current && transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight
   }, [data?.messages.length])
@@ -435,24 +491,57 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   }, [keyboardOpen])
 
   useEffect(() => {
-    if (pending) return
+    if (pending || voiceBusy) return
     const controller = new AbortController()
-    function load() {
-      getJson(`practice-sessions/${id}`, controller.signal).then(practice).then(next => {
-        if (!controller.signal.aborted) setData(next)
-      }).catch((failure: unknown) => {
+    statusRead.current = controller
+    let timer: ReturnType<typeof setTimeout> | undefined
+    async function load(keepPolling: boolean) {
+      if (controller.signal.aborted) return
+      try {
+        const next = practice(await getJson(`practice-sessions/${id}`, controller.signal))
         if (controller.signal.aborted) return
-        if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
-        else setError(failure instanceof Error ? failure.message : 'Không tải được buổi luyện.')
-      })
+        setData(next)
+        keepPolling = next.operation?.status === 'RUNNING' || next.operation?.status === 'PENDING' ||
+          next.messages.some(line => line.pronunciation && pronunciationPending(line.pronunciation))
+      } catch (failure) {
+        if (controller.signal.aborted) return
+        if (failure instanceof ApiError && failure.status === 401) { onSessionExpired(); return }
+        setError(failure instanceof Error ? failure.message : 'Không tải được buổi luyện.')
+      }
+      if (keepPolling) timer = setTimeout(() => void load(true), 1500)
     }
-    if (!busy) load()
-    const timer = busy || scoring ? setInterval(load, 1500) : undefined
-    return () => { clearInterval(timer); controller.abort() }
-  }, [id, refresh, busy, scoring, pending, onSessionExpired])
+    void load(false)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [id, refresh, pending, voiceBusy, onSessionExpired])
+
+  const onVoiceBusy = useCallback((working: boolean) => {
+    if (working) {
+      statusRead.current?.abort()
+      setRefresh(current => current + 1)
+    }
+    setVoiceBusy(working)
+  }, [])
+
+  function acquireMicrophone(owner: 'voice' | 'coach') {
+    if (microphone.current !== null) return null
+    const lease = Symbol()
+    microphone.current = lease
+    setMicOwner(owner)
+    return () => {
+      if (microphone.current !== lease) return
+      microphone.current = null
+      setMicOwner(null)
+    }
+  }
+
+  function reload() {
+    statusRead.current?.abort()
+    setError(''); setRefresh(current => current + 1)
+  }
 
   async function action(path: string, title: string, body?: unknown) {
     if (pending) return null
+    statusRead.current?.abort()
     setPending(title); setError('')
     try {
       const next = practice(await mutateJson(`practice-sessions/${id}/${path}`, body))
@@ -462,7 +551,7 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
       if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
       else setError(failure instanceof Error ? failure.message : 'Không hoàn tất được thao tác.')
       return null
-    } finally { setPending('') }
+    } finally { setPending(''); setRefresh(current => current + 1) }
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -481,6 +570,7 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   async function getHint(messageId: string) {
     if (pending) return
     if (hintKey.current?.messageId !== messageId) hintKey.current = { messageId, clientRequestId: crypto.randomUUID() }
+    statusRead.current?.abort()
     setError(''); setPending('Đang chờ gợi ý…')
     try {
       const result = await mutateJson(`practice-sessions/${id}/hints`, hintKey.current) as Hint
@@ -489,10 +579,10 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
     } catch (failure) {
       if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
       else setError(failure instanceof Error ? failure.message : 'Không tải được gợi ý.')
-    } finally { setPending('') }
+    } finally { setPending(''); setRefresh(current => current + 1) }
   }
 
-  const assistantMessages = data?.messages.filter(line => line.sender === 'ASSISTANT') ?? []
+  const assistantMessages = useMemo(() => data?.messages.filter(line => line.sender === 'ASSISTANT') ?? [], [data?.messages])
   const learnerMessages = data?.messages.filter(line => line.sender === 'LEARNER') ?? []
   const latestLearner = learnerMessages.at(-1) ?? null
   const activeCoachLine = learnerMessages.find(m => m.id === selectedTurnId) ?? latestLearner
@@ -500,7 +590,7 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   const latestAssistant = assistantMessages.at(-1)
 
   async function analyzeTurn(messageId: string) {
-    if (coachLoadingId === messageId) return
+    if (coachLoadingId !== null || coachMap[messageId]) return
     setCoachLoadingId(messageId)
     setCoachErrorMap(prev => ({ ...prev, [messageId]: '' }))
     try {
@@ -518,44 +608,23 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   }
 
   useEffect(() => {
-    if (!latestLearner) return
-    setSelectedTurnId(latestLearner.id)
-    if (!coachMap[latestLearner.id] && coachLoadingId !== latestLearner.id && !coachErrorMap[latestLearner.id]) {
-      void analyzeTurn(latestLearner.id)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [latestLearner?.id])
-
-  useEffect(() => {
-    if (!listenFirst || !speech.supported || !latestAssistant) return
+    if (!listenFirst || !speech.supported || !latestAssistant || micOwner) return
     if (lastAutoPlayedId.current === latestAssistant.id) return
     lastAutoPlayedId.current = latestAssistant.id
     speech.play(latestAssistant.id, latestAssistant.content)
-  }, [listenFirst, latestAssistant?.id, latestAssistant?.content, speech])
+  }, [listenFirst, latestAssistant, micOwner, speech])
 
-  useEffect(() => {
-    if (speech.playing && assistantMessages.some(m => m.id === speech.playing)) {
-      wasPlayingAssistantId.current = speech.playing
-      return
-    }
-    if (!speech.playing && wasPlayingAssistantId.current) {
-      wasPlayingAssistantId.current = null
-      if (listenFirst && autoMic && !keyboardOpen && !capturing && !voiceBusy && !pending && !busy) {
-        setAutoStartSignal(s => s + 1)
-      }
-    }
-  }, [speech.playing, listenFirst, autoMic, keyboardOpen, capturing, voiceBusy, pending, busy, assistantMessages])
   const announcement = <p role="status" aria-atomic="true" className="practice-new-line">
     {listenFirst && assistantMessages.length ? `Có lời người đối thoại · Câu ${assistantMessages.length}` : ''}
   </p>
-  if (!data) return <section className="practice-chat">{announcement}{error ? <><p role="alert">{error}</p><button onClick={() => { setError(''); setRefresh(r => r + 1) }}>Tải lại</button></> : <p role="status">Đang tải buổi luyện…</p>}</section>
+  if (!data) return <section className="practice-chat">{announcement}{error ? <><p role="alert">{error}</p><button onClick={reload}>Tải lại</button></> : <p role="status">Đang tải buổi luyện…</p>}</section>
   const operation = data.operation
   const active = data.status === 'ACTIVE'
   const audioUnavailable = !speech.supported || Boolean(speech.speechError)
   const opening = data.turns.find(turn => turn.turnNo === 0)
   const latest = data.turns.at(-1)
   const needsAction = operation?.status === 'FAILED' || operation?.status === 'UNKNOWN'
-  const canSend = active && !busy && !pending && !explainBusy && opening?.status === 'SUCCEEDED' &&
+  const canSend = active && !busy && !pending && opening?.status === 'SUCCEEDED' &&
     latest?.status !== 'FAILED' && data.learnerTurns < data.maxLearnerTurns && operation?.status !== 'UNKNOWN'
   const canHint = canSend
   const hint = data.hint
@@ -584,10 +653,8 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
         ? <li key={line.id} className={`practice-learner${activeCoachLine?.id === line.id ? ' is-selected' : ''}`}>
             <div className="practice-message-heading">
               <strong className="practice-speaker">Bạn</strong>
-              <button type="button" className="learner-inspect-btn" onClick={() => {
-                setSelectedTurnId(line.id)
-                if (!coachMap[line.id]) void analyzeTurn(line.id)
-              }}>{activeCoachLine?.id === line.id ? 'Đang xem góp ý' : 'Xem góp ý'}</button>
+              <button type="button" className="learner-inspect-btn" onClick={() => setSelectedTurnId(line.id)}
+                aria-pressed={activeCoachLine?.id === line.id}>{activeCoachLine?.id === line.id ? 'Đang xem góp ý' : 'Xem góp ý'}</button>
             </div>
             <p lang="en">{line.content}</p>
             {coachMap[line.id]?.answeredQuestion === false
@@ -605,10 +672,10 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
                 })() : null}
           </li>
         : <AssistantMessage key={line.id} id={line.id} sessionId={id} content={line.content} role={data.aiRole}
-          index={assistantMessages.indexOf(line) + 1} listenFirst={listenFirst} capturing={capturing} speech={speech}>
+          index={assistantMessages.indexOf(line) + 1} listenFirst={listenFirst} capturing={micOwner !== null} speech={speech}>
           {active && assistantMessages.at(-1)?.id === line.id ? <MessageExplanation sessionId={id} messageId={line.id}
             disabled={busy || Boolean(pending) || voiceBusy || capturing}
-            onBusy={setExplainBusy} onSessionExpired={onSessionExpired} /> : null}
+            onSessionExpired={onSessionExpired} /> : null}
         </AssistantMessage>)}
     </ol>
     {!following ? <div className="practice-scroll-actions"><button type="button" onClick={() => {
@@ -639,12 +706,9 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
           { acknowledgeUnknown: hintAcknowledged }).then(() => setHintAck(null)) }}>Thử lại gợi ý</button>}
     </aside>}
     {active ? <>
-      {listenFirst ? <label className="practice-automic-toggle">
-        <input type="checkbox" checked={autoMic} onChange={event => setAutoMic(event.target.checked)} />
-        Tự bật mic sau khi AI nói xong (hội thoại 1-1)
-      </label> : null}
-      {listenFirst ? <VoiceTurn key={id} sessionId={id} pronunciationAvailable={data.pronunciationAvailable} autoStartSignal={autoStartSignal} disabled={!canSend || keyboardOpen}
-        onSessionExpired={onSessionExpired} onBusy={setVoiceBusy} onRecording={speech.stop}
+      {listenFirst ? <VoiceTurn key={id} sessionId={id} pronunciationAvailable={data.pronunciationAvailable} disabled={!canSend || keyboardOpen}
+        onSessionExpired={onSessionExpired} onBusy={onVoiceBusy} onRecording={speech.stop}
+        acquireMic={() => acquireMicrophone('voice')} micInUseByCoach={micOwner === 'coach'}
         onCapture={setCapturing} onUseKeyboard={() => setKeyboardOpen(true)}
         onConfirmed={next => { setData(practice(next)); setKeyboardOpen(false) }} /> : null}
       {listenFirst && !keyboardOpen ? <button type="button" className="practice-keyboard" disabled={capturing || voiceBusy}
@@ -666,9 +730,9 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
       <div className="actions practice-session-actions">
         {latestAssistantId && (!hint || hint.status === 'NOT_STARTED') && <button type="button" disabled={!canHint || voiceBusy || capturing}
           onClick={() => void getHint(latestAssistantId)}><Icon name="lightbulb" size={20} />Xin gợi ý</button>}
-        <button type="button" disabled={Boolean(pending) || busy || voiceBusy || explainBusy}
+        <button type="button" disabled={Boolean(pending) || busy || voiceBusy}
           onClick={() => { speech.stop(); void action('finish', 'Đang kết thúc…') }}>Kết thúc buổi</button>
-        <button className="button-quiet practice-icon-button" type="button" title="Tải lại trạng thái" aria-label="Tải lại trạng thái" disabled={Boolean(pending)} onClick={() => { setError(''); setRefresh(r => r + 1) }}><Icon name="history" size={20} /></button>
+        <button className="button-quiet practice-icon-button" type="button" title="Tải lại trạng thái" aria-label="Tải lại trạng thái" disabled={Boolean(pending)} onClick={reload}><Icon name="history" size={20} /></button>
       </div>
       {data.learnerTurns >= data.maxLearnerTurns ? <p>Đã đủ 20 lượt. Bạn có thể kết thúc buổi.</p> : null}
     </> : <p role="status" className="notice">{data.status === 'COMPLETED' ? 'Đã hoàn thành buổi luyện.' :
@@ -676,6 +740,7 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
     </div>
     <PersonalizedCoachPanel sessionId={id} selectedLine={activeCoachLine} targetLevel={data.selectedLevel}
       speech={speech} coachMap={coachMap} loadingId={coachLoadingId} errorMap={coachErrorMap}
+      acquireMic={() => acquireMicrophone('coach')} micInUseByVoice={micOwner === 'voice'}
       onAnalyze={messageId => void analyzeTurn(messageId)} onSessionExpired={onSessionExpired} />
     </div></div>
     {!active && assessments.length > 0 ? <section className="practice-pronunciation-review" aria-labelledby="pronunciation-review-title">

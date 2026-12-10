@@ -46,10 +46,15 @@ class PracticeReservationPreparationTest {
     when(fixture.practices.ownedSession(7,1,true)).thenReturn(Optional.of(mock(PracticeRepository.Session.class)));
     when(fixture.practices.priorTurn(7,"existing-text"))
         .thenReturn(Optional.of(new PracticeRepository.PriorTurn(9,"LEARNER_TEXT",fingerprint)));
+    when(fixture.practices.learnerMemorySummary(1,7)).thenAnswer(call -> {
+      assertFalse(fixture.reserving.get(), "Learner history must be read before admission");
+      return "goal=ordering tea";
+    });
     assertSame(fixture.response, fixture.sessions.send(fixture.owner,7,new SendTextRequest("  Hello  ","existing-text")));
     verify(fixture.sessions, times(1)).hash("text|Hello");
     verify(fixture.sessions).execute(fixture.owner, AiRequestCoordinator.Work.replay(7,9));
     verify(fixture.coordinator, never()).requireProvider();
+    verify(fixture.practices).learnerMemorySummary(1,7);
   }
 
   private static class Fixture {
