@@ -48,14 +48,44 @@ public class AiRequestCoordinator {
     if (aiWork.globalMinuteAttempts() >= config.globalRpm
         || aiWork.userMinuteAttempts(owner) >= config.userRpm
         || aiWork.runningRequests() >= config.globalConcurrent
-        || config.totalAttemptLimit > 0 && aiWork.totalAttempts() >= config.totalAttemptLimit)
+        || totalLimitReached())
       throw new ApiException(429, "AI_QUOTA", "Đã tới hạn mức AI. Hãy thử lại sau.");
-    Prompt prepared = prompt.get();
+    Work work = start(session, operation, previous, prompt.get(), feedbackVersion);
+    onClaim.run();
+    return work;
+  }
+
+  /** Caller holds the same admission lock and owner/session locks as other AI work. */
+  public Work claimCoach(long owner, long session, long operation, int previous, Supplier<Prompt> prompt) {
+    checkTaskQuota(owner, "COACH", config.coachGlobalRpm, config.coachUserRpm, config.coachGlobalConcurrent,
+        "COACH_QUOTA", "Đã tới hạn mức góp ý. Bạn có thể tiếp tục hội thoại và thử lại sau.");
+    return start(session, operation, previous, prompt.get(), null);
+  }
+
+  public Work claimExplanation(long owner, long session, long operation, int previous, Supplier<Prompt> prompt) {
+    checkTaskQuota(owner, "EXPLAIN", config.explainGlobalRpm, config.explainUserRpm, config.explainGlobalConcurrent,
+        "EXPLANATION_QUOTA", "Đã tới hạn mức giải thích. Bạn có thể tiếp tục hội thoại và thử lại sau.");
+    return start(session, operation, previous, prompt.get(), null);
+  }
+
+  private void checkTaskQuota(long owner, String task, int globalRpm, int userRpm, int concurrency,
+      String code, String message) {
+    if (totalLimitReached())
+      throw new ApiException(429, "AI_QUOTA", "Đã tới hạn mức AI. Hãy thử lại sau.");
+    var rate = aiWork.taskMinuteAttempts(owner, task);
+    if (rate.global() >= globalRpm || rate.user() >= userRpm || aiWork.runningTaskRequests(task) >= concurrency)
+      throw new ApiException(429, code, message);
+  }
+
+  private boolean totalLimitReached() {
+    return config.totalAttemptLimit > 0 && aiWork.totalAttempts() >= config.totalAttemptLimit;
+  }
+
+  private Work start(long session, long operation, int previous, Prompt prompt, String feedbackVersion) {
     int attempt = previous + 1;
     aiWork.claimRequest(attempt, config.leaseSeconds, feedbackVersion, operation);
-    aiWork.startAttempt(operation, attempt, provider.model());
-    onClaim.run();
-    return new Work(session, operation, attempt, prepared);
+    aiWork.startAttempt(operation, attempt, provider.providerName(), provider.model());
+    return new Work(session, operation, attempt, prompt);
   }
 
   /** Provider always runs between reservation and completion, outside any active transaction. */
@@ -91,10 +121,26 @@ public class AiRequestCoordinator {
     if (expired.isEmpty()) return;
     var request = expired.get();
     aiWork.expireAttempt(request.id(), request.attemptCount());
-    if (Set.of("TRANSCRIPTION", "EXPLAIN", "HINT").contains(request.taskType()))
+    if (Set.of("TRANSCRIPTION", "HINT").contains(request.taskType()))
       aiWork.expireAuxiliaryRequest(request.id());
     else aiWork.expireRequest(request.id());
     onExpired.accept(request);
+  }
+
+  /** COACH does not hold busy_session_id. Check its lease before replay or completion. */
+  public void expireCoach(long session, long operation) {
+    aiWork.expiredTaskAttempt(session, operation, "COACH").ifPresent(attempt -> {
+      aiWork.expireAttempt(operation, attempt);
+      aiWork.completeRequest("FAILED", false, "COACH_OUTCOME_UNKNOWN", 0, operation);
+    });
+  }
+
+  /** EXPLAIN uses its own lease because it does not hold busy_session_id. */
+  public void expireExplanation(long session, long operation) {
+    aiWork.expiredTaskAttempt(session, operation, "EXPLAIN").ifPresent(attempt -> {
+      aiWork.expireAttempt(operation, attempt);
+      aiWork.expireAuxiliaryRequest(operation);
+    });
   }
 
   public long createRequest(long owner, long session, String task, String key,

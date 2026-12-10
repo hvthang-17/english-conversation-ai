@@ -8,16 +8,17 @@ import java.time.Duration;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.Flow;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import vn.englishconversation.config.features.FeatureEnabled;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
 import vn.englishconversation.ai.config.ChatSettings;
 
 @Component
 @FeatureEnabled(FeatureEnabled.Feature.CORE)
-@ConditionalOnProperty(name = "app.ai.provider", havingValue = "gemini", matchIfMissing = true)
 public class GeminiTextProvider implements TextProvider {
+  private static final Logger log = LoggerFactory.getLogger(GeminiTextProvider.class);
   private final ChatSettings settings;
   private final HttpClient client;
   private final URI endpoint;
@@ -49,6 +50,9 @@ public class GeminiTextProvider implements TextProvider {
   public boolean ready() {
     return settings.enabled && !settings.apiKey.isBlank() && !settings.model.isBlank();
   }
+
+  @Override
+  public String providerName() { return "GEMINI"; }
 
   @Override
   public String model() {
@@ -111,7 +115,8 @@ public class GeminiTextProvider implements TextProvider {
               .header("x-goog-api-key", settings.apiKey)
               .POST(HttpRequest.BodyPublishers.ofString(payload(prompt)))
               .build();
-      future = client.sendAsync(request, info -> new LimitedBody(65536));
+      future = client.sendAsync(request, info -> info.statusCode() >= 200 && info.statusCode() < 300
+          ? new LimitedBody(65536) : HttpResponse.BodySubscribers.replacing(new byte[0]));
       var response = future.get(settings.timeoutSeconds, TimeUnit.SECONDS);
       int status = response.statusCode();
       if (status == 429) {
@@ -127,7 +132,12 @@ public class GeminiTextProvider implements TextProvider {
         }
         return Outcome.failure("PROVIDER_RATE_LIMIT", false, true, retry);
       }
-      if (status >= 500) return Outcome.failure("PROVIDER_UNCERTAIN", true, false, 0);
+      if (status >= 500) {
+        boolean transcription = prompt.waveAudio() != null;
+        String code = transcription && status == 503 ? "PROVIDER_UNAVAILABLE" : "PROVIDER_UNCERTAIN";
+        log.warn("Gemini API task={} status={} code={}", transcription ? "transcription" : "text", status, code);
+        return Outcome.failure(code, true, false, 0);
+      }
       if (status < 200 || status >= 300)
         return Outcome.failure(
             status == 401 || status == 403 ? "PROVIDER_AUTH" :

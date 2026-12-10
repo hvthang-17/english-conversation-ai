@@ -8,6 +8,17 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import vn.englishconversation.config.features.*;
 
 class FeatureConfigurationTest {
+  @Test void enabledGeminiRequiresItsKeyAndModel() {
+    var env = new MockEnvironment().withProperty("app.gemini.enabled", "true");
+    env.setActiveProfiles("g6");
+    var features = new FeatureConfiguration();
+    assertThrows(IllegalStateException.class, () -> features.featureSet(env));
+    env.setProperty("GEMINI_API_KEY", "fixture-gemini");
+    assertThrows(IllegalStateException.class, () -> features.featureSet(env));
+    env.setProperty("GEMINI_CHAT_MODEL", "fixture-gemini-model");
+    assertTrue(features.featureSet(env).full());
+  }
+
   @Test void providerValidationIsFailFastButDisabledProvidersNeedNoSecrets() {
     var runner = new org.springframework.boot.test.context.runner.ApplicationContextRunner()
         .withPropertyValues("app.features.stage=ACCOUNT")

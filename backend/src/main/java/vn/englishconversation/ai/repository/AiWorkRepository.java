@@ -49,7 +49,7 @@ public class AiWorkRepository {
   }
 
   public long pendingSessionRequests(long session) {
-    return db.count("SELECT COUNT(*) FROM ai_requests WHERE session_id=? AND task_type<>'PRONUNCIATION' AND status IN"
+    return db.count("SELECT COUNT(*) FROM ai_requests WHERE session_id=? AND task_type NOT IN ('PRONUNCIATION','COACH','EXPLAIN') AND status IN"
                         + " ('PENDING','RUNNING')", session);
   }
 
@@ -62,24 +62,45 @@ WHERE session_id=? AND task_type IN ('CHAT','HINT') AND status='UNKNOWN'
   }
 
   public long globalMinuteAttempts() {
-    return db.count("SELECT COUNT(*) FROM ai_attempts WHERE provider='GEMINI' AND started_at>=UTC_TIMESTAMP(6)-INTERVAL 60"
-                    + " SECOND");
+    return db.count("""
+        SELECT COUNT(*) FROM ai_attempts a JOIN ai_requests r ON r.id=a.ai_request_id
+        WHERE r.task_type NOT IN ('COACH','EXPLAIN') AND a.provider = 'GEMINI'
+          AND a.started_at>=UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
+        """);
   }
 
   public long userMinuteAttempts(long owner) {
     return db.count("""
                 SELECT COUNT(*) FROM ai_attempts a JOIN ai_requests r ON r.id=a.ai_request_id
-                WHERE r.user_id=? AND a.provider='GEMINI' AND a.started_at>=UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
+                WHERE r.user_id=? AND r.task_type NOT IN ('COACH','EXPLAIN') AND a.provider = 'GEMINI'
+                  AND a.started_at>=UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
                 """, owner);
   }
 
   public long runningRequests() {
-    return db.count("SELECT COUNT(*) FROM ai_requests WHERE status='RUNNING' AND task_type<>'PRONUNCIATION' AND"
+    return db.count("SELECT COUNT(*) FROM ai_requests WHERE status='RUNNING' AND task_type NOT IN ('PRONUNCIATION','COACH','EXPLAIN') AND"
                     + " processing_expires_at>UTC_TIMESTAMP(6)");
   }
 
   public long totalAttempts() {
-    return db.count("SELECT COUNT(*) FROM ai_attempts WHERE provider='GEMINI'");
+    return db.count("SELECT COUNT(*) FROM ai_attempts WHERE provider = 'GEMINI'");
+  }
+
+  public record TaskRate(long global, long user) {}
+
+  public TaskRate taskMinuteAttempts(long owner, String task) {
+    return db.find("""
+        SELECT COUNT(*) AS global_count, COUNT(CASE WHEN r.user_id=? THEN 1 END) AS user_count
+        FROM ai_attempts a JOIN ai_requests r ON r.id=a.ai_request_id
+        WHERE r.task_type=? AND a.started_at>=UTC_TIMESTAMP(6)-INTERVAL 60 SECOND
+        """, owner, task).map(row -> new TaskRate(row.number("global_count"), row.number("user_count"))).orElseThrow();
+  }
+
+  public long runningTaskRequests(String task) {
+    return db.count("""
+        SELECT COUNT(*) FROM ai_requests WHERE task_type=? AND status='RUNNING'
+          AND processing_expires_at>UTC_TIMESTAMP(6)
+        """, task);
   }
 
   public void claimRequest(int attempt,int lease,String feedbackVersion,long operation) {
@@ -90,11 +111,18 @@ prompt_version=IF(task_type='FEEDBACK',?,prompt_version) WHERE id=?
 """, attempt, lease, feedbackVersion, operation);
   }
 
-  public long startAttempt(long operation,int attempt,String model) {
+  public long startAttempt(long operation,int attempt,String provider,String model) {
     return db.insert("""
-        INSERT INTO ai_attempts(ai_request_id,attempt_no,model_name,status,started_at)
-        VALUES (?,?,?,'RUNNING',UTC_TIMESTAMP(6))
-        """, operation, attempt, model);
+        INSERT INTO ai_attempts(ai_request_id,attempt_no,provider,model_name,status,started_at)
+        VALUES (?,?,?,?,'RUNNING',UTC_TIMESTAMP(6))
+        """, operation, attempt, provider, model);
+  }
+
+  public void startPronunciationAttempt(long operation, String provider) {
+    db.update("""
+        INSERT INTO ai_attempts(ai_request_id,attempt_no,provider,model_name,status,started_at)
+        VALUES (?,1,?,?,'RUNNING',UTC_TIMESTAMP(6))
+        """, operation, provider, provider);
   }
 
   public void completeAttempt(
@@ -137,6 +165,13 @@ retry_not_before=CASE WHEN ?>0 THEN TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)) ELSE
             """, session).map(row -> new ExpiredRequest(row.number("id"), row.number("attempt_count"), row.text("task_type")));
   }
 
+  public java.util.Optional<Long> expiredTaskAttempt(long session, long operation, String task) {
+    return db.find("""
+        SELECT attempt_count FROM ai_requests WHERE session_id=? AND id=? AND task_type=?
+          AND status='RUNNING' AND processing_expires_at<=UTC_TIMESTAMP(6)
+        """, session, operation, task).map(row -> row.number("attempt_count"));
+  }
+
   public void expireAttempt(long operation,long attempt) {
     db.update("""
 UPDATE ai_attempts SET status='UNKNOWN',error_code='LEASE_EXPIRED',finished_at=UTC_TIMESTAMP(6)
@@ -165,10 +200,10 @@ processing_expires_at=NULL WHERE id=?
   ) {
     return db.find("""
 SELECT r.*, DATE_FORMAT(r.retry_not_before,'%Y-%m-%dT%H:%i:%sZ') AS retry_iso
-FROM ai_requests r WHERE r.session_id=? AND r.task_type NOT IN ('TRANSCRIPTION','EXPLAIN','PRONUNCIATION') AND (r.busy_session_id IS NOT NULL OR r.id=?
+FROM ai_requests r WHERE r.session_id=? AND r.task_type NOT IN ('TRANSCRIPTION','EXPLAIN','COACH','PRONUNCIATION') AND (r.busy_session_id IS NOT NULL OR r.id=?
 OR r.status='FAILED' AND r.task_type<>'HINT' AND COALESCE(r.error_code,'')<>'SKIPPED' AND (
   r.id=(SELECT t.ai_request_id FROM conversation_turns t WHERE t.session_id=r.session_id ORDER BY t.turn_no DESC LIMIT 1)
-  OR r.id=(SELECT MAX(latest.id) FROM ai_requests latest WHERE latest.session_id=r.session_id AND latest.task_type NOT IN ('TRANSCRIPTION','EXPLAIN','PRONUNCIATION'))))
+  OR r.id=(SELECT MAX(latest.id) FROM ai_requests latest WHERE latest.session_id=r.session_id AND latest.task_type NOT IN ('TRANSCRIPTION','EXPLAIN','COACH','PRONUNCIATION'))))
 ORDER BY CASE WHEN r.busy_session_id IS NOT NULL THEN 0
   WHEN r.task_type='CHAT' AND r.status='FAILED' THEN 1 WHEN r.id=? THEN 2 ELSE 3 END,r.id DESC LIMIT 1
 """, session, preferred, preferredOrder).map(row -> new SelectedOperation(row.number("id"), row.text("task_type"), row.text("status"), row.text("error_code"), row.flag("retryable"), row.number("attempt_count"), row.text("retry_iso")));

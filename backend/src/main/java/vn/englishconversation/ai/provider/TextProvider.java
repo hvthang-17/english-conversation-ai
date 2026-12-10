@@ -6,6 +6,8 @@ import java.util.Map;
 public interface TextProvider {
   boolean ready();
 
+  String providerName();
+
   String model();
 
   Outcome generate(Prompt prompt);

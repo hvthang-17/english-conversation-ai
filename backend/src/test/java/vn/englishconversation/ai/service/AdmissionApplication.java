@@ -223,6 +223,7 @@ public final class AdmissionApplication {
     final AtomicInteger delay = new AtomicInteger(100), calls = new AtomicInteger();
     public boolean ready() { return true; }
     public String model() { return "br13-offline"; }
+    public String providerName() { return "GEMINI"; }
     public Outcome generate(Prompt prompt) {
       if (TransactionSynchronizationManager.isActualTransactionActive()) throw new AssertionError("Provider in transaction");
       calls.incrementAndGet();

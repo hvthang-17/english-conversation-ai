@@ -57,6 +57,20 @@ class AiRequestCoordinatorTest {
   }
 
   @Test
+  void auxiliaryTasksAndChatRespectTheConfiguredTotalBudget() {
+    var limited = new AiRequestCoordinator(mock(AiAdmissionService.class), store, provider,
+        new ChatSettings(new MockEnvironment().withProperty("app.chat.total-attempt-limit", "3")), manager);
+    when(store.totalAttempts()).thenReturn(3L);
+    assertEquals("AI_QUOTA", assertThrows(ApiException.class, () -> limited.claimCoach(1, 1, 2, 0,
+        () -> fail("coach must not build the prompt"))).code);
+    assertEquals("AI_QUOTA", assertThrows(ApiException.class, () -> limited.claimExplanation(1, 1, 2, 0,
+        () -> fail("explanation must not build the prompt"))).code);
+    assertEquals("AI_QUOTA", assertThrows(ApiException.class, () -> limited.claim(1, 1, 2, 0,
+        () -> fail("chat must not build the prompt"), "fixture", () -> fail("claim callback"))).code);
+    verify(store, never()).startAttempt(anyLong(), anyInt(), anyString(), anyString());
+  }
+
+  @Test
   void completionFencesAttemptAndRunsViewWithoutCallingTaskForStaleWork() {
     when(manager.getTransaction(any())).thenReturn(new SimpleTransactionStatus());
     when(store.request(1, 2)).thenReturn(Optional.of(new AiWorkRepository.RequestState(
