@@ -39,7 +39,11 @@ Dòng hiện tại dùng Flyway trên MySQL. Bắt đầu từ schema rỗng ho�
 | V31 | Trạng thái chuẩn bị chấm phát âm và mã lý do theo lượt nói VOICE |
 | V32 | Nhận xét theo lượt và nguồn từ vựng Gemini V3 |
 | V33 | Lưu URL ảnh đại diện cùng phiên bản từ khóa tệp hiện có |
+| V34 | Lưu kết quả góp ý từng câu và chấm đọc lại |
+| V35 | Tách khóa buổi của COACH |
+| V36 | Tách khóa buổi của EXPLAIN |
+| V37 | Chỉ mục theo cửa sổ ngày của thống kê và mốc đối soát chuỗi học theo múi giờ |
 
-Profile `g6` mặc định khi chạy Maven, áp tới V33. Profile `g5` áp tới V15. Profile `g4` áp tới V12. Profile `g3` áp tới V10, `g2` áp tới V8, `g1` áp tới V5 và `bootstrap,p0-db` áp tới V1 để tái lập các mốc trên schema riêng. V10 và V12 dùng checksum của JSON. Khi sửa nội dung đã nạp, tạo phiên bản đề mới bằng migration. Schema có lịch sử từ dòng cũ cần xác nhận cách xử lý dữ liệu riêng trước khi áp dụng dòng này.
+Profile `g6` mặc định khi chạy Maven, áp tới V37. Profile `g5` áp tới V15. Profile `g4` áp tới V12. Profile `g3` áp tới V10, `g2` áp tới V8, `g1` áp tới V5 và `bootstrap,p0-db` áp tới V1 để tái lập các mốc trên schema riêng. V10 và V12 dùng checksum của JSON. Khi sửa nội dung đã nạp, tạo phiên bản đề mới bằng migration. Schema có lịch sử từ dòng cũ cần xác nhận cách xử lý dữ liệu riêng trước khi áp dụng dòng này.
 
 [Thiết kế 46 bảng](../../../../../../docs/architecture/database.md) · [Kết quả P0 trên MySQL](../../../../../../docs/development/phase0/mysql.md)

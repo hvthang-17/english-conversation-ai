@@ -20,6 +20,8 @@ Trong mỗi module: Controller → Service → Repository. Entity dùng lưu tr�
 Các lớp xác thực dùng để đọc Session cũ tiếp tục ở package đã ghi trong phần tương thích bên dưới.
 
 ## Xác thực và dữ liệu
+
+Đăng nhập lấy ảnh chụp thông tin xác thực để kiểm tra PBKDF2 trước khi lấy khóa ghi tài khoản. Sau khi có khóa, backend kiểm tra lại mật khẩu băm, phiên bản bảo mật và trạng thái trước khi cấp Session JDBC. Bộ giới hạn theo địa chỉ kết nối chạy trước bước băm. [Hợp đồng đăng nhập](../api/auth.md)
 Đã chốt Session cookie + Spring Security + Spring Session JDBC/MySQL theo [ADR 0004](../decisions/0004-session-authentication.md); đã hiện thực dependency/schema/API theo [ADR 0007](../decisions/0007-auth-implementation.md). Không tạo JWT/refresh token song song. Kiểm tra role, trạng thái tài khoản và owner ở server, không tin userId client. PasswordEncoder băm mật khẩu; không mã hóa có thể giải ngược.
 
 Thiết kế auth dùng principal users.id ổn định, cookie HttpOnly/Secure khi HTTPS/SameSite phù hợp cùng origin, session ID rotation khi login và persist SecurityContext đúng repository. Giữ CSRF cho SPA, làm mới token theo vòng đời login/logout. ADR 0005 chốt idle 30 phút, nhiều thiết bị, logout phiên hiện tại; khóa tài khoản/đổi mật khẩu hoặc quyền thu hồi phiên cũ và kiểm tra trạng thái ở request tiếp theo. Hai bảng phiên do thư viện quản lý, schema qua Flyway, không JPA entity; runtime đã triển khai auth và security_version để chặn phiên cũ sau revocation.

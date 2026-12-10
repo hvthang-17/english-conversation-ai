@@ -9,23 +9,35 @@ import vn.englishconversation.ai.provider.TextProvider;
 /** Offline provider shared by integration tests; rejects calls inside transactions. */
 public class FixtureProvider implements TextProvider {
     public void reset() {
+      turnCoachOutput = VALID_TURN_COACH;
       calls.set(0);
       timeout = false;
+      transcriptionUnavailable = false;
+      unknownOutcome = false;
       transcriptionOutput = "A bowl of soup.";
       feedbackOutput = null;
       explanationOutput = VALID_EXPLANATION;
       lastPrompt = null;
       entered = null;
       release = null;
+      pauseCoachOnly = false;
+      pauseExplanationOnly = false;
+      delayMillis = 0;
     }
     public final AtomicInteger calls = new AtomicInteger();
     public volatile boolean timeout;
+    public volatile boolean transcriptionUnavailable;
+    public volatile boolean unknownOutcome;
     public volatile String transcriptionOutput = "A bowl of soup.";
     public volatile String feedbackOutput;
     public volatile String explanationOutput = VALID_EXPLANATION;
     public volatile Prompt lastPrompt;
+    public volatile String turnCoachOutput = VALID_TURN_COACH;
     public volatile CountDownLatch entered;
     public volatile CountDownLatch release;
+    public volatile boolean pauseCoachOnly;
+    public volatile boolean pauseExplanationOnly;
+    public volatile long delayMillis;
 
     public boolean ready() {
       return true;
@@ -35,12 +47,25 @@ public class FixtureProvider implements TextProvider {
       return "fixture-only";
     }
 
+    public String providerName() { return "GEMINI"; }
+
     public Outcome generate(Prompt prompt) {
       if (TransactionSynchronizationManager.isActualTransactionActive())
         throw new AssertionError("Provider called inside a transaction");
       calls.incrementAndGet();
+      if (delayMillis > 0) {
+        try { Thread.sleep(delayMillis); }
+        catch (InterruptedException failure) {
+          Thread.currentThread().interrupt();
+          return Outcome.failure("PROVIDER_INTERRUPTED", true, false, 0);
+        }
+      }
       lastPrompt = prompt;
-      if (entered != null) {
+      boolean coachPrompt = prompt.schema().get("required") instanceof java.util.List<?> fields
+          && fields.contains("answeredQuestion");
+      boolean explanationPrompt = prompt.schema().get("required") instanceof java.util.List<?> fields
+          && fields.contains("simpleEnglish");
+      if (entered != null && (!pauseCoachOnly || coachPrompt) && (!pauseExplanationOnly || explanationPrompt)) {
         entered.countDown();
         try {
           if (!release.await(8, TimeUnit.SECONDS))
@@ -49,14 +74,20 @@ public class FixtureProvider implements TextProvider {
           throw new AssertionError(failure);
         }
       }
+      if (unknownOutcome) return Outcome.failure("PROVIDER_TIMEOUT", true, true, 0);
       if (timeout) {
         timeout = false;
         return Outcome.failure("PROVIDER_TIMEOUT", true, false, 0);
       }
+      if (prompt.waveAudio() != null && transcriptionUnavailable)
+        return Outcome.failure("PROVIDER_UNAVAILABLE", true, false, 0);
       if (prompt.waveAudio() != null)
         return new Outcome(transcriptionOutput, "fixture-only", "wave-fixture",
             40L, 6L, false, null, false, false, 0);
-      if (prompt.schema().toString().contains("simpleEnglish"))
+      if (coachPrompt)
+        return new Outcome(turnCoachOutput, model(), "coach-fixture", 21L, 8L,
+            false, null, false, false, 0);
+      if (explanationPrompt)
         return new Outcome(explanationOutput, model(), "explanation-fixture", 21L, 8L,
             false, null, false, false, 0);
       if (!prompt.schema().isEmpty()) {
@@ -92,6 +123,15 @@ public class FixtureProvider implements TextProvider {
 
   public static final String VALID_EXPLANATION = """
       {"simpleEnglish":"What do you want to order?","meaningVi":"Bạn muốn gọi món gì?"}
+      """;
+
+  public static final String VALID_TURN_COACH = """
+      {"answeredQuestion":true,"relevanceFeedbackVi":"Đúng trọng tâm.","grammarOk":true,
+       "grammarFeedbackVi":"Ngữ pháp phù hợp.","correctedSentence":"I would like tea.",
+       "correctedSentenceIpa":"/aɪ wʊd laɪk tiː/","vocabularyLevel":"A2",
+       "levelMatchVi":"Phù hợp A2.","vocabularyTipVi":"Dùng would like để gọi món.",
+       "naturalExpression":"I'd like some tea.","naturalNuanceVi":"Thân mật hơn.",
+       "similarExample":"I'd like some water."}
       """;
 
   public static String coachingFixture(String output, TextProvider.Prompt prompt) {

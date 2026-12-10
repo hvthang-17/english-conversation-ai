@@ -38,7 +38,7 @@ Bằng chứng cho bản dựng sạch được ghi tại [P0](../development/ph
 - RESILIENCE-01: tối đa 20 lượt và bản ghi VOICE mới tối đa 30 giây. HINT vẫn tiêu thụ quota API dù không tính lượt; mỗi đợt nghiệm thu thật cần xác nhận model, quota và phạm vi gọi.
 - FEEDBACK-01: không có lỗi cũng là kết quả hợp lệ. Tổng kết hiển thị tối đa ba nhóm lỗi lặp trên ít nhất hai câu khác nhau, dùng lại nhận xét đã lưu.
 - STATS-01: ngày luyện cần quy ước múi giờ, mặc định thiết kế Asia/Ho_Chi_Minh; thời gian lưu trữ dùng UTC.
-- CHAT-01: lượt retry không tạo thêm tin nhắn. Người học có thể yêu cầu giải thích câu AI gần nhất. Kết quả được lưu theo câu và không tính lượt. Khóa trùng khác nội dung bị từ chối. AI trả muộn sau khi xóa buổi không được tạo lại dữ liệu.
+- CHAT-01 cho phép người học yêu cầu giải thích câu AI gần nhất và tiếp tục các lượt chính trong lúc chờ. Hệ thống lưu giải thích theo câu, ngoài số lượt. Lượt retry không tạo thêm tin nhắn. Khóa trùng khác nội dung bị từ chối. Kết quả AI trả muộn sau khi xóa buổi không được tạo lại dữ liệu.
 - VOICE-01: transcript chưa xác nhận không thành tin nhắn; dọn audio ngoài database phải có trạng thái để thử lại khi thất bại.
 
 Quy tắc nền theo [ADR 0005](../decisions/0005-initial-product-rules.md). [ADR 0006](../decisions/0006-phase0-operating-decisions.md) ghi [chính sách dữ liệu/browser](data-and-browser-proposal.md), audio 60 giây và các giả định của đợt trước. Kế hoạch hiện tại bàn giao đủ 10 nhóm và đánh giá tiến độ theo tiêu chí nghiệm thu. Dùng thử dự kiến khoảng 10 người.

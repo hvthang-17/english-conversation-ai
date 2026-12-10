@@ -43,7 +43,7 @@ import vn.englishconversation.voice.service.VoiceStorage;
 public abstract class FullSystemMysqlFixture {
   protected static final java.nio.file.Path AVATAR_TEST_DIRECTORY =
       java.nio.file.Path.of(".runtime", "g6-avatars", java.util.UUID.randomUUID().toString()).toAbsolutePath();
-  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  @org.springframework.test.context.bean.override.mockito.MockitoBean(answers = org.mockito.Answers.CALLS_REAL_METHODS)
   protected vn.englishconversation.pronunciation.service.PronunciationProvider pronunciationProvider;
   @Autowired protected PracticeService service;
   @Autowired protected AccountService accounts;

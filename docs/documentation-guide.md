@@ -1,8 +1,6 @@
 # Quy ước tổ chức tài liệu
 
-## Kết quả rà soát
-
-Trước khi tổ chức lại, báo cáo refactor backend trộn trong nghiệm thu chức năng; kế hoạch/ma trận nằm rải ở development; mục lục ADR thiếu các quyết định mới; một số đường dẫn UI trỏ tới file chưa có. Tên backend-refactoring lặp trong cùng một hồ sơ khiến đường dẫn dài nhưng khó phân biệt vai trò.
+[Mục lục chung](index.md) dẫn đến một trang đầu mối cho mỗi chủ đề. Tài liệu hướng dẫn hiện hành liên kết tới ADR và hồ sơ đã xác minh khi cần tra lý do hoặc lịch sử.
 
 ## Nơi đặt tài liệu
 
@@ -13,11 +11,11 @@ Trước khi tổ chức lại, báo cáo refactor backend trộn trong nghiệm
 | api/ | Hợp đồng HTTP/DTO/lỗi theo nghiệp vụ |
 | decisions/ | ADR có số thứ tự ổn định; không đổi số hoặc xóa lịch sử quyết định |
 | development/ | Hướng dẫn chạy, quy ước, kiểm thử và kế hoạch hệ thống |
-| development/acceptance/ | Nghiệm thu chức năng G1–G10 |
+| development/acceptance/ | Nghiệm thu theo tính năng, hồi quy, hiệu năng và kiểm thử dịch vụ thật |
 | development/backend-refactoring/ | Kế hoạch, ma trận và hồ sơ BR-00–15; evidence/ chứa báo cáo/artifact |
 | development/phase0/ | Hồ sơ P0 và bằng chứng tái lập |
 | development/chat-acceptance/ | Hồ sơ đánh giá hội thoại chuyên biệt/lịch sử |
-| development/experiments/, archive/ | Thử nghiệm và phương án đã thay thế |
+| development/experiments/, development/archive/ | Thử nghiệm và phương án đã thay thế |
 | research/ | Khảo sát, usability và đánh giá |
 
 ## Tên và liên kết

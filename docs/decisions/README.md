@@ -23,5 +23,9 @@
 - [ADR 0021 — Kế hoạch thay profile giai đoạn bằng cấu hình tính năng typed](0021-feature-configuration-plan.md)
 - [ADR 0022 — Đánh giá khóa admission và ngân sách connection](0022-admission-lock-evaluation.md)
 - [ADR 0023 — Giữ GET_LOCK trên connection của transaction](0023-admission-transaction-connection.md)
+- [ADR 0024 — Hạn mức và lưu kết quả góp ý từng câu](0024-practice-coach-safety.md)
+- [ADR 0025 — Điều phối góp ý độc lập với hội thoại](0025-separate-coach-admission.md)
+- [ADR 0026 — Điều phối giải thích câu AI độc lập với hội thoại](0026-separate-explanation-admission.md)
+- [ADR 0027 — Một nhà cung cấp cho hội thoại và chép lời](0027-gemini-only.md)
 
 Quay lại [mục lục tài liệu](../index.md).

@@ -1,10 +1,12 @@
-# Thiết kế MySQL toàn hệ thống — 46 bảng
+# Thiết kế MySQL toàn hệ thống
 
 G4 dùng Azure Speech Text to Speech F0 và MP3 mono 24 kHz, 48 kbps. G5 chọn Azure Pronunciation Assessment để chấm theo mẫu. G6 tích hợp chấm lời nói tự do theo lượt bằng Azure UNSCRIPTED khi được bật. [ADR 0014](../decisions/0014-azure-speech-tts-g4.md) · [ADR 0015](../decisions/0015-azure-pronunciation-assessment-g5.md)
 
-Tài liệu này đặc tả trực tiếp schema khởi tạo trên database rỗng cho bản đầu của 10 nhóm chức năng. Danh mục gồm **46 bảng**, tính cả hai bảng Spring Session JDBC. Đây là thiết kế dữ liệu đầu vào để viết DDL và kiểm thử MySQL. Dữ liệu ví dụ là giả định.
+Tài liệu này đặc tả trực tiếp schema khởi tạo trên database rỗng cho bản đầu của 10 nhóm chức năng. Danh mục nền gồm **46 bảng**, tính cả hai bảng Spring Session JDBC. Schema hiện hành được xác định bởi [migration Flyway](../../backend/src/main/resources/db/migration/README.md). Đây là thiết kế dữ liệu đầu vào để viết DDL và kiểm thử MySQL. Dữ liệu ví dụ là giả định.
 
 `assistant_hints` là phần bổ sung sau thiết kế nền, được tạo bởi Flyway V30. [ADR 0017](../decisions/0017-persist-conversation-hints.md).
+
+`practice_coach_results` bổ sung tại V34, lưu JSON đã kiểm tra cho góp ý từng câu và đọc lại phát âm. Khóa chính là `ai_request_id`; `session_id` bắt buộc, `message_id` có với COACH văn bản. Xóa request/buổi/tin nguồn xóa kết quả theo FK; xóa lịch sử chủ động dọn cả kết quả đọc lại không có message. [ADR 0024](../decisions/0024-practice-coach-safety.md).
 
 [ERD](#2-erd-logic) · [Từ điển và dữ liệu mẫu](#3-từ-điển-46-bảng-và-dữ-liệu-mẫu) · [Khóa và điều phối](#4-quy-ước-khóa-và-điều-phối) · [Luồng dữ liệu](#6-luồng-dữ-liệu)
 
@@ -162,6 +164,7 @@ Giữ thiết lập học của học viên để cá nhân hóa catalog và m�
 | `selected_level` | VARCHAR(2) | A2/B1 tự chọn; không phải kết quả đánh giá CEFR | `A2` |
 | `learning_goal` | VARCHAR(1000) | Mục tiêu giao tiếp cá nhân | `Hỏi thăm và đáp lại lời chào.` |
 | `daily_goal_minutes` | SMALLINT | Số phút mục tiêu mỗi ngày. Giao diện dùng làm mốc theo dõi thói quen học. | `15` |
+| `streak_checked_zone` | VARCHAR(64), NULL | Múi giờ dùng cho lần đối soát huy hiệu chuỗi học toàn bộ. V37 để NULL cho dữ liệu cũ và đối soát lần đầu ở heartbeat. | `Asia/Ho_Chi_Minh` |
 | `created_at` | DATETIME(6) | Tạo hồ sơ | `2026-11-24 08:00:00` |
 | `updated_at` | DATETIME(6) | Lần chỉnh hồ sơ gần nhất | `2026-11-24 08:00:00` |
 | `avatar_storage_key` | CHAR(36) | Định danh nội bộ của file ảnh đại diện. Backend dùng để tìm và dọn file khi thay ảnh hoặc xóa tài khoản. | `NULL` |
@@ -609,7 +612,7 @@ Các tác vụ cùng buổi minh họa gồm 8002 (TRANSCRIPTION cho audio 7101)
 | `processing_expires_at` | DATETIME(6) | Mốc hết lease xử lý. Cho phép phát hiện worker bị treo và xử lý trạng thái chưa rõ. | `NULL` |
 | `created_at` | DATETIME(6) | Tiếp nhận tác vụ | `2026-11-24 08:15:02` |
 | `finished_at` | DATETIME(6) | Kết thúc tác vụ | `2026-11-24 08:15:04` |
-| `busy_session_id` | BIGINT · cột sinh | Cột sinh từ trạng thái tác vụ. UNIQUE trên tác vụ hội thoại đang bận của buổi. PRONUNCIATION dùng điều phối riêng và không chiếm khóa này. | `NULL` |
+| `busy_session_id` | BIGINT · cột sinh | Cột sinh từ trạng thái tác vụ. UNIQUE trên tác vụ hội thoại đang bận của buổi. PRONUNCIATION và COACH có điều phối riêng từ V35. V36 loại thêm EXPLAIN. | `NULL` |
 
 #### `ai_attempts`
 

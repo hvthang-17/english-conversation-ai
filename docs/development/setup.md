@@ -1,14 +1,8 @@
 # Thiết lập môi trường
 
-## SMTP thử nghiệm bằng Mailpit
-
-Khi backend và Mailpit chạy trên cùng máy, dùng `MAIL_ENABLED=true`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025` và `MAIL_STARTTLS=false` cho kết nối loopback local mặc định. Đặt `MAIL_FROM` bằng địa chỉ thử, `APP_PUBLIC_URL` bằng URL frontend local và cấp `MAIL_OUTBOX_KEY` qua môi trường. Mở `http://127.0.0.1:8025` để xem thư thử. Nếu chạy trong container hoặc staging, dùng tên máy của Mailpit trong mạng nội bộ và cấu hình TLS phù hợp. Tắt chuyển tiếp và relay ở môi trường thử. [Cấu hình Mailpit](https://mailpit.axllent.org/docs/configuration/)
-
-Production mặc định tắt gửi thư. Chỉ bật SMTP thật khi môi trường được cấp quyền, cấu hình sender, secret và TLS đã được xác minh.
-
 ## Hiện trạng và công cụ
 
-Lệnh Maven `spring-boot:run` mặc định chọn profile `g6`, chạy Flyway tới V33. Dùng profile `bootstrap` khi cần kiểm tra health độc lập với MySQL. [Bằng chứng P0](phase0/README.md).
+Lệnh Maven `spring-boot:run` mặc định chọn profile `g6`, chạy Flyway tới V37. Dùng profile `bootstrap` khi cần kiểm tra health độc lập với MySQL. [Bằng chứng P0](phase0/README.md)
 
 - JDK 21 và JAVA_HOME tương ứng; không cần cài Maven global vì có wrapper.
 - Node 24.19+ trong nhánh 24 và npm. frontend/.nvmrc ghi bản nền 24.19.0.
@@ -51,15 +45,15 @@ Có thể dùng Compose để cấp MySQL local. Kiểm tra biến cấu hình �
 
 ## Cấu hình frontend và AI
 
-### Chạy tài khoản, hồ sơ và catalog
+### Chạy các tính năng với profile g6
 
 Tạo schema MySQL phát triển rỗng lần đầu, hoặc dùng `english_conversation` đã áp V1 của dòng mới. Đặt `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` và `SPRING_DATASOURCE_PASSWORD` trong `.env` hoặc môi trường. Tại `backend/`, chạy:
 
 ```powershell
-mvn spring-boot:run
+.\mvnw.cmd spring-boot:run
 ```
 
-Flyway áp V11–V33 khi schema có V10. Từ V15, Flyway áp V16–V17 cho luyện hội thoại. Chạy `npm run dev` tại `frontend/`, mở URL Vite rồi vào chi tiết bài cho học liệu G3 và đề luyện nghe G4. Vào **Tình huống** để luyện hội thoại hoặc **Luyện phát âm** để đọc theo mẫu. Xem [cấu hình và nghiệm thu G5](acceptance/g5-pronunciation-acceptance.md). Dùng schema riêng khi tái lập `g1`, `g2` hoặc `g3`. Để thử liên kết khôi phục, dùng [cấu hình Mailpit](#smtp-thử-nghiệm-bằng-mailpit) và đặt `APP_PUBLIC_URL` trùng URL frontend đang mở. Nhắc trong ứng dụng chạy với profile g6. Để thử email nhắc với Mailpit, bật MAIL_REMINDERS_ENABLED=true và MAIL_ENABLED=true rồi bật nhắc email trong lịch học. [API học liệu và sổ tay](../api/lesson-materials.md).
+Profile `g6` áp các migration còn thiếu đến V37 theo lịch sử Flyway. Chạy `npm run dev` tại `frontend/`, mở URL Vite rồi vào chi tiết bài cho học liệu G3 và đề luyện nghe G4. Vào **Tình huống** để luyện hội thoại hoặc **Luyện phát âm** để đọc theo mẫu. Xem [cấu hình và nghiệm thu G5](acceptance/g5-pronunciation-acceptance.md). Dùng schema riêng khi tái lập `g1`, `g2` hoặc `g3`. Để thử liên kết khôi phục, dùng [cấu hình Mailpit](#smtp-thử-nghiệm-bằng-mailpit) và đặt `APP_PUBLIC_URL` trùng URL frontend đang mở. Nhắc trong ứng dụng chạy với profile g6. Để thử email nhắc với Mailpit, bật MAIL_REMINDERS_ENABLED=true và MAIL_ENABLED=true rồi bật nhắc email trong lịch học. [API học liệu và sổ tay](../api/lesson-materials.md).
 
 ### Nhắc luyện tập qua email
 
@@ -73,11 +67,21 @@ Trong checkout, backend mặc định lưu tệp PNG tại `backend/.runtime/ava
 
 Frontend mặc định VITE_API_BASE_URL=/api/v1 và DEV_API_TARGET=http://localhost:8080; có thể dùng frontend/.env.local từ [mẫu](../../frontend/.env.example). VITE_* là công khai; không chứa key. Preview 4173 không có dev proxy; production cần reverse proxy hoặc URL API cùng chính sách CORS phù hợp.
 
-Các biến GEMINI_* trong mẫu gốc dành cho bước tích hợp sau, chưa được scaffold sử dụng. Khi triển khai cần HTTPS, secret thực, backup và retention.
+### Gemini, Azure và kiểm thử giọng nói
 
-[Hướng dẫn lấy key và probe phase0](phase0/gemini.md) đã có; hiện chủ dự án chỉ cho chuẩn bị offline, không gọi Gemini thật. Có key không tự cấp quyền gọi hoặc bật billing. [Trang kiểm tra micro](phase0/audio.md) chạy local, không upload.
+- Hội thoại và chép lời dùng `GEMINI_CHAT_ENABLED=true`, `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL` và `CHAT_FINGERPRINT_SECRET` dài tối thiểu 32 ký tự. Khi có phạm vi thử API thật, dùng `CHAT_TOTAL_ATTEMPT_LIMIT` để đặt trần số lượt gọi. Backend dùng cùng model cấu hình cho hội thoại và chép lời.
+- Chấm nói tự do dùng `PRONUNCIATION_PROVIDER=azure`, `PRONUNCIATION_AZURE_ENABLED=true`, `CONVERSATION_PRONUNCIATION_ENABLED=true`, `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` và `PRONUNCIATION_FINGERPRINT_KEY`. Chấm bắt đầu sau khi xác nhận bản chép lời, nếu âm thanh gốc còn hạn.
+- Đặt khóa ở môi trường backend theo [mẫu cấu hình](../../.env.example). Kiểm thử mặc định dùng provider giả. Dùng [hướng dẫn kiểm thử](testing.md) và [bằng chứng Chrome](acceptance/g6-live-chrome.md) để chọn ca. [Trang kiểm tra micro offline](phase0/audio.md) kiểm tra quyền và thu âm tại trình duyệt.
 
-## Kiểm tra và VSCode
+Backend ứng dụng dùng MySQL theo `SPRING_DATASOURCE_URL` (mặc định cổng 3306). Các script test MySQL của dự án dùng instance portable trên cổng 3307 và tạo schema riêng. [Hướng dẫn MySQL portable](phase0/mysql.md).
+
+## SMTP thử nghiệm bằng Mailpit
+
+Khi backend và Mailpit chạy trên cùng máy, dùng `MAIL_ENABLED=true`, `MAIL_HOST=127.0.0.1`, `MAIL_PORT=1025` và `MAIL_STARTTLS=false` cho kết nối loopback local mặc định. Đặt `MAIL_FROM` bằng địa chỉ thử, `APP_PUBLIC_URL` bằng URL frontend local và cấp `MAIL_OUTBOX_KEY` qua môi trường. Mở `http://127.0.0.1:8025` để xem thư thử. Nếu chạy trong container hoặc staging, dùng tên máy của Mailpit trong mạng nội bộ và cấu hình TLS phù hợp. Tắt chuyển tiếp và relay ở môi trường thử. [Cấu hình Mailpit](https://mailpit.axllent.org/docs/configuration/)
+
+Production mặc định tắt gửi thư. Chỉ bật SMTP thật khi môi trường được cấp quyền, cấu hình sender, secret và TLS đã được xác minh.
+
+## Kiểm tra và VS Code
 
 Từ backend: `.\mvnw.cmd verify`. Từ frontend: `npm run typecheck`, `npm run lint`, `npm run build`. macOS/Linux dùng `./mvnw` hoặc `sh ./mvnw`.
 

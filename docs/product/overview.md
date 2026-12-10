@@ -4,13 +4,13 @@ Website hỗ trợ người học tiếng Anh A2–B1 tự luyện giao tiếp t
 
 ## Bản dựng hiện tại
 
-Chạy Maven với cấu hình mặc định để mở profile `g6`. Flyway áp dòng migration hiện tại đến V33. Trạng thái và bằng chứng nghiệm thu được theo dõi theo từng nhóm trong kế hoạch. [Thiết lập local](../development/setup.md) · [Kế hoạch triển khai](../development/full-system-implementation-plan.md) · [Biên bản nghiệm thu](../development/README.md#tiến-độ-và-nghiệm-thu)
+Chạy Maven với cấu hình mặc định để mở profile `g6`. Flyway áp dòng migration hiện tại đến V37. Trạng thái và bằng chứng nghiệm thu được theo dõi theo từng nhóm trong kế hoạch. [Thiết lập local](../development/setup.md) · [Kế hoạch triển khai](../development/full-system-implementation-plan.md) · [Biên bản nghiệm thu](../development/README.md#tiến-độ-và-nghiệm-thu)
 
 - **G1 · Tài khoản và hồ sơ.** Tài khoản email/mật khẩu, Session JDBC, khôi phục mật khẩu qua liên kết email và quản lý dữ liệu cá nhân.
 - **G2–G3 · Nội dung và ôn tập.** Khám phá bài A2/B1, chọn tình huống, lưu bài, học từ và hội thoại mẫu, ôn qua sổ tay.
 - **G4 · Luyện nghe.** Làm đề đã công khai, nghe MP3 do Azure TTS tạo sẵn, tiếp tục lượt làm và xem lời giải sau khi nộp.
 - **G5 · Luyện phát âm.** Đọc theo mẫu hoặc nói đuổi. Azure chấm `SCRIPTED` khi được bật.
-- **G6 · Hội thoại AI.** Chọn vai và chế độ trước khi bắt đầu. Trong VOICE, học viên nghe câu AI bằng TTS cục bộ, ghi âm, nghe lại và gửi cho Gemini chép lời. CHAT dùng bản chép đã xác nhận. Khi chấm phát âm được bật, Azure `UNSCRIPTED` tự chấm bản ghi gốc đủ điều kiện sau xác nhận. Kết quả từng lượt, nhận xét và lịch sử có thể xem lại.
+- **G6 · Hội thoại AI.** Chọn vai và chế độ trước khi bắt đầu. Trong VOICE, học viên nghe câu AI bằng TTS cục bộ, ghi âm, nghe lại và gửi cho Gemini chép lời. CHAT dùng bản chép đã xác nhận. Khi chấm phát âm được bật, Azure `UNSCRIPTED` tự chấm bản ghi gốc đủ điều kiện sau xác nhận. Người học có thể chủ động yêu cầu góp ý cho từng câu và tiếp tục gửi lượt mới trong lúc chờ. Kết quả từng lượt, nhận xét và lịch sử có thể xem lại. [Hồ sơ kiểm thử Chrome](../development/acceptance/g6-live-chrome.md).
 
 ## Phạm vi tiếp theo
 

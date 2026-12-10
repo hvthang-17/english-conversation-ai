@@ -1,5 +1,7 @@
 # Chính sách thời hạn dữ liệu, thông báo và trình duyệt
 
+Gemini xử lý chép lời. Azure Speech chấm nói tự do, còn dịch vụ phát âm local chấm theo câu mẫu. Hạn lưu local không là cam kết retention của nhà cung cấp.
+
 ## Trạng thái
 Chính sách được chấp nhận tại ADR 0006. G6 đã triển khai dọn audio và transcript nháp. Nhật ký lần gọi Pronunciation Assessment có cleanup 30 ngày. Backup và purge toàn bộ metadata AI vẫn thuộc kế hoạch vận hành. Xem [ADR 0006](../decisions/0006-phase0-operating-decisions.md) và [Kịch bản nghiệm thu hội thoại](../development/chat-acceptance/README.md).
 
@@ -34,7 +36,7 @@ Purge log phải xử lý FK nullable ai_request_id trong turn/audio/feedback v�
 Hiển thị trước lần đầu dùng giọng nói và luôn có liên kết xem lại. Thông báo trong ứng dụng và hộp thoại xin quyền micro là hai việc khác nhau. Chỉ upload khi người học bấm gửi; ghi âm/nghe lại/hủy ở trình duyệt không tự upload.
 
 ### Nội dung thông báo
-> Khi bạn gửi bản ghi, âm thanh sẽ được chuyển qua máy chủ của website tới Google Gemini để chuyển thành văn bản. Bạn có thể kiểm tra và sửa bản chép lời trước khi gửi vào hội thoại. Nếu tính năng chấm phát âm được bật, bản ghi gốc tối đa 30 giây còn hạn được gửi sang Microsoft Azure sau khi xác nhận. Website chỉ giữ âm thanh tạm để xử lý và dọn theo chính sách dữ liệu; bản chép lời đã xác nhận được lưu trong lịch sử đến khi bạn xóa. Việc xử lý và lưu giữ phía Google tuân theo chính sách của dịch vụ được sử dụng. Bạn có thể chọn nhập văn bản thay cho ghi âm.
+> Khi bạn gửi bản ghi, máy chủ dùng Gemini để chuyển thành văn bản. Bạn có thể kiểm tra và sửa bản chép lời trước khi gửi vào hội thoại. Sau khi xác nhận, bản ghi gốc tối đa 30 giây còn hạn có thể được chấm qua Microsoft Azure. Website giữ âm thanh tạm để xử lý và dọn theo chính sách dữ liệu. Bản chép lời đã xác nhận được lưu trong lịch sử đến khi bạn xóa. Bạn có thể chọn nhập văn bản.
 
 Hành động đã chọn: **Đã hiểu, tiếp tục** và **Dùng văn bản**. Không gọi đây là quy trình xác nhận pháp lý đầy đủ. Khi triển khai cần gắn mốc thời gian đã chấp nhận và liên kết chính sách thay vì chỉ dùng câu “không lưu lâu dài”.
 

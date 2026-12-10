@@ -1,6 +1,8 @@
 # Kiểm thử tích hợp G6
 
-Profile `g6` là môi trường thử hội thoại. Từ thư mục backend, chạy `mvn spring-boot:run` với MySQL dùng dòng Flyway hiện tại. V16 bổ sung buổi luyện, lượt, tin nhắn, audio, giải thích và phản hồi. V16 dùng lại hai bảng tác vụ AI từ V13. Maven mặc định dùng profile G6 và áp Flyway đến V18.
+Kết quả Chrome với Gemini và Azure thật ngày 10/12/2026 được ghi ở [biên bản kiểm thử riêng](g6-live-chrome.md). Các kết quả bên dưới mô tả từng đợt tích hợp tại thời điểm chạy.
+
+Profile `g6` là môi trường thử hội thoại. Dùng [hướng dẫn chạy backend với MySQL](../setup.md#chạy-các-tính-năng-với-profile-g6) để tái lập. V16 bổ sung buổi luyện, lượt, tin nhắn, audio, giải thích và phản hồi, dùng lại hai bảng tác vụ AI từ V13.
 
 Gemini mặc định tắt. Khi có phạm vi thử thật, cấu hình `GEMINI_CHAT_ENABLED`, `GEMINI_API_KEY`, `GEMINI_CHAT_MODEL`, `CHAT_FINGERPRINT_SECRET` và `CHAT_TOTAL_ATTEMPT_LIMIT` trong tệp môi trường local. Luồng nghe và nói phát câu AI bằng giọng tiếng Anh cục bộ; Gemini xử lý bản ghi sau khi gửi và CHAT dùng bản chép đã xác nhận.
 
@@ -58,4 +60,3 @@ Chín ca MySQL với Gemini/Azure giả lập đạt. Kiểm tra phân trang the
 ## Bàn giao tích hợp G6
 
 Đã kiểm thử MySQL cho buổi A2 với TEXT và bài Đổi hàng B1 với vai đảo trong VOICE, từ tạo buổi đến tổng kết. Các ca VOICE riêng bao phủ chép lời, tải lại nháp và xác nhận. Ca Chrome G6.3–G6.7 kiểm tra tương tác khi dùng fixture. Đợt này chưa thực hiện một lượt chạy thiết bị thật với micro và Gemini từ đầu đến cuối cho cả A2 và B1. Tiêu chí đúng vai, dễ hiểu và hợp lý của nhận xét cần được rà trên đầu ra thật. Người dùng đã báo thử dịch vụ thật thành công trước đó, chưa có biên bản đủ hai kịch bản cho đợt bàn giao này.
-

@@ -15,7 +15,7 @@ Maven `verify` đạt 40 ca. Bộ này bỏ qua 30 ca opt-in của P0 và các n
 
 ## Chạy lại
 
-1. Dùng [hướng dẫn phía backend và frontend](../setup.md#chạy-tài-khoản-hồ-sơ-và-catalog), chỉ định profile `g1` để tái lập phạm vi nghiệm thu. Với thử nghiệm email, dùng Mailpit nội bộ và đặt URL frontend đúng địa chỉ người dùng mở.
+1. Dùng [hướng dẫn phía backend và frontend](../setup.md#chạy-các-tính-năng-với-profile-g6), chỉ định profile `g1` để tái lập phạm vi nghiệm thu. Với thử nghiệm email, dùng Mailpit nội bộ và đặt URL frontend đúng địa chỉ người dùng mở.
 2. Tạo schema MySQL rỗng tên theo mẫu `g1_test_<12 ký tự hex>` và cấp tài khoản thử quyền trên schema đó. Đặt `G1_TEST_DB_URL` theo mẫu `jdbc:mysql://127.0.0.1:3306/g1_test_012345abcdef?connectionTimeZone=UTC`. Cấp `SPRING_DATASOURCE_USERNAME` và `SPRING_DATASOURCE_PASSWORD` qua môi trường. Từ thư mục gốc chạy `./scripts/g1/test-mysql.ps1`. Mỗi lần nghiệm thu dùng schema mới để kiểm tra bootstrap và Flyway từ rỗng.
 3. Tại `frontend/`, chạy `npm run typecheck`, `npm run lint` và `npm run build`.
 

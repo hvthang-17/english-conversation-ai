@@ -2,7 +2,7 @@
 
 ## Chạy và kiểm thử
 
-Chạy `mvn spring-boot:run` từ `backend/`. Maven chọn profile `g2`, Flyway áp tới V8 và Hibernate kiểm tra schema. Chạy `npm run dev` từ `frontend/`. Sau khi đăng nhập, mở **Khám phá bài học** hoặc **Bài đã lưu**. [Thiết lập local](../setup.md#chạy-tài-khoản-hồ-sơ-và-catalog) · [Hợp đồng API](../../api/lessons.md).
+Chạy `mvn spring-boot:run` từ `backend/`. Maven chọn profile `g2`, Flyway áp tới V8 và Hibernate kiểm tra schema. Chạy `npm run dev` từ `frontend/`. Sau khi đăng nhập, mở **Khám phá bài học** hoặc **Bài đã lưu**. [Thiết lập local](../setup.md#chạy-các-tính-năng-với-profile-g6) · [Hợp đồng API](../../api/lessons.md).
 
 MySQL test dùng schema riêng với tên `g2_test_<12 ký tự hex>` trên cổng 3306. Đặt `G2_TEST_DB_URL` theo mẫu `jdbc:mysql://127.0.0.1:3306/g2_test_012345abcdef?connectionTimeZone=UTC` và cấp datasource qua môi trường. Từ gốc repo chạy `./scripts/g2/test-mysql.ps1`. Dùng schema mới để kiểm tra Flyway từ rỗng. Bộ này dùng tài khoản hư cấu và không gọi Gemini.
 

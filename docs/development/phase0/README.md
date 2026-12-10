@@ -1,5 +1,7 @@
 # Giai đoạn 0 — Kết quả thực hiện và phần còn lại
 
+Đây là hồ sơ nền tảng ngày 24–25/11/2026. Xem [hướng dẫn Gemini offline](gemini.md), [sổ rủi ro](risk-register.md) và [kết quả G6 chạy thật về sau](../acceptance/g6-live-chrome.md).
+
 ## Kết quả P0 của bản dựng sạch 46 bảng
 
 Đối chiếu [P0.1–P0.6 trong kế hoạch hiện tại](../full-system-implementation-plan.md#p0--nền-tảng-và-kiểm-chứng-sớm). Kết quả kiểm tra ngày 24–25/11/2026 theo múi giờ Việt Nam.

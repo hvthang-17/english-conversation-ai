@@ -33,13 +33,15 @@ Chọn tình huống/trình độ → chọn **Chat văn bản** → thấy câu
 
 Khi đang chờ, không tạo lượt mới ngoài ý muốn. Gửi lỗi phải phân biệt với đã nhận và đang xử lý; thao tác thử lại không được tạo bản sao.
 
+Muốn nhận góp ý cho một câu, chọn câu rồi bấm **Phân tích câu này**. Có thể tiếp tục hội thoại hoặc kết thúc buổi trong lúc chờ góp ý.
+
 ADR 0005 chốt tối đa 20 lượt người học/buổi, opening không tính; có yêu cầu gợi ý khi bí câu, gợi ý không thêm lượt/tin nhắn vào transcript chính. Phản hồi sửa lỗi tập trung cuối buổi.
 
 ## Luyện nghe và nói
 
 1. Chọn **Luyện nghe và nói**. Câu mở đầu hiển thị dưới dạng thẻ **Có câu AI mới** với nút **Nghe câu AI**. Có thể nghe lại hoặc nghe chậm.
 2. Khi cần trợ giúp, bấm **Xem phụ đề** để đọc câu đó. Có thể ẩn lại. Câu tiếp theo bắt đầu với phụ đề đóng, kể cả khi câu trước đã được mở.
-3. Bấm **Ghi câu trả lời**. Xem thông báo xử lý dữ liệu, cấp quyền micro, ghi tối đa 30 giây rồi nghe lại, thu lại hoặc hủy. Bấm **Gửi bản ghi** để Gemini chép lời. Xem, sửa nếu cần rồi xác nhận để AI trả lời theo nội dung đã xác nhận. Khi dịch vụ chấm phát âm được bật, Azure tự chấm audio gốc còn hạn sau xác nhận. Theo thiết kế G6.4a, học viên tiếp tục hội thoại trong lúc chờ điểm. Lượt nói và tổng kết hiển thị điểm hoặc lý do thiếu điểm. [Quyết định G6.4a](../decisions/0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
+3. Bấm **Ghi câu trả lời**. Xem thông báo xử lý dữ liệu, cấp quyền micro, ghi tối đa 30 giây rồi nghe lại, thu lại hoặc hủy. Bấm **Gửi bản ghi để chép lời**. Xem, sửa nếu cần rồi bấm **Gửi vào hội thoại** để AI trả lời theo nội dung đã xác nhận. Khi Gemini tạm gián đoạn, có thể tiếp tục bằng bàn phím. Khi dịch vụ chấm phát âm được bật, Azure tự chấm audio gốc còn hạn sau xác nhận. Theo thiết kế G6.4a, học viên tiếp tục hội thoại trong lúc chờ điểm. Kết quả chấm gắn với lượt nói. Mục **Phát âm** sau khi kết thúc buổi hiển thị điểm hoặc lý do thiếu điểm. [Quyết định G6.4a](../decisions/0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
 4. Câu AI tiếp theo xuất hiện dưới dạng thẻ nghe mới. Người học chủ động phát, tiếp tục trả lời hoặc kết thúc.
 
 Nếu không thể ghi hoặc chép lời, **Nhập câu trả lời bằng bàn phím** mở ô gõ cho lượt này, giữ nguyên trạng thái phụ đề và tự thu gọn khi câu được chấp nhận. Nếu không thể phát, giao diện báo lỗi và cho mở **Xem phụ đề** của từng câu. Chế độ được chọn ở màn hình tình huống trước khi bắt đầu buổi. Hủy/thoát phải dừng micro và giải phóng tài nguyên. Gợi ý khi bí câu đưa cách bắt đầu câu trả lời mà không tự mở phụ đề.
@@ -49,7 +51,7 @@ Không tự gửi bản chép lời chưa xác nhận. Khi không có micro ho�
 ## Kết thúc và phản hồi
 Kết thúc → chốt trạng thái buổi → mở toàn bộ hội thoại để đọc đối chiếu và nghe lại khi có giọng phù hợp → tạo phản hồi → hiển thị điểm tốt, các mục sửa và từ/mẫu câu → người học chọn lưu để ôn.
 
-Trong buổi đang luyện, **Giải thích câu này** trên câu AI gần nhất cho xem cách nói đơn giản hơn. Người học có thể mở nghĩa tiếng Việt khi cần. Ở chế độ nghe, phụ đề gốc vẫn do người học điều khiển. Tổng kết hiển thị tối đa ba nhóm lỗi lặp ở ít nhất hai câu người học, mỗi nhóm có một ví dụ sửa.
+Trong buổi đang luyện, **Giải thích câu này** trên câu AI gần nhất cho xem cách nói đơn giản hơn. Người học có thể tiếp tục hội thoại và mở nghĩa tiếng Việt khi cần. Giao diện thử đọc lại trạng thái sau lỗi mạng tạm thời. Phần ghi hội thoại và đọc lại lần lượt dùng micro. Ở chế độ nghe, phụ đề gốc vẫn do người học điều khiển. Tổng kết hiển thị tối đa ba nhóm lỗi lặp ở ít nhất hai câu người học, mỗi nhóm có một ví dụ sửa.
 
 Buổi mới kết thúc cần ít nhất một lượt người học được AI trả lời thành công để tính hoàn thành và tạo nhận xét. Nếu chưa có lượt như vậy, giao diện giải thích lý do và vẫn cho đọc hội thoại đã lưu. Khi mở lại buổi VOICE đang luyện, hệ thống khôi phục bản chép lời gốc còn hạn hoặc tiếp tục theo dõi lần chép đang xử lý.
 

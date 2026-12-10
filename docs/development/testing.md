@@ -1,5 +1,7 @@
 # Kiểm thử và xác minh
 
+Các ca hồi quy COACH, quota, kiểm tra đầu ra, micro và Python offline nằm trong [biên bản hồi quy](acceptance/coach-safety-regression.md). Xem [biên bản Chrome chạy thật](acceptance/g6-live-chrome.md) để tra kết quả gửi lượt đồng thời ở A2/B1 và luồng ghi âm đến điểm Azure.
+
 Scaffold đã có backend test JUnit/MockMvc trong profile bootstrap, frontend có typecheck/ESLint/build. P0 đã có kiểm thử HTTP, MySQL, frontend và fixture AI. Các ca nghiệp vụ theo nhóm nằm trong kế hoạch hiện tại.
 
 Lệnh tại backend: `.\mvnw.cmd verify` (Unix: `./mvnw verify`). Tại frontend: `npm run typecheck`, `npm run lint`, `npm run build`.
@@ -20,19 +22,49 @@ HealthEndpointTest xác minh GET health công khai, đường dẫn nghiệp v�
 
 Không gọi Gemini thật trong test mặc định. Live smoke test chỉ dùng credential môi trường được cấp, có giới hạn, không ghi âm cá nhân; kết quả mock không chứng minh chất lượng mô hình thật.
 
-Script `scripts/phase2/test-mysql.ps1` tạo schema riêng cho hội thoại, catalog và upgrade. `ProfileCatalogMysqlTest` nhận `PROFILE_CATALOG_DB_URL` do script cấp để tránh dữ liệu quản trị từ bộ hội thoại làm thay đổi seed đang kiểm tra. Upgrade hiện kiểm tra V16 → V33 với tài khoản/hồ sơ/transcript có sẵn; không còn dùng mốc V2 cho schema hội thoại. Các helper chung ở `src/test/java/vn/englishconversation/testing`; danh mục ca và bằng chứng tại [tiến độ refactor](backend-refactoring/evidence/implementation-progress.md). Test admission hai JVM chỉ là baseline reservation, chưa thay thế kiểm thử tải hai ứng dụng đầy đủ.
+Script `scripts/phase2/test-mysql.ps1` tạo schema riêng cho hội thoại, catalog và upgrade. `ProfileCatalogMysqlTest` nhận `PROFILE_CATALOG_DB_URL` do script cấp để tránh dữ liệu quản trị từ bộ hội thoại làm thay đổi seed đang kiểm tra. Upgrade kiểm tra V16 → V33 → V34 → V35 → V36 → V37 với tài khoản, hồ sơ và transcript có sẵn. Các helper chung ở `src/test/java/vn/englishconversation/testing`. Test admission hai JVM đo reservation theo workload riêng. [Tiến độ refactor](backend-refactoring/evidence/implementation-progress.md)
 
-Hai bộ tùy chọn có script cho MySQL portable 3307 đang chạy: `scripts/phase2/test-listening.ps1` (G4 HTTP, mapping nullable/UTC, publication fencing và nâng cấp V10 → V12) và `scripts/phase2/test-pronunciation.ps1` (G5 claim/retry/cleanup/idempotency/quota và nâng cấp V12 → V33). Mỗi script tạo schema/user riêng, giữ schema sau chạy và khôi phục environment của process; không reset database đang dùng. Azure được mock, mail tắt. Fixture G5 cố định quota 6 để không phụ thuộc `.env` local, dùng credential test thay giả định root không mật khẩu. Chạy bộ account riêng bằng `scripts/phase2/test-account-lifecycle.ps1` cho token một lần, thu hồi phiên, mail lease/version và deletion retry. Kết quả các bộ tùy chọn được ghi riêng; không suy ra chúng đã chạy từ clean verify mặc định.
+`scripts/phase2/test-listening.ps1` kiểm tra G4 HTTP, mapping nullable/UTC, publication fencing và nâng cấp V10 → V12. `scripts/phase2/test-pronunciation.ps1` kiểm tra G5 claim/retry/cleanup/idempotency/quota và nâng cấp V12 → V37. Cả hai dùng MySQL portable 3307, tạo schema và user riêng, giữ schema sau chạy và khôi phục environment. Azure được mock, mail tắt. Fixture G5 cố định quota 6 để độc lập với `.env` local. Chạy `scripts/phase2/test-account-lifecycle.ps1` cho token một lần, thu hồi phiên, mail lease/version và deletion retry. Các bộ tùy chọn có kết quả riêng.
 
 BR-12 chia 51 ca cũ của PracticeMysqlTest thành 18 lớp theo module. Khi MySQL portable 3307 đang chạy, dùng `scripts/phase2/test-module-mysql.ps1 -Each` để chạy riêng 14 nhóm, `-Group conversation` để chọn nhóm hoặc bỏ Group/Each để chạy gộp. Từ PowerShell có thể chọn nhiều nhóm bằng `-Group @('voice','feedback')`; `-Seed 20261129` đặt thứ tự ngẫu nhiên class/method có thể tái hiện. Selector nằm trong `scripts/phase2/mysql-test-groups.json`, không dùng riêng PracticeMysqlTest để đại diện toàn bộ nghiệp vụ. Script đối chiếu từng method/class và điều kiện skip với [manifest BR-12](backend-refactoring/evidence/br12-regression-manifest.json), xuất log/JSON trong `.runtime/br12`; [báo cáo BR-12](backend-refactoring/evidence/br12-module-tests.md) ghi kết quả và điều kiện môi trường. `test-mysql.ps1` vẫn là tập verify đầy đủ, gồm cả các ca ngoài 51 ca được chuyển.
 
 Đo độ trễ riêng cho hội thoại, chép lời và phản hồi; báo median/P95 cùng sample size và điều kiện. Chất lượng AI cần đánh giá bằng bộ hội thoại và người đánh giá, không chỉ kiểm tra JSON hợp lệ.
+
+### Đo độ trễ AI với fixture T18
+
+Trên MySQL portable đã sẵn sàng, chạy ở gốc repository. Mỗi lần so sánh dùng schema mới và giữ cùng phiên bản fixture. Script ghi các dòng `AI_LATENCY` có thời gian HTTP, admission, provider, xác thực đầu ra và hoàn tất, cùng số lần gọi. Thời gian HTTP gồm lấy CSRF qua loopback. Thời gian hoàn tất gồm transaction và đọc phản hồi. Theo dõi riêng số đo Gemini lịch sử.
+
+```powershell
+New-Item -ItemType Directory -Force .runtime/system-audit-round3 | Out-Null
+$env:ROUND3_AI_LATENCY = 'true'
+$env:MAVEN_ARGS = '-o -Dtest=AiLatencyMysqlTest'
+try {
+  & scripts/phase2/test-mysql.ps1 *> .runtime/system-audit-round3/latency.log
+  node scripts/phase3/summarize-ai-latency.mjs .runtime/system-audit-round3/latency.log
+} finally {
+  Remove-Item Env:ROUND3_AI_LATENCY,Env:MAVEN_ARGS
+}
+```
 
 BR-13 có `.\scripts\phase2\test-admission.ps1` tại gốc repository, dùng MySQL portable 3307 đang chạy. Script bật riêng `BR13_ADMISSION_TEST` cho harness hai Spring Boot process/pool cùng schema, đo JFR với provider giả lập, kiểm quota/timeout/rollback/pool pressure và chủ động kill một child giữa claim. Chỉ chạy trên schema phase2 mới; driver từ chối URL khác, dừng child trong finally và khôi phục environment. Test mặc định skip harness này nếu không bật cả PHASE1_MYSQL_TEST/BR13_ADMISSION_TEST; `AdmissionProcessesMysqlTest` cũ vẫn là probe hai JVM nhỏ trong suite thường. Log/JFR/JSON ghi đè cùng tên trong `.runtime/br13`, vì vậy giữ bản sao trước chạy lại và không chạy hai harness đồng thời. [Workload/ngưỡng](backend-refactoring/evidence/br13-workload.md), [kết quả/giới hạn](backend-refactoring/evidence/br13-admission-measurements.md), [ADR](../decisions/0022-admission-lock-evaluation.md).
 
 Từ BR-14, dùng `test-admission.ps1 -EvidenceDirectory '.runtime/br14/recheck'` để lưu riêng từng lượt; script chỉ nhận evidence dưới `.runtime` workspace. Harness hiện assert named lock dùng cùng connection nghiệp vụ: giữ chín trong pool mười vẫn SUCCESS/pending=0; giữ đủ mười trả ADMISSION_UNAVAILABLE rồi phục hồi. Đây là kỳ vọng mới, BR-13 giữ số liệu cũ hai connection để so sánh. AiAdmissionServiceTest kiểm lifecycle transaction/commit/release/abort bằng DataSourceTransactionManager thực với JDBC mock; PracticeReservationPreparationTest kiểm replay create khi không cấu hình fingerprint và HMAC text được chuẩn bị trước reserve. [Báo cáo BR-14](backend-refactoring/evidence/br14-admission.md) ghi số ca, workload và giới hạn.
 
 Khi hoàn thành, ghi lệnh đã chạy và kết quả; nêu lỗi do môi trường hoặc phần chưa chạy. Không viết test chỉ để khớp đúng câu chữ tài liệu hay lặp lại implementation.
+
+## Baseline rà soát hệ thống T01
+
+Các script Chrome dùng Node 24.19+ trong nhánh 24 và Chrome cài trên máy, với build production và API base `/api/v1`. Đặt `CHROME_PATH` trỏ đến tệp thực thi nếu Chrome ở ngoài Program Files trên Windows hoặc ngoài `PATH` trên các hệ điều hành khác. Script mở Chrome headless với profile riêng, phục vụ `frontend/dist` trên loopback và dùng API/micro giả. Chạy ở gốc repository sau khi cài dependencies frontend.
+
+```powershell
+Push-Location frontend
+npm run build
+Pop-Location
+node scripts/phase2/browser/practice-regression.mjs --baseline
+node scripts/phase2/browser/measure-login.mjs
+```
+
+`--baseline` xác nhận các triệu chứng trước sửa. Khi sửa xong, chạy chế độ mặc định để kiểm tra hành vi đúng. Có thể chọn một ca bằng `--case explanation-503`, `--case polling-order` hoặc `--case microphone-ownership`. Mỗi lần chạy ghi file JSON vào một thư mục mới dưới `.runtime/system-audit-t01/`. Đo login khi bộ đo tải khác đã dừng để giảm nhiễu. Với admission, dùng script hiện có và chỉ định thư mục riêng cho lần mới qua `-EvidenceDirectory`. [Biên bản số đo và điều kiện](acceptance/system-audit-baseline.md)
 
 ## Nghiệm thu cải tiến giao diện
 

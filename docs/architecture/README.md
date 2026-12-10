@@ -2,7 +2,7 @@
 
 - [Gemini và âm thanh](ai-integration.md)
 - [Backend Java / Spring Boot](backend.md)
-- [Thiết kế MySQL toàn hệ thống — 46 bảng](database.md)
+- [Thiết kế MySQL, ERD và migration](database.md)
 - [Frontend React / TypeScript](frontend.md)
 - [Kiến trúc tổng thể](overview.md)
 

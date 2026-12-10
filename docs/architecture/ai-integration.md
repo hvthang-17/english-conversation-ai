@@ -1,17 +1,21 @@
 # Gemini và âm thanh
 
-G6 dùng Gemini ở backend cho hội thoại, gợi ý, giải thích, chép lời và nhận xét nội dung. P0 đã kiểm tra fixture offline. Model và kết quả provider cho bản dựng sạch còn chờ thử trong phạm vi được cấp. [Probe P0](../development/phase0/gemini.md).
+Backend dùng Gemini cho hội thoại, chép lời, gợi ý, giải thích, góp ý từng câu và nhận xét cuối buổi. Azure Speech chấm phát âm khi được bật. Các ca kiểm tra thật trên Chrome dùng `gemini-3.5-flash-lite`. [ADR 0027](../decisions/0027-gemini-only.md) · [Kết quả kiểm thử thật](../development/acceptance/g6-live-chrome.md).
 
 ## Các tác vụ
+
+COACH lưu kết quả tại V34. Từ V35, chỉ yêu cầu chủ động mới khởi chạy COACH và dùng hạn mức theo phút/đồng thời riêng với hội thoại. Chấm đọc lại dùng hạn mức phát âm riêng, có chống gọi trùng. Dịch vụ chấm local xử lý âm vị theo câu mẫu. [ADR 0024](../decisions/0024-practice-coach-safety.md) · [ADR 0025](../decisions/0025-separate-coach-admission.md)
 1. Hội thoại: tình huống, vai trò, trình độ, mục tiêu, lịch sử giới hạn và câu mới → câu AI.
 2. Chép lời: audio phù hợp → văn bản để người học xem/sửa; không tự chuyển thành lượt hội thoại.
 3. Phản hồi cuối buổi: hội thoại → summary, strengths, corrections, vocabulary, nextPractice.
 4. Gợi ý HINT dùng bối cảnh hiện tại để giúp người học tự trả lời. Kết quả được lưu theo câu AI trong `assistant_hints` và khôi phục qua API đọc. Kết quả nằm ngoài transcript và số lượt. Tác vụ vẫn tính usage và quota AI. [ADR 0017](../decisions/0017-persist-conversation-hints.md).
-5. Giải thích EXPLAIN: câu AI gần nhất và trình độ → cách nói tiếng Anh đơn giản và nghĩa tiếng Việt. Backend dùng JSON Schema, xác thực đầu ra và lưu theo câu trong `assistant_explanations`. Tác vụ dùng quota chung, phần giải thích nằm ngoài transcript và lịch sử gửi Gemini khi hội thoại tiếp. [Hợp đồng](../api/practice.md#giải-thích-câu-ai) · [Structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)
+5. EXPLAIN chuyển câu AI gần nhất thành câu tiếng Anh đơn giản và nghĩa tiếng Việt theo trình độ. Backend dùng JSON Schema, xác thực đầu ra và lưu theo câu trong `assistant_explanations`. EXPLAIN có quota riêng từ V36. Phần giải thích nằm ngoài transcript và lịch sử gửi provider khi hội thoại tiếp. [Hợp đồng](../api/practice.md#giải-thích-câu-ai) · [ADR 0026](../decisions/0026-separate-explanation-admission.md)
 
 Corrections cần câu gốc, câu đề xuất, loại lỗi/đề xuất diễn đạt và giải thích. Đối chiếu ID tin của học viên thuộc chính buổi và kiểm tra đoạn trích có trong tin nguồn. Cho phép danh sách lỗi rỗng. Không suy ra điểm phát âm/CEFR từ bản chép lời. Prompt `practice-feedback-v3` yêu cầu `partOfSpeech` theo nghĩa trong câu ví dụ. Backend chỉ chấp nhận mã trong danh sách, có `UNKNOWN` khi không chắc chắn. [Gemini Structured Outputs](https://ai.google.dev/gemini-api/docs/structured-output).
 
 ## Đầu vào và đầu ra
+
+Backend gọi Gemini bằng `GEMINI_API_KEY` và `GEMINI_CHAT_MODEL` cho cả hội thoại và chép lời.
 System instruction thuộc server; nội dung người dùng là dữ liệu. Không cho hội thoại thay đổi quyền truy cập, đọc secrets, gọi công cụ hoặc sửa database. Validate cấu trúc, giới hạn và kiểu dữ liệu đầu ra; không thực thi mã hoặc render HTML thô từ AI.
 
 Giới hạn tối đa 20 lượt LEARNER/buổi đã chốt tại ADR 0005; opening, HINT và retry không tính thêm. Giới hạn ký tự/token/context/usage phải cấu hình. Giới hạn bản ghi và chấm phát âm trong hội thoại VOICE là 30 giây theo ADR 0016. Không tự cắt ngữ cảnh làm sai vai trò; chính sách rút gọn phải có kiểm thử.
@@ -38,9 +42,9 @@ G6 gửi WAV đã xác minh bằng inlineData trong generateContent. Tác vụ T
 - [Structured output](https://ai.google.dev/gemini-api/docs/structured-output)
 - [Pricing](https://ai.google.dev/gemini-api/docs/pricing)
 
-Các liên kết là điểm tra cứu; chưa xác minh model/giá cụ thể cho runtime của dự án.
+Tra tài liệu nhà cung cấp để kiểm tra khả năng của model và đơn giá trước khi đổi cấu hình.
 
-G6 áp dụng hai TTL độc lập cho audio và bản chép nháp, thông báo xử lý ngoài hệ thống và kiểm tra giới hạn 30 giây cho bản ghi VOICE mới. Matrix thiết bị, purge log và backup được theo dõi trong [chính sách dữ liệu và trình duyệt](../product/data-and-browser-proposal.md). Không lấy TTL local làm cam kết retention Google. Lần phase0 hiện tại chỉ chuẩn bị offline theo yêu cầu, không gọi API thật; xem [bản thử và hướng dẫn key](../development/phase0/gemini.md). Các kết quả chép lời và nhận xét thật cần ghi riêng sau khi chạy.
+G6 áp dụng hai TTL độc lập cho audio và bản chép nháp, thông báo xử lý ngoài hệ thống và kiểm tra giới hạn 30 giây cho bản ghi VOICE mới. Matrix thiết bị, purge log và backup được theo dõi trong [chính sách dữ liệu và trình duyệt](../product/data-and-browser-proposal.md). Không lấy TTL local làm cam kết retention Google. Phase 0 dùng fixture offline. Kết quả gọi thật về sau được ghi trong [hồ sơ nghiệm thu G6](../development/acceptance/g6-live-chrome.md).
 
 ## G6 chép lời và chấm phát âm
 

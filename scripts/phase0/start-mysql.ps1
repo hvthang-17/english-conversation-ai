@@ -60,6 +60,8 @@ if ($fresh) {
 }
 $initFile = Join-Path $runtime 'mysql-first-start.sql'
 $arguments = @('--no-defaults', "--basedir=`"$ToolDirectory`"", "--datadir=`"$data`"", '--bind-address=127.0.0.1', "--port=$Port", '--mysqlx=OFF', '--skip-name-resolve', '--default-time-zone=+00:00', '--character-set-server=utf8mb4', '--collation-server=utf8mb4_0900_ai_ci', "--log-error=`"$(Join-Path $runtime 'mysql-server.log')`"", "--pid-file=`"$(Join-Path $runtime 'mysql-server.pid')`"")
+# Buffered synchronous I/O allows the portable Windows server to read sparse doublewrite files.
+$arguments += @('--innodb-flush-method=normal', '--skip-innodb-use-native-aio')
 if ($fresh -or (Test-Path -LiteralPath $initFile)) {
     $sql = @(
         "ALTER USER 'root'@'localhost' IDENTIFIED BY '$($local['MYSQL_ROOT_PASSWORD'])';",
@@ -73,7 +75,7 @@ if ($fresh -or (Test-Path -LiteralPath $initFile)) {
     $arguments += "--init-file=`"$initFile`""
 }
 $process = Start-Process -FilePath $server -ArgumentList $arguments -WindowStyle Hidden -PassThru
-$deadline = [DateTime]::UtcNow.AddSeconds(50)
+$deadline = [DateTime]::UtcNow.AddSeconds(90)
 $ready = $false
 while ([DateTime]::UtcNow -lt $deadline -and -not $process.HasExited) {
     & $client "--defaults-extra-file=$adminFile" --connect-timeout=2 --batch --skip-column-names --execute='SELECT 1;' 2>$null | Out-Null

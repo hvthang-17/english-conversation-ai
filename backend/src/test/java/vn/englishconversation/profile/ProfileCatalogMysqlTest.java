@@ -319,6 +319,33 @@ class ProfileCatalogMysqlTest {
         """);
     var flyway = org.flywaydb.core.Flyway.configure().dataSource(ds).target("33").load();
     flyway.migrate();
+    var coachUpgrade = org.flywaydb.core.Flyway.configure().dataSource(ds).target("34").load();
+    assertEquals(1, coachUpgrade.migrate().migrationsExecuted);
+    assertEquals(0, check.queryForObject("SELECT COUNT(*) FROM practice_coach_results", Integer.class));
+    // A V34 coach holding the old busy slot must retain its saved state after the upgrade.
+    check.update("""
+        INSERT INTO ai_requests(id,user_id,session_id,task_type,operation_key,request_fingerprint,
+          status,prompt_version,created_at,processing_expires_at)
+        SELECT 2,user_id,id,'COACH','upgrade-coach',REPEAT('a',64),'RUNNING','fixture',UTC_TIMESTAMP(6),
+          UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE FROM practice_sessions WHERE id=1
+        """);
+    check.update("INSERT INTO practice_coach_results(ai_request_id,session_id,message_id) VALUES (2,1,1)");
+    assertEquals(1L, check.queryForObject("SELECT busy_session_id FROM ai_requests WHERE id=2", Long.class));
+    var separatedCoach = org.flywaydb.core.Flyway.configure().dataSource(ds).target("35").load();
+    assertEquals(1, separatedCoach.migrate().migrationsExecuted);
+    assertNull(check.queryForObject("SELECT busy_session_id FROM ai_requests WHERE id=2", Long.class));
+    assertEquals(1L, check.queryForObject("SELECT message_id FROM practice_coach_results WHERE ai_request_id=2", Long.class));
+    check.update("""
+        INSERT INTO ai_requests(id,user_id,session_id,task_type,operation_key,request_fingerprint,
+          status,prompt_version,created_at,processing_expires_at)
+        SELECT 3,user_id,id,'EXPLAIN','upgrade-explanation',REPEAT('b',64),'RUNNING','fixture',UTC_TIMESTAMP(6),
+          UTC_TIMESTAMP(6)+INTERVAL 1 MINUTE FROM practice_sessions WHERE id=1
+        """);
+    assertEquals(1L, check.queryForObject("SELECT busy_session_id FROM ai_requests WHERE id=3", Long.class));
+    var separatedExplanation = org.flywaydb.core.Flyway.configure().dataSource(ds).target("36").load();
+    assertEquals(1, separatedExplanation.migrate().migrationsExecuted);
+    assertNull(check.queryForObject("SELECT busy_session_id FROM ai_requests WHERE id=3", Long.class));
+    assertEquals("RUNNING", check.queryForObject("SELECT status FROM ai_requests WHERE id=3", String.class));
     assertNull(check.queryForObject("SELECT deletion_requested_at FROM users WHERE email='upgrade@example.test'",java.sql.Timestamp.class));
 
     assertEquals("An existing message.", check.queryForObject(
@@ -336,9 +363,11 @@ class ProfileCatalogMysqlTest {
     assertEquals(1, check.queryForObject("select count(*) from learner_profiles", Integer.class));
     assertEquals(8, check.queryForObject("select count(*) from scenarios", Integer.class));
     assertEquals("Edited catalog title", check.queryForObject("SELECT title FROM scenarios WHERE code='CLUB_INTRO'", String.class));
-    assertEquals(0, flyway.migrate().migrationsExecuted);
-    flyway.validate();
-    assertEquals("33", flyway.info().current().getVersion().toString());
+    var optimized = org.flywaydb.core.Flyway.configure().dataSource(ds).target("37").load();
+    assertEquals(1, optimized.migrate().migrationsExecuted);
+    assertEquals(0, optimized.migrate().migrationsExecuted);
+    optimized.validate();
+    assertEquals("37", optimized.info().current().getVersion().toString());
     assertEquals(
         "Edited catalog title",
         check.queryForObject(

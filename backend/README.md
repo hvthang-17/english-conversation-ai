@@ -6,7 +6,7 @@ Java 21, Spring Boot 4.1.2, Maven Wrapper 3.3.4 tải Maven 3.10.1; base package
 
 Xem [quy ước cấu trúc Spring Boot và cách đặt file mới](../docs/development/coding-conventions.md#cấu-trúc-backend-spring-boot).
 
-Bản dựng G6 mặc định dùng profile `g6` với Flyway V1–V33 và Hibernate validate khi chạy Maven. Dùng schema rỗng hoặc schema đã có lịch sử của dòng mới. [Cách chạy với MySQL phát triển](../docs/development/setup.md#chạy-tài-khoản-hồ-sơ-và-catalog).
+Bản dựng G6 mặc định dùng profile `g6` với Flyway V1–V35 và Hibernate validate khi chạy Maven. Dùng schema rỗng hoặc schema đã có lịch sử của dòng mới. [Cách chạy với MySQL phát triển](../docs/development/setup.md#chạy-tài-khoản-hồ-sơ-và-catalog).
 
 ```text
 backend/
@@ -114,7 +114,7 @@ Dependency mới: spring-boot-starter-mail theo BOM Spring Boot 4.1.2 (Apache-2.
 
 Lệnh cũ tại backend giữ nguyên: `.\mvnw.cmd spring-boot:run` chọn g6 theo pom; `.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=g3"` chọn MATERIALS. JAR không override profile dùng bootstrap; JAR triển khai dùng `java -jar target/backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=g6,production`. Production đứng riêng, profile lạ hoặc stage/property mâu thuẫn bị từ chối. Ngoại lệ công cụ `bootstrap,p0-db` vẫn có guard riêng. Không tự bật provider khi có key; bootstrap tắt rõ mọi provider.
 
-Security chặn route của feature chưa bật trước matcher rộng; role, owner và CSRF vẫn được kiểm tra. FoundationLearningDataController chỉ chuyển tiếp cho FoundationLearningCleanupService. Optional còn dùng khi module thật sự không thuộc preset; các module đã bật có dependency bắt buộc theo constructor. Không tự nâng target V5/V8/V10/V12/V15/V33 của stage cũ. Xem [bằng chứng và lệnh còn chờ](../docs/development/backend-refactoring/evidence/br11-feature-configuration.md).
+Security chặn route của feature chưa bật trước matcher rộng. Role, owner và CSRF vẫn được kiểm tra. FoundationLearningDataController chuyển tiếp cho FoundationLearningCleanupService. Optional dùng cho module không thuộc mọi preset. `g6` dùng V37, các profile cũ có target V5/V8/V10/V12/V15 theo stage. [ADR 0026](../docs/decisions/0026-separate-explanation-admission.md) · [Bằng chứng và lệnh còn chờ](../docs/development/backend-refactoring/evidence/br11-feature-configuration.md)
 
 Kiểm tra không cần MySQL: `.\scripts\phase2\test-feature-contexts.ps1` tại gốc repository. Các script phase2 MySQL đặt APP_FEATURES_STAGE tương ứng và khôi phục environment sau chạy; thêm `test-materials.ps1` cho G3.
 
