@@ -17,6 +17,11 @@ public class AdminMetricsStore {
 
   public AdminMetricsStore(JdbcStore db) { this.db=db; }
 
+  public LocalDateTime utcNow() {
+    return LocalDateTime.parse(db.find("SELECT DATE_FORMAT(UTC_TIMESTAMP(6),'%Y-%m-%dT%H:%i:%s.%f') AS now_utc")
+        .orElseThrow().text("now_utc"));
+  }
+
   public Accounts accounts(LocalDateTime from,LocalDateTime until) {
     var row=db.find("""
         SELECT COUNT(CASE WHEN role='LEARNER' THEN 1 END) AS learners,

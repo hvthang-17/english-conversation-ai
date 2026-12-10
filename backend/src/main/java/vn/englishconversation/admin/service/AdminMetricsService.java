@@ -3,7 +3,6 @@ package vn.englishconversation.admin.service;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.time.temporal.ChronoUnit;
 import org.springframework.beans.factory.annotation.Value;
 import vn.englishconversation.config.features.FeatureEnabled;
 import org.springframework.stereotype.Service;
@@ -32,10 +31,10 @@ public class AdminMetricsService {
   @Transactional(readOnly=true)
   public AdminMetrics metrics(int days) {
     validateDays(days);
-    Instant until=Instant.now().truncatedTo(ChronoUnit.MICROS);
-    Instant from=until.minus(days,ChronoUnit.DAYS);
-    var start=LocalDateTime.ofInstant(from,ZoneOffset.UTC);
-    var end=LocalDateTime.ofInstant(until,ZoneOffset.UTC);
+    LocalDateTime end=store.utcNow();
+    LocalDateTime start=end.minusDays(days);
+    Instant until=end.toInstant(ZoneOffset.UTC);
+    Instant from=start.toInstant(ZoneOffset.UTC);
     return new AdminMetrics(from,until,store.accounts(start,end),store.learning(start,end),store.catalog(),store.popularContent(start,end),
         store.ai(start,end),limits);
   }

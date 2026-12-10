@@ -11,6 +11,8 @@ import org.springframework.session.jdbc.JdbcIndexedSessionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import vn.englishconversation.auth.security.AccountPrincipal;
 import vn.englishconversation.admin.repository.AdminAudit;
 import vn.englishconversation.common.exception.ApiException;
@@ -26,6 +28,7 @@ public class AccountService {
   private final PasswordEncoder encoder;
   private final JdbcIndexedSessionRepository sessions;
   private final String dummy;
+  private final TransactionTemplate loginTransaction;
   private final ProfileService profiles;
   private final AdminAudit audit;
   private final vn.englishconversation.auth.service.AccountLifecycleService lifecycle;
@@ -35,7 +38,8 @@ public class AccountService {
       PasswordEncoder encoder,
       JdbcIndexedSessionRepository sessions,
       ProfileService profiles,
-      AdminAudit audit, vn.englishconversation.auth.service.AccountLifecycleService lifecycle) {
+      AdminAudit audit, vn.englishconversation.auth.service.AccountLifecycleService lifecycle,
+      PlatformTransactionManager manager) {
     this.lifecycle=lifecycle;
     this.profiles = profiles;
     this.audit = audit;
@@ -43,6 +47,7 @@ public class AccountService {
     this.encoder = encoder;
     this.sessions = sessions;
     this.dummy = encoder.encode("timing-only-non-account-password");
+    this.loginTransaction = new TransactionTemplate(manager);
   }
 
   public static String email(String raw) {
@@ -103,20 +108,25 @@ public class AccountService {
     return false;
   }
 
-  @Transactional
   public UsernamePasswordAuthenticationToken login(String raw, String password) {
-    UserAccount found = users.lockByEmail(email(raw)).orElse(null);
-    if (found == null) {
-      encoder.matches(password, dummy);
+    return login(raw, password, authentication -> {});
+  }
+
+  public UsernamePasswordAuthenticationToken login(String raw, String password,
+      java.util.function.Consumer<UsernamePasswordAuthenticationToken> issueSession) {
+    var snapshot = users.findLoginSnapshot(email(raw)).orElse(null);
+    if (!encoder.matches(password, snapshot == null ? dummy : snapshot.getPasswordHash()) || snapshot == null)
       throw invalid();
-    }
-    UserAccount u = found;
-    if (!encoder.matches(password, u.passwordHash) || (!u.status.equals("ACTIVE") || u.deletionRequestedAt!=null)) throw invalid();
-    u.lastLoginAt = u.updatedAt = Instant.now();
-    return UsernamePasswordAuthenticationToken.authenticated(
-        new AccountPrincipal(u.id, u.securityVersion),
-        null,
-        List.of(new SimpleGrantedAuthority("ROLE_" + u.role)));
+    return loginTransaction.execute(ignored -> {
+      var user = users.lockById(snapshot.getId()).orElseThrow(AccountService::invalid);
+      if (!"ACTIVE".equals(user.status) || user.deletionRequestedAt != null || user.securityVersion != snapshot.getSecurityVersion()
+          || !user.passwordHash.equals(snapshot.getPasswordHash())) throw invalid();
+      user.lastLoginAt = user.updatedAt = Instant.now();
+      var authentication = UsernamePasswordAuthenticationToken.authenticated(new AccountPrincipal(user.id, user.securityVersion),
+          null, List.of(new SimpleGrantedAuthority("ROLE_" + user.role)));
+      issueSession.accept(authentication);
+      return authentication;
+    });
   }
 
   @Transactional

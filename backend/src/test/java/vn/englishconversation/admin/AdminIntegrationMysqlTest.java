@@ -115,8 +115,8 @@ class AdminIntegrationMysqlTest extends FullSystemMysqlFixture {
         """,aiId);
     jdbc.update("""
         INSERT INTO ai_attempts(ai_request_id,attempt_no,provider,model_name,status,error_code,input_tokens,output_tokens,latency_ms,started_at)
-        VALUES (?,1,'METRICS_FIXTURE','fixture','FAILED','AI_QUOTA',NULL,NULL,20,UTC_TIMESTAMP(6)),
-               (?,2,'METRICS_FIXTURE','fixture','SUCCEEDED',NULL,25,12,40,UTC_TIMESTAMP(6))
+        VALUES (?,1,'METRICS_FIXTURE','fixture','FAILED','AI_QUOTA',NULL,NULL,20,UTC_TIMESTAMP(6)-INTERVAL 1 MINUTE),
+               (?,2,'METRICS_FIXTURE','fixture','SUCCEEDED',NULL,25,12,40,UTC_TIMESTAMP(6)-INTERVAL 1 MINUTE)
         """,aiId,aiId);
     var response=request(admin,json,base,endpoint,"GET",null,false);
     assertEquals(200,response.statusCode(),response.body());
@@ -135,6 +135,13 @@ class AdminIntegrationMysqlTest extends FullSystemMysqlFixture {
     assertEquals(1,metric.get("quotaErrors").asInt());
     assertEquals(25,metric.get("inputTokens").asInt());
     assertEquals(30,metric.get("averageLatencyMs").asInt());
+    var boundary = java.time.LocalDateTime.of(2026, 1, 2, 0, 0);
+    jdbc.update("UPDATE ai_attempts SET started_at=? WHERE ai_request_id=? AND attempt_no=1", boundary.minusDays(1), aiId);
+    jdbc.update("UPDATE ai_attempts SET started_at=? WHERE ai_request_id=? AND attempt_no=2", boundary, aiId);
+    var atBoundary = adminMetrics.ai(boundary.minusDays(1), boundary).stream()
+        .filter(row -> "METRICS_FIXTURE".equals(row.provider())).findFirst().orElseThrow();
+    assertEquals(1, atBoundary.attempts());
+    assertEquals(0, atBoundary.retries());
   }
 
   @Test

@@ -55,6 +55,7 @@ class RegistrationConflictTest {
     var encoder = mock(PasswordEncoder.class);
     when(encoder.encode(anyString())).thenReturn("synthetic-hash");
     return new AccountService(users, encoder, mock(JdbcIndexedSessionRepository.class),
-        profiles, mock(AdminAudit.class), mock(AccountLifecycleService.class));
+        profiles, mock(AdminAudit.class), mock(AccountLifecycleService.class),
+        mock(org.springframework.transaction.PlatformTransactionManager.class));
   }
 }

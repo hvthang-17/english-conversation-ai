@@ -12,19 +12,20 @@ public class AccountMailRepository {
   private final JdbcStore db;
   private final JdbcTemplate jdbc;
   public AccountMailRepository(JdbcStore db, JdbcTemplate jdbc) { this.db = db; this.jdbc = jdbc; }
-  public record Schedule(long id,long version,String timeZone,String localTime,boolean emailReminderEnabled) {}
+  public record Schedule(long id,long version,String timeZone,String localTime,boolean emailReminderEnabled,int daysMask) {
+    public boolean includesDay(int isoDay) { return (daysMask & (1 << (isoDay - 1))) != 0; }
+  }
   public record DeliveryId(long id) {}
   public record MailMessage(String email,String encryptedPayload,String dailyGoalMinutes,String localTime,String timeZone) {}
   public java.util.List<Schedule> activeSchedules(long after) {
-    return db.rows("SELECT s.* FROM practice_schedules s JOIN users u ON u.id=s.user_id WHERE s.id>? AND"
-                  + " s.enabled=TRUE AND u.status='ACTIVE' AND"
-                  + " u.deletion_requested_at IS NULL ORDER BY"
-                  + " s.id LIMIT 200", after).stream().map(row -> new Schedule(row.number("id"), row.number("version"), row.text("time_zone"), row.text("local_time"), row.flag("email_reminder_enabled"))).toList();
-  }
-
-  public long scheduledDayCount(long schedule,int day) {
-    return db.count("SELECT COUNT(*) FROM practice_schedule_days WHERE schedule_id=? AND"
-                      + " day_of_week=?", schedule, day);
+    return db.rows("""
+        SELECT s.id,s.version,s.time_zone,s.local_time,s.email_reminder_enabled,
+          (SELECT BIT_OR(1 << (d.day_of_week - 1)) FROM practice_schedule_days d WHERE d.schedule_id=s.id) AS days_mask
+        FROM practice_schedules s JOIN users u ON u.id=s.user_id
+        WHERE s.id>? AND s.enabled AND u.status='ACTIVE' AND u.deletion_requested_at IS NULL
+        ORDER BY s.id LIMIT 200
+        """, after).stream().map(row -> new Schedule(row.number("id"), row.number("version"),
+        row.text("time_zone"), row.text("local_time"), row.flag("email_reminder_enabled"), (int) row.number("days_mask"))).toList();
   }
 
   public int queueReminder(java.time.LocalDateTime scheduled,java.time.LocalDateTime expires,java.time.LocalDateTime next,long schedule,long version,java.time.LocalDateTime updatedBefore) {

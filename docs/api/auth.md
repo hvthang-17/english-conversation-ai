@@ -10,7 +10,7 @@ Tài liệu này ghi hợp đồng áp dụng cho G1. Liên kết xác thực qu
 | --- | --- | --- |
 | GET /auth/csrf | Công khai | 200 `{token, headerName}`; tạo phiên nếu cần, `Cache-Control: no-store` |
 | POST /auth/register | Công khai + CSRF | `{email,password}` → 201 User; không tự đăng nhập, chỉ tạo LEARNER |
-| POST /auth/login | Công khai + CSRF | `{email,password}` → 200 User; đổi mã phiên, xóa token CSRF cũ, persist SecurityContext JDBC |
+| POST /auth/login | Công khai + CSRF | `{email,password}` → 200 User; đổi mã phiên, xóa token CSRF cũ, persist SecurityContext JDBC. Tối đa 120 yêu cầu/giờ mỗi địa chỉ kết nối, hết hạn mức trả 429 `RATE_LIMITED`. |
 | GET /auth/me | Đã đăng nhập | 200 User; 401 nếu hết hạn/khóa/phiên bị thu hồi |
 | POST /auth/password | Đã đăng nhập + CSRF | `{currentPassword,newPassword}` → 204; thu hồi tất cả phiên và yêu cầu đăng nhập lại |
 | POST /auth/logout | CSRF | 204; kết thúc phiên hiện tại, xóa cookie SESSION; thiết bị khác giữ phiên |

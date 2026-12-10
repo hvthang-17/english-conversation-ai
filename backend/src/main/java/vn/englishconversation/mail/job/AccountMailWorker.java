@@ -64,8 +64,7 @@ public class AccountMailWorker {
         var date = now.atZone(zone).toLocalDate();
         // Include yesterday for a midnight-crossing retry window.
         for (var d : List.of(date.minusDays(1), date)) {
-          if (persistence.scheduledDayCount(row.id(), d.getDayOfWeek().getValue())
-              == 0) continue;
+          if (!row.includesDay(d.getDayOfWeek().getValue())) continue;
           Instant at =
               PracticeScheduleService.occurrence(d, LocalTime.parse(row.localTime()), zone);
           if (at == null || at.isAfter(now) || !at.plusSeconds(1800).isAfter(now)) continue;

@@ -56,12 +56,14 @@ public class AuthController {
       @Valid @RequestBody CredentialsRequest c,
       HttpServletRequest request,
       HttpServletResponse response) {
-    var authentication = accounts.login(c.email(), c.password());
-    strategy.onAuthentication(authentication, request, response);
-    var context = SecurityContextHolder.createEmptyContext();
-    context.setAuthentication(authentication);
-    SecurityContextHolder.setContext(context);
-    contexts.saveContext(context, request, response);
+    rateLimiter.check("login-ip:" + request.getRemoteAddr(), 120, 0);
+    var authentication = accounts.login(c.email(), c.password(), verified -> {
+      strategy.onAuthentication(verified, request, response);
+      var context = SecurityContextHolder.createEmptyContext();
+      context.setAuthentication(verified);
+      contexts.saveContext(context, request, response);
+      SecurityContextHolder.setContext(context);
+    });
     return accounts.current(((AccountPrincipal) authentication.getPrincipal()).id());
   }
 
