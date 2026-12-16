@@ -1,5 +1,7 @@
 # Conversation
 
+Luồng VOICE hiện tự chép lời và gửi câu hợp lệ sau khi mic dừng. Trạng thái chờ và nút thử lại hiện theo kết quả xử lý. Các ghi chú kiểm thử bên dưới ghi lại những phiên bản giao diện trước.
+
 ## Quay lại sau báo cáo tin nhắn
 
 Liên kết báo cáo truyền `returnTo=/practice/{sessionId}`; SupportWorkspace chỉ nhận đường dẫn nội bộ đúng mẫu này và giữ qua điều hướng danh sách/form/chi tiết phiếu. Nút **Quay lại cuộc hội thoại** tải lại đúng buổi từ API, không tạo hoặc kết thúc session. Không lưu nội dung hội thoại vào query/storage.

@@ -16,7 +16,7 @@ Phản hồi gồm `id` dạng chuỗi, `status` (`TRANSCRIBING`, `READY`, `CONF
 
 Khi Gemini trả HTTP 503 ở bước chép lời, đọc `status=FAILED`, `errorCode=PROVIDER_UNAVAILABLE` và `unknown=true` trong DTO nháp. Mã HTTP của API ứng dụng có thể vẫn là 200 vì đã tiếp nhận và lưu trạng thái nháp. Người học có thể chuyển sang nhập văn bản hoặc chủ động thử chép lời lại khi nháp còn cho phép.
 
-GET khôi phục chỉ đọc lại trạng thái hoặc bản chép lời gốc đã lưu, không gọi Gemini. Chủ sở hữu có thể tiếp tục theo dõi bằng GET theo `audioId`. Nội dung sửa trước xác nhận nằm trong bộ nhớ của màn hình và sẽ mất khi tải lại.
+GET khôi phục chỉ đọc lại trạng thái hoặc bản chép lời gốc đã lưu, không gọi Gemini. Chủ sở hữu có thể tiếp tục theo dõi bằng GET theo `audioId`. Giao diện VOICE tự gọi `confirm` khi có bản chép hợp lệ và buổi có thể nhận lượt, kể cả bản nháp còn hạn được khôi phục. Bản chép rỗng không được gửi. Sau lỗi gửi, giao diện hiện thao tác thử lại hoặc bỏ bản ghi.
 
 Gửi lại cùng key và cùng file đọc trạng thái hiện có. Gửi file khác với key cũ trả 409. Với lỗi có thể thử lại, người học gửi lại cùng file/key và đặt `retry=true`. Hạn mức chung, thời gian chờ và số lần thử tối đa vẫn áp dụng. Với `unknown=true`, giao diện giải thích khả năng lần gọi trước đã dùng hạn mức và yêu cầu người học chọn gọi lại.
 

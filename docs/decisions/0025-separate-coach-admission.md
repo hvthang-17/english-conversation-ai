@@ -2,7 +2,7 @@
 
 Ngày: 09/12/2026. Trạng thái: chấp nhận. Quyết định này thay phần điều phối COACH trong [ADR 0024](0024-practice-coach-safety.md).
 
-Khi quyết định này được áp dụng, COACH chỉ bắt đầu từ yêu cầu chủ động. Giao diện hiện tự yêu cầu góp ý sau khi người học xác nhận câu nói. Với câu gõ hoặc câu cũ, người học có thể bấm **Phân tích câu này**. Một tác vụ coach đang chạy không chặn gửi chữ, chép lời hoặc kết thúc buổi.
+Khi quyết định này được áp dụng, COACH chỉ bắt đầu từ yêu cầu chủ động. Giao diện hiện tự yêu cầu góp ý sau khi backend tiếp nhận câu nói. Với câu gõ hoặc câu cũ, người học có thể bấm **Phân tích câu này**. Một tác vụ coach đang chạy không chặn gửi chữ, chép lời hoặc kết thúc buổi.
 
 Flyway V35 loại `COACH` khỏi cột sinh `busy_session_id`. Khóa duy nhất theo buổi vẫn bảo vệ các tác vụ hội thoại chính. Coach vẫn kiểm tra chủ sở hữu và giữ khóa tài khoản/buổi trong transaction ngắn để chống gọi trùng. Khi nhận kết quả, backend kiểm tra lại buổi, số lần gọi và lease của đúng tác vụ coach. Kết quả đến muộn sau khi lease hết hạn hoặc buổi bị xóa không được lưu. Kết thúc buổi vẫn cho xem kết quả của yêu cầu góp ý đã gửi.
 

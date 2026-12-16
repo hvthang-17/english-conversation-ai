@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
 import { Icon } from '../../../shared/ui/Icon'
 import { ApiError, getJson, mutateForm, mutateJson } from '../../../shared/api/client'
 import { recordingType, toWave } from '../../../shared/lib/audio/recording'
@@ -60,7 +60,6 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
   const [seconds, setSeconds] = useState(0)
   const [recording, setRecording] = useState<Recording | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
-  const [transcript, setTranscript] = useState('')
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [poll, setPoll] = useState(0)
@@ -69,6 +68,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
   const capture = useRef<Capture | null>(null)
   const generation = useRef(0)
   const operation = useRef<AbortController | null>(null)
+  const submittedDraft = useRef<string | null>(null)
   const encoded = useRef<Blob | null>(null)
   const playback = useRef<HTMLAudioElement | null>(null)
   const recordingNotice = useId()
@@ -76,6 +76,10 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
   const path = `practice-sessions/${sessionId}/audio`
   const restoring = restore?.attempt !== restoreAttempt
   const restoreError = !restoring && restore?.error
+  const busy = Boolean(status) || (!disabled && !error &&
+    (draft?.status === 'TRANSCRIBING' || (draft?.status === 'READY' && Boolean(draft.transcript?.trim()))))
+
+  useEffect(() => { onBusy(busy) }, [busy, onBusy])
 
   useEffect(() => () => {
     generation.current++
@@ -96,11 +100,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
       try {
         const value = await getJson(path, controller.signal)
         if (controller.signal.aborted) return
-        if (value !== undefined) {
-          const next = parseDraft(value)
-          setDraft(next)
-          setTranscript(next.transcript ?? '')
-        }
+        if (value !== undefined) setDraft(parseDraft(value))
         setRestore({ attempt: restoreAttempt })
       } catch (failure) {
         if (controller.signal.aborted) return
@@ -122,7 +122,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
         const next = parseDraft(await getJson(`${path}/${processingId}`, controller.signal))
         if (controller.signal.aborted) return
         if (next.status === 'TRANSCRIBING') timer = window.setTimeout(() => void refresh(), 1500)
-        else { setDraft(next); setTranscript(next.transcript ?? '') }
+        else setDraft(next)
       } catch (failure) {
         if (controller.signal.aborted) return
         if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
@@ -137,7 +137,6 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
   useEffect(() => {
     if (!draftExpiry) return
     const timer = window.setTimeout(() => {
-      setTranscript('')
       setDraft(previous => previous?.status === 'READY'
         ? { ...previous, status: 'EXPIRED', transcript: null } : previous)
     }, Math.max(0, Date.parse(draftExpiry) - Date.now()))
@@ -150,7 +149,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
     capture.current = null
     encoded.current = null
     playback.current?.pause()
-    setMode('idle'); setRecording(null); setDraft(null); setTranscript(''); setSeconds(0)
+    setMode('idle'); setRecording(null); setDraft(null); setSeconds(0)
     onCapture(false)
   }
 
@@ -254,7 +253,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
     if (operation.current) return
     const controller = new AbortController()
     operation.current = controller
-    setError(''); setStatus(title); onBusy(true)
+    setError(''); setStatus(title)
     try { await run(controller.signal) } catch (failure) {
       if (controller.signal.aborted) return
       if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
@@ -262,7 +261,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
       else setError(failure instanceof Error ? failure.message : 'Chưa xử lý được bản ghi.')
     } finally {
       operation.current = null
-      if (!controller.signal.aborted) { setStatus(''); onBusy(false) }
+      if (!controller.signal.aborted) setStatus('')
     }
   }
 
@@ -278,7 +277,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
       form.set('retry', String(retry))
       const next = parseDraft(await mutateForm(path, form, signal))
       if (signal.aborted) return
-      setDraft(next); setTranscript(next.transcript ?? '')
+      setDraft(next)
       if (next.status === 'READY') {
         setRecording(null)
         encoded.current = null
@@ -286,16 +285,29 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
     })
   }
 
-  function confirm() {
-    if (!draft || !transcript.trim()) return
+  function sendDraft(ready: Draft, retry = false) {
+    const content = ready.transcript?.trim()
+    if (!content || (!retry && disabled) || operation.current) return
+    if (ready.expiresAt && Date.parse(ready.expiresAt) <= Date.now()) return
+    submittedDraft.current = ready.id
     return act('Đang xử lý câu trả lời…', async signal => {
-      const next = await mutateJson(`${path}/${draft.id}/confirm`, {
-        content: transcript.trim(),
-        assessPronunciation: pronunciationAvailable && draft.durationMillis <= maxRecordingSeconds * 1000,
+      const next = await mutateJson(`${path}/${ready.id}/confirm`, {
+        content,
+        assessPronunciation: pronunciationAvailable && ready.durationMillis <= maxRecordingSeconds * 1000,
       }, 'POST', signal)
       if (!signal.aborted) { onConfirmed(next); clear() }
     })
   }
+
+  const sendReadyDraft = useEffectEvent((ready: Draft) => {
+    if (submittedDraft.current !== ready.id) void sendDraft(ready)
+  })
+
+  useEffect(() => {
+    if (draft?.status !== 'READY' || !draft.transcript?.trim() || disabled || status) return
+    const timer = window.setTimeout(() => sendReadyDraft(draft), 0)
+    return () => window.clearTimeout(timer)
+  }, [disabled, draft, status])
 
   function discard() {
     if (!draft || draft.status === 'EXPIRED' || draft.status === 'CONFIRMED') {
@@ -315,7 +327,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
       <button type="button" onClick={() => setRestoreAttempt(n => n + 1)}>Thử tải lại bản chép lời</button>
     </div> : null}
     {!codec ? <><p>Trình duyệt hoặc kết nối hiện tại chưa hỗ trợ ghi âm. Bạn vẫn có thể nhập văn bản.</p><button type="button" onClick={onUseKeyboard}>Dùng văn bản</button></> : null}
-    {codec && !draft && !recording && <p id={recordingNotice} className="voice-limit">Khi dừng ghi, bản ghi sẽ được gửi để chép lời.</p>}
+    {codec && !draft && !recording && <p id={recordingNotice} className="voice-limit">Khi dừng ghi, câu nhận diện sẽ được tự động gửi vào cuộc trò chuyện.</p>}
     {codec && !restoring && !restoreError && !recording && !draft ? <div className="actions voice-controls">
       <button className="button-primary" type="button" aria-describedby={recordingNotice}
         disabled={mode === 'idle' ? disabled || micInUseByCoach : mode !== 'recording'}
@@ -335,20 +347,17 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
         <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Bỏ bản ghi</button>
       </div>
     </> : null}
-    {draft?.status === 'TRANSCRIBING' || draft?.status === 'READY' ? <div className="form-field voice-confirmation">
-      {draft.status === 'TRANSCRIBING' && error ? <button type="button" onClick={() => { setError(''); setPoll(n => n + 1) }}>Tải lại trạng thái bản ghi</button> : null}
-      <label htmlFor="voice-transcript">
-        {draft.status === 'TRANSCRIBING' ? 'Đang chuyển giọng nói thành chữ…' : 'Câu bạn vừa nói'}
-      </label>
-      <textarea id="voice-transcript" lang="en" rows={2} maxLength={1000}
-        value={draft.status === 'TRANSCRIBING' ? 'Đang nhận diện giọng nói của bạn…' : transcript}
-        disabled={draft.status === 'TRANSCRIBING' || Boolean(status)}
-        onChange={event => setTranscript(event.target.value)} />
-      {draft.status === 'READY' ? <div className="actions">
-        <button className="button-primary" type="button" disabled={disabled || Boolean(status) || !transcript.trim()} onClick={() => void confirm()}><Icon name="check" size={20} />Xác nhận câu trả lời</button>
-        <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Xóa &amp; nói lại</button>
-      </div> : null}
-    </div> : null}
+    {draft?.status === 'TRANSCRIBING' && !status && (error
+      ? <button type="button" onClick={() => { setError(''); setPoll(n => n + 1) }}>Tải lại trạng thái bản ghi</button>
+      : <p role="status">Đang chép lời…</p>)}
+    {draft?.status === 'READY' && !status && (error || !draft.transcript?.trim()
+      ? <div className="actions">
+        {draft.transcript?.trim()
+          ? <button type="button" onClick={() => void sendDraft(draft, true)}>Thử gửi lại</button>
+          : <p role="status">Chưa nghe rõ. Bạn có thể nói lại.</p>}
+        <button type="button" onClick={() => void discard()}>Bỏ bản ghi</button>
+      </div>
+      : <p role="status">Đang xử lý câu trả lời…</p>)}
     {draft && ['FAILED', 'EXPIRED', 'CONFIRMED'].includes(draft.status) ? <div>
       <p role="status">{draft.status === 'FAILED' ? draftError(draft) :
         draft.status === 'CONFIRMED' ? 'Bản chép lời đã được gửi.' : 'Bản chép lời đã hết hạn.'}</p>

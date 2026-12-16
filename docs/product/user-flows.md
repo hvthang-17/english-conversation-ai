@@ -43,16 +43,16 @@ ADR 0005 chốt tối đa 20 lượt người học/buổi, opening không tính
 
 ## Luyện nghe và nói
 
-Nhấn **Bắt đầu nói** để bật micro. Micro tự dừng sau một khoảng im lặng hoặc khi nhấn lại **Dừng nói**. Bản chép được tạo tự động. Học viên có thể sửa và xác nhận câu trước khi cuộc trò chuyện tiếp tục. Góp ý theo trình độ tự tải sau xác nhận. Nếu có từ gợi ý, học viên có thể lưu từ kèm nghĩa và IPA vào sổ tay.
+Nhấn **Bắt đầu nói** để bật micro. Micro tự dừng sau một khoảng im lặng hoặc khi nhấn lại **Dừng nói**. Bản chép hợp lệ tự được gửi vào cuộc trò chuyện. Góp ý theo trình độ tự tải sau khi lượt nói được tiếp nhận. Nếu có từ gợi ý, học viên có thể lưu từ kèm nghĩa và IPA vào sổ tay.
 
 1. Chọn **Luyện nghe và nói**. Câu mở đầu hiển thị dưới dạng thẻ **Có câu AI mới** với nút **Nghe câu AI**. Có thể nghe lại hoặc nghe chậm.
 2. Khi cần trợ giúp, bấm **Xem phụ đề** để đọc câu đó. Có thể ẩn lại. Câu tiếp theo bắt đầu với phụ đề đóng, kể cả khi câu trước đã được mở.
-3. Bấm **Ghi câu trả lời**. Xem thông báo xử lý dữ liệu, cấp quyền micro, ghi tối đa 30 giây rồi nghe lại, thu lại hoặc hủy. Bấm **Gửi bản ghi để chép lời**. Xem, sửa nếu cần rồi bấm **Gửi vào hội thoại** để AI trả lời theo nội dung đã xác nhận. Khi Gemini tạm gián đoạn, có thể tiếp tục bằng bàn phím. Khi dịch vụ chấm phát âm được bật, Azure tự chấm audio gốc còn hạn sau xác nhận. Theo thiết kế G6.4a, học viên tiếp tục hội thoại trong lúc chờ điểm. Kết quả chấm gắn với lượt nói. Mục **Phát âm** sau khi kết thúc buổi hiển thị điểm hoặc lý do thiếu điểm. [Quyết định G6.4a](../decisions/0016-g6-direct-voice-submission.md#giới-hạn-30-giây-và-trạng-thái-chấm-theo-lượt).
+3. Sau khi dừng nói, chờ câu người đối thoại trả lời và góp ý. Khi chấm phát âm được bật, hệ thống chấm bản ghi gốc trong lúc học viên có thể tiếp tục luyện. Mục **Phát âm** cuối buổi hiển thị điểm hoặc lý do thiếu điểm.
 4. Câu AI tiếp theo xuất hiện dưới dạng thẻ nghe mới. Người học chủ động phát, tiếp tục trả lời hoặc kết thúc.
 
 Nếu không thể ghi hoặc chép lời, **Nhập câu trả lời bằng bàn phím** mở ô gõ cho lượt này, giữ nguyên trạng thái phụ đề và tự thu gọn khi câu được chấp nhận. Nếu không thể phát, giao diện báo lỗi và cho mở **Xem phụ đề** của từng câu. Chế độ được chọn ở màn hình tình huống trước khi bắt đầu buổi. Hủy/thoát phải dừng micro và giải phóng tài nguyên. Gợi ý khi bí câu đưa cách bắt đầu câu trả lời mà không tự mở phụ đề.
 
-Không tự gửi bản chép lời chưa xác nhận. Khi không có micro hoặc xử lý âm thanh lỗi, người học có thể chuyển sang nhập văn bản. Hủy/thoát phải dừng micro và giải phóng tài nguyên.
+Khi không có micro hoặc xử lý âm thanh lỗi, người học có thể chuyển sang nhập văn bản. Hủy/thoát phải dừng micro và giải phóng tài nguyên.
 
 ## Kết thúc và phản hồi
 Kết thúc → chốt trạng thái buổi → mở toàn bộ hội thoại để đọc đối chiếu và nghe lại khi có giọng phù hợp → tạo phản hồi → hiển thị điểm tốt, các mục sửa và từ/mẫu câu → người học chọn lưu để ôn.

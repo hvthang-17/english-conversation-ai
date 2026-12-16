@@ -55,7 +55,6 @@
 .voice-turn > p { font-size: var(--font-size-meta); margin: 16px 0 0; }
 .voice-turn > p:not([role="alert"]) { color: var(--text-muted); }
 .voice-turn .voice-timer { font-variant-numeric: tabular-nums; color: var(--danger); padding: 8px 12px; background: var(--danger-soft); border-radius: var(--radius-control); font-size: var(--font-size-meta); }
-.voice-confirmation { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
 @media (max-width: 767px) {
   .practice-turn-count { margin-left: 0; }
   .practice-context, .practice-composer, .voice-turn { padding: 20px 16px; }

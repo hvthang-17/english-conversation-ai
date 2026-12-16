@@ -4,7 +4,7 @@ Backend dùng Gemini cho hội thoại, chép lời, gợi ý, giải thích, g�
 
 ## Các tác vụ
 
-COACH lưu kết quả tại V34. Từ V35, COACH dùng hạn mức theo phút và đồng thời riêng với hội thoại. Giao diện gọi COACH sau khi xác nhận câu nói hoặc khi học viên yêu cầu góp ý. Chấm đọc lại dùng hạn mức phát âm riêng, có chống gọi trùng. Dịch vụ chấm local xử lý âm vị theo câu mẫu. [ADR 0024](../decisions/0024-practice-coach-safety.md) · [ADR 0025](../decisions/0025-separate-coach-admission.md)
+COACH lưu kết quả tại V34. Từ V35, COACH dùng hạn mức theo phút và đồng thời riêng với hội thoại. Giao diện gọi COACH sau khi backend tiếp nhận câu nói hoặc khi học viên yêu cầu góp ý. Chấm đọc lại dùng hạn mức phát âm riêng, có chống gọi trùng. Dịch vụ chấm local xử lý âm vị theo câu mẫu. [ADR 0024](../decisions/0024-practice-coach-safety.md) · [ADR 0025](../decisions/0025-separate-coach-admission.md)
 1. Hội thoại: tình huống, vai trò, trình độ, mục tiêu, lịch sử giới hạn và câu mới → câu AI.
 2. Chép lời: audio phù hợp → văn bản để người học xem/sửa; không tự chuyển thành lượt hội thoại.
 3. Phản hồi cuối buổi: hội thoại → summary, strengths, corrections, vocabulary, nextPractice.
@@ -36,7 +36,7 @@ Kiểm tra MIME/container/codec được trình duyệt tạo và model chấp n
 
 Thông báo dữ liệu gửi ngoài trước thao tác. Dọn tài nguyên local sau thành công/lỗi và định kỳ dọn tệp sót hết hạn. Nếu dùng upload phía nhà cung cấp, kiểm tra retention và thao tác xóa riêng; không hứa rằng xóa local đồng nghĩa xóa mọi bản sao bên ngoài.
 
-G6 gửi WAV đã xác minh bằng inlineData trong generateContent. Tác vụ TRANSCRIPTION dùng cùng admission/quota với hội thoại, có prompt version riêng và lưu usage khi provider cung cấp; chi phí âm thanh để NULL khi chưa có đơn giá phù hợp. audio_submissions giữ transcript chờ xác nhận. Xóa buổi chuyển audio sang DELETION_PENDING, xóa transcript và gỡ session. Worker giữ storage_key đến khi file local đã dọn.
+G6 gửi WAV đã xác minh bằng inlineData trong generateContent. Tác vụ TRANSCRIPTION dùng cùng admission/quota với hội thoại, có prompt version riêng và lưu usage khi provider cung cấp; chi phí âm thanh để NULL khi chưa có đơn giá phù hợp. audio_submissions giữ transcript chờ được gửi vào hội thoại. Xóa buổi chuyển audio sang DELETION_PENDING, xóa transcript và gỡ session. Worker giữ storage_key đến khi file local đã dọn.
 
 ## Tài liệu chính thức cần kiểm tra khi triển khai
 - [Gemini API](https://ai.google.dev/gemini-api/docs)
@@ -50,4 +50,4 @@ G6 áp dụng hai TTL độc lập cho audio và bản chép nháp, thông báo 
 
 ## G6 chép lời và chấm phát âm
 
-Trong G6, TRANSCRIPTION bắt đầu sau khi học viên bấm gửi. Bản chép hợp lệ được giữ làm nháp để học viên xem và sửa. Sau xác nhận, nội dung đã xác nhận được lưu vào tin người học và dùng cho CHAT. Khi chấm phát âm được bật, ứng dụng mặc định yêu cầu Azure UNSCRIPTED en-US chấm audio gốc tối đa 30 giây và còn hạn sau xác nhận. Giọng câu AI dùng TTS tiếng Anh cục bộ. Chấm dùng hạn mức Azure riêng với Gemini. Lỗi chấm hoặc audio hết hạn không chặn CHAT. [ADR 0016](../decisions/0016-g6-direct-voice-submission.md)
+Trong G6, giao diện gửi bản ghi để chép lời khi mic dừng. Khi chép lời thành công, giao diện tự gửi bản chép hợp lệ qua API audio. Backend tiếp nhận bản chép để lưu tin người học và gọi CHAT. Khi chấm phát âm được bật, ứng dụng mặc định yêu cầu Azure UNSCRIPTED en-US chấm audio gốc tối đa 30 giây và còn hạn sau xác nhận. Giọng câu AI dùng TTS tiếng Anh cục bộ. Chấm dùng hạn mức Azure riêng với Gemini. Lỗi chấm hoặc audio hết hạn không chặn CHAT. [ADR 0016](../decisions/0016-g6-direct-voice-submission.md)

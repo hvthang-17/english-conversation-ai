@@ -16,8 +16,8 @@ Trong `features/admin`, các module `overview`, `accounts`, `materials`, `scenar
 ## Tương tác
 - Mọi thao tác bất đồng bộ có trạng thái tải, thành công, lỗi và dữ liệu trống khi phù hợp.
 - Trạng thái buổi luyện, lượt gửi và tạo phản hồi phải tách biệt.
-- Ghi âm có idle, recording, preview, transcribing, confirming, error. Trong VOICE, chỉ thao tác **Ghi câu trả lời** mới mở micro. Dừng thu tạo bản nghe lại cục bộ, chỉ **Gửi bản ghi để chép lời** mới tải âm thanh lên. Dừng media tracks khi hủy hoặc unmount.
-- Người học xác nhận bản chép lời trước khi gửi.
+- Trong VOICE, thao tác **Bắt đầu nói** mở micro. Khi dừng nói hoặc hết thời gian, ứng dụng tắt micro và tự tải bản ghi để chép lời. Hủy trước khi gửi hoặc rời trang phải giải phóng micro.
+- Giao diện tự gửi bản chép hợp lệ vào hội thoại một lần. Lỗi gửi hiện thao tác thử lại hoặc bỏ bản ghi.
 - Trang chi tiết chọn chế độ trước khi tạo buổi. Màn hình hội thoại dùng mode từ API để chọn bố cục, kể cả sau tải lại.
 - Trong VOICE đang luyện, phụ đề của từng tin nhắn AI mặc định đóng. Chỉ render chữ khi người học mở phụ đề. Text ẩn cũng vắng khỏi nhãn điều khiển và vùng thông báo trợ năng. Phát lại hoặc nghe chậm không thay đổi trạng thái phụ đề.
 - VOICE lấy ghi âm làm thao tác chính. Ô gõ được mở riêng cho một lượt. Nếu lỗi phát, người học có thể mở phụ đề của từng câu. Chọn chế độ trước khi tạo buổi. Dừng phát khi rời màn hình hoặc bắt đầu ghi âm. Khi xem lại buổi đã kết thúc, hiển thị đầy đủ hội thoại.
