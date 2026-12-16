@@ -33,6 +33,7 @@ export function LessonMaterialsPanel({ id, onSessionExpired }: SessionGuard & { 
   const [loop, setLoop] = useState(false)
   const [showEnglish, setShowEnglish] = useState(true)
   const [showVietnamese, setShowVietnamese] = useState(false)
+  const [recallMode, setRecallMode] = useState(false)
   const [tab, setTab] = useState<MaterialTab>('WORD')
   const [dialogueId, setDialogueId] = useState('')
   const tabsId = useId()
@@ -64,6 +65,9 @@ export function LessonMaterialsPanel({ id, onSessionExpired }: SessionGuard & { 
           speech.updateRate(next)
         }}><option value={1}>1×</option><option value={0.75}>0,75×</option></select></label>
         <button className="material-icon-action" type="button" title="Dừng phát" aria-label="Dừng phát" disabled={!speech.playing} onClick={speech.stop}><Icon name="close" size={20} /></button>
+        {tab !== 'DIALOGUE' && <button className="materials-recall-toggle" type="button" aria-pressed={recallMode} onClick={() => setRecallMode(value => !value)}>
+          <Icon name="cards" size={20} />Tự nhớ nghĩa
+        </button>}
       </div>
       {speech.speechError ? <p role="status">{speech.speechError}</p> : null}
       {materialTabs.slice(0, 2).map(section => {
@@ -71,7 +75,7 @@ export function LessonMaterialsPanel({ id, onSessionExpired }: SessionGuard & { 
           return <section className={`materials-tab-panel${section.key === 'WORD' ? ' materials-words-panel' : ''}`} key={section.key} id={`${tabsId}-${section.key}-panel`} role="tabpanel" aria-labelledby={`${tabsId}-${section.key}-tab`} hidden={tab !== section.key} tabIndex={0}><header className="materials-panel-heading"><h3>{section.label}</h3><p>{section.description}</p></header>
             {items.length ? <ul className="material-list material-study-grid">{items.map(item => <MaterialCard key={item.id} item={item}
               play={() => speech.play(`item-${item.id}`, item.expression, rate)} playing={speech.playing === `item-${item.id}`}
-              onSessionExpired={onSessionExpired} />)}</ul> : <p className="materials-empty">Chưa có {section.label.toLocaleLowerCase('vi-VN')} trong bài này. Bạn có thể chọn phần khác để tiếp tục học.</p>}
+              recallMode={recallMode} onSessionExpired={onSessionExpired} />)}</ul> : <p className="materials-empty">Chưa có {section.label.toLocaleLowerCase('vi-VN')} trong bài này. Bạn có thể chọn phần khác để tiếp tục học.</p>}
           </section>
         })}
       <section className="materials-tab-panel sample-dialogues" id={`${tabsId}-DIALOGUE-panel`} role="tabpanel" aria-labelledby={`${tabsId}-DIALOGUE-tab`} hidden={tab !== 'DIALOGUE'} tabIndex={0}>
@@ -94,8 +98,8 @@ export function LessonMaterialsPanel({ id, onSessionExpired }: SessionGuard & { 
   </section>
 }
 
-function MaterialCard({ item, playing, play, onSessionExpired }: SessionGuard & {
-  item: LanguageItem; playing: boolean; play: () => void
+function MaterialCard({ item, playing, play, recallMode, onSessionExpired }: SessionGuard & {
+  item: LanguageItem; playing: boolean; play: () => void; recallMode: boolean
 }) {
   const [savedCardId, setSavedCardId] = useState(item.savedCardId)
   const [pending, setPending] = useState(false)
@@ -124,9 +128,13 @@ function MaterialCard({ item, playing, play, onSessionExpired }: SessionGuard & 
     </div></div>
     <div className="materials-item-meta"><span className="status-badge">{partOfSpeechLabel(item.partOfSpeech)}</span>
     {item.ipa ? <p className="hint">{item.ipa}</p> : null}</div>
-    <p className="materials-item-meaning">{item.meaningVi}</p>
+    {recallMode ? <details className="materials-recall-answer">
+      <summary aria-label={`Hiện nghĩa của ${item.expression}`}>Hiện nghĩa</summary>
+      <p className="materials-item-meaning">{item.meaningVi}</p>
+      {item.exampleVi && <p className="hint">{item.exampleVi}</p>}
+    </details> : <p className="materials-item-meaning">{item.meaningVi}</p>}
     {item.exampleEn ? <p className="material-example" lang="en">{item.exampleEn}</p> : null}
-    <div className="materials-item-end">{item.exampleVi ? <p className="hint">{item.exampleVi}</p> : null}{error ? <p role="alert">{error}</p> : null}</div>
+    <div className="materials-item-end">{!recallMode && item.exampleVi ? <p className="hint">{item.exampleVi}</p> : null}{error ? <p role="alert">{error}</p> : null}</div>
   </li>
 }
 

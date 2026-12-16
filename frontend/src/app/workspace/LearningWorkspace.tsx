@@ -44,6 +44,8 @@ export function LearningWorkspace(props: Props) {
     props.page === 'listening' ? <ListeningHistory onSessionExpired={props.onSessionExpired} isAdmin={props.isAdmin} /> :
     props.page === 'listening-attempt' ? <ListeningAttemptScreen key={props.location} id={props.location.split(/[/?]/)[3] ?? ''} onSessionExpired={props.onSessionExpired} /> :
     props.page === 'lesson' ? <LessonDetail key={props.location} id={props.location.split(/[/?]/)[2] ?? ''} onSessionExpired={props.onSessionExpired} progressAvailable={props.learningAvailable} materialsAvailable={props.lessonMaterialsAvailable} listeningAvailable={props.listeningAvailable} pronunciationAvailable={props.pronunciationAvailable} /> :
+    props.page === 'practice' ? <PracticeChat key={props.location.split('?')[0]} id={props.location.split(/[/?]/)[2] ?? ''} onSessionExpired={props.onSessionExpired} /> :
+    props.page === 'scenario' ? <ScenarioDetail key={props.location} location={props.location} onSessionExpired={props.onSessionExpired} practiceAvailable={props.learningAvailable} /> :
     <WorkspaceContent key={retry} {...props} onRetry={() => setRetry(r => r + 1)} />
   }</Suspense></div></AppFrame>
 }
@@ -53,13 +55,11 @@ function WorkspaceContent({ page, location, learningAvailable, onSessionExpired,
   useEffect(() => {
     const controller = new AbortController()
     const profile = getProfile(controller.signal).catch((e: unknown) => { if (e instanceof ApiError && e.status === 404 && e.code === 'PROFILE_NOT_FOUND') return null; throw e })
-    Promise.all([profile, getTopics(controller.signal)]).then(([profile, topics]) => setData({ profile, topics })).catch((e: unknown) => { if (controller.signal.aborted) return; if (e instanceof ApiError && e.status === 401) onSessionExpired(); else setError(e instanceof Error ? e.message : 'Không thể tải dữ liệu. Hãy thử lại.') })
+    Promise.all([profile, getTopics(controller.signal)]).then(([profile, topics]) => {
+      if (!controller.signal.aborted) setData({ profile, topics })
+    }).catch((e: unknown) => { if (controller.signal.aborted) return; if (e instanceof ApiError && e.status === 401) onSessionExpired(); else setError(e instanceof Error ? e.message : 'Không thể tải dữ liệu. Hãy thử lại.') })
     return () => controller.abort()
   }, [onSessionExpired])
-  if (page === 'practice') {
-    const id = location.split('/')[2] ?? ''
-    return <PracticeChat key={id} id={id} onSessionExpired={onSessionExpired} />
-  }
   if (error) return <div role="alert"><p>{error}</p><button onClick={onRetry}>Thử tải lại</button></div>
   if (!data) return <p role="status">Đang tải hồ sơ và chủ đề…</p>
   if (page === 'profile') return <ProfileForm profile={data.profile} topics={data.topics} learningAvailable={learningAvailable}
@@ -67,7 +67,7 @@ function WorkspaceContent({ page, location, learningAvailable, onSessionExpired,
     onAvatarSaved={avatarUrl => setData(previous => previous?.profile
       ? { ...previous, profile: { ...previous.profile, avatarUrl } } : previous)}
     onSessionExpired={onSessionExpired} />
-  if (page === 'scenario') return <ScenarioDetail key={location} location={location} onSessionExpired={onSessionExpired} practiceAvailable={learningAvailable} />
   if (page === 'lessons' || page === 'saved-lessons') return <LessonCatalog key={location} location={location} topics={data.topics} saved={page === 'saved-lessons'} onSessionExpired={onSessionExpired} />
-  return <ScenarioList key={location} location={location} defaultLevel={data.profile?.selectedLevel ?? 'A2'} topics={data.topics} onSessionExpired={onSessionExpired} />
+  return <ScenarioList location={location} defaultLevel={data.profile?.selectedLevel ?? 'A2'}
+    preferredTopicIds={data.profile?.topicIds ?? []} topics={data.topics} onSessionExpired={onSessionExpired} />
 }

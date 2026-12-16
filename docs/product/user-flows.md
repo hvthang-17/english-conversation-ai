@@ -8,6 +8,8 @@ Mở **Hỗ trợ → Gửi yêu cầu** để góp ý hoặc báo lỗi. Để 
 
 ## Ôn thẻ đã lưu
 
+Trong phần **Từ vựng** hoặc **Mẫu câu** của bài học, bật **Tự nhớ nghĩa** để đoán nghĩa trước. Mở nghĩa của từng mục để đối chiếu rồi lưu mục muốn ôn theo lịch.
+
 Sổ tay dùng để lưu và tra cứu từ/mẫu câu: nghĩa, phiên âm và ví dụ hiển thị sẵn; có nghe phát âm và xóa mục với xác nhận. Lật thẻ, chấm mức nhớ, câu hỏi và lịch sử ôn nằm ở khu vực Ôn tập, không đặt trong từng mục sổ tay.
 
 Từ nhận xét cuối buổi, chọn **Lưu thẻ** rồi **Mở thẻ** để xem đúng từ hoặc mẫu câu trong sổ tay. Mục có dòng **Nghĩa chưa được đối chiếu với học liệu** chỉ xem được trong nhận xét. Ở trang **Ôn tập**, chọn **Lật thẻ** để tự kiểm tra, xem nghĩa và ví dụ, rồi nghe phát âm bằng giọng cục bộ. Chọn **Ôn theo lịch** để ôn thẻ đến hạn, lật thẻ và chấm **Quên**, **Khó**, **Tốt** hoặc **Dễ**. Thẻ cũ cùng vào hàng đợi theo giới hạn thẻ mới.
@@ -21,6 +23,8 @@ Hợp đồng [API auth](../api/auth.md), quy trình [Kế hoạch G1](../develo
 
 ## Hồ sơ và chọn bài — đã triển khai P2
 Đăng nhập → hồ sơ mặc định A2 → sửa tên/trình độ/mục tiêu/chủ đề → lưu → lọc tình huống theo trình độ/chủ đề → đọc bối cảnh/vai/mục tiêu → chọn bài. Backend kiểm tra lại tình huống và chụp snapshot khi mở buổi. Màn hình chi tiết cho chọn **Chat văn bản** hoặc **Luyện nghe và nói** trước khi bắt đầu. [ADR 0009](../decisions/0009-practice-modes.md)
+
+Bộ lọc **Chủ đề** đưa các chủ đề đã chọn trong hồ sơ lên đầu. Cấp độ, chủ đề và trang kết quả được giữ khi tải lại danh sách hoặc quay về từ chi tiết.
 
 ## Luyện nghe phục vụ giao tiếp (G4)
 
@@ -85,6 +89,8 @@ Luồng lịch: mở Hồ sơ → tải lịch hoặc trạng thái chưa thiế
 
 ### Hôm nay và lộ trình học
 
-Học viên mở **Hôm nay** để xem các mục đến ngày theo múi giờ của kế hoạch. Mục bài mở chi tiết bài học. Mục ôn mở đúng thẻ trong sổ tay. Học viên có thể chọn **Hoàn thành** hoặc **Bỏ qua**, và đọc lại trạng thái sau khi tải lại.
+Sau khi đăng nhập, học viên vào **Hôm nay** nếu chưa có trang cần mở lại. Các mục đến ngày và các mục quá hạn chưa làm xuất hiện theo múi giờ của kế hoạch. Tiến độ hôm nay chỉ tính mục xếp lịch cho ngày đó. Khi chưa có kế hoạch, học viên có thể mở gợi ý ngay hoặc chọn **Tạo kế hoạch**. Mục bài mở chi tiết bài học. Mục ôn mở đúng thẻ trong sổ tay. Học viên có thể chọn **Hoàn thành** hoặc **Bỏ qua**, và đọc lại trạng thái sau khi tải lại.
+
+Gợi ý trên **Hôm nay** bỏ qua bài hoặc thẻ đã có trong danh sách việc cần làm. Khi học viên hoàn thành một mục, gợi ý được tải lại.
 
 Trong **Lộ trình**, học viên tạo hoặc thay kế hoạch, đổi mục tiêu và trọng tâm, thêm thủ công hoặc từ gợi ý, xem các trang lịch sử, đổi ngày/thứ tự hoặc thay nguồn cho mục đang chờ. Nguồn bị ẩn hoặc xóa có nhãn **Không còn khả dụng**. Nếu hai tab ghi đồng thời, giao diện báo xung đột và cho tải lại kế hoạch. [Hợp đồng G7.3](../api/learning.md#kế-hoạch-học-g73).

@@ -85,8 +85,9 @@ public class RecommendationRepository {
             (EXISTS(SELECT 1 FROM repeated_errors r WHERE r.topic_id=l.topic_id)
               AND s.status='ACTIVE' AND st.is_active=TRUE) AS conversation_gap,
             (i.user_id IS NOT NULL) AS interested,
-            EXISTS(SELECT 1 FROM learning_plans lp JOIN learning_plan_items li ON li.plan_id=lp.id
-              WHERE lp.user_id=p.user_id AND li.lesson_id=l.id AND li.status='COMPLETED') AS completed_in_plan,
+            (EXISTS(SELECT 1 FROM lesson_completions c WHERE c.user_id=p.user_id AND c.lesson_id=l.id)
+              OR EXISTS(SELECT 1 FROM learning_plans lp JOIN learning_plan_items li ON li.plan_id=lp.id
+                WHERE lp.user_id=p.user_id AND li.lesson_id=l.id AND li.status='COMPLETED')) AS completed,
             CASE ?
               WHEN 'LISTENING' THEN EXISTS(SELECT 1 FROM listening_exercises e WHERE e.lesson_id=l.id AND e.status='ACTIVE')
               WHEN 'PRONUNCIATION' THEN EXISTS(SELECT 1 FROM pronunciation_drills d WHERE d.lesson_id=l.id AND d.status='ACTIVE')
@@ -105,7 +106,8 @@ public class RecommendationRepository {
         SELECT id,title,level,topic,listening_gap,COALESCE(conversation_gap,FALSE) AS conversation_gap,
                interested,focus_match
         FROM candidates
-        ORDER BY (listening_gap OR COALESCE(conversation_gap,FALSE)) DESC,completed_in_plan,focus_match DESC,interested DESC,id
+        WHERE NOT completed OR listening_gap OR COALESCE(conversation_gap,FALSE)
+        ORDER BY (listening_gap OR COALESCE(conversation_gap,FALSE)) DESC,completed,focus_match DESC,interested DESC,id
         LIMIT ?
         """, owner, owner, focus == null ? "" : focus.name(), owner, limit);
   }

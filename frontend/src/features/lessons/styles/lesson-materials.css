@@ -13,6 +13,7 @@
 .materials-tab-count { display: inline-flex; justify-content: center; align-items: center; min-width: 24px; padding: 1px 6px; border-radius: 4px; background: var(--surface-muted); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .materials-tabs [aria-selected="true"] .materials-tab-count { background: var(--surface); color: var(--primary); }
 .lesson-materials > .material-controls.materials-playback { width: fit-content; max-width: 100%; justify-content: flex-end; padding: 0; margin: 0 0 16px auto; border: 0; background: transparent; }
+.lesson-materials .materials-recall-toggle[aria-pressed="true"] { color: var(--primary); background: var(--primary-soft); border-color: var(--primary); }
 .materials-tab-panel[hidden] { display: none; }
 .materials-tab-panel:focus-visible { outline-offset: 6px; }
 .materials-panel-heading { margin-bottom: 20px; }
@@ -23,10 +24,11 @@
 .lesson-material-card > .materials-item-heading { grid-row: 1; margin: 0; }
 .materials-item-heading h4 { margin: 0; }
 .materials-item-meta { grid-row: 2; }
-.lesson-material-card > .materials-item-meaning { grid-row: 3; }
+.lesson-material-card > .materials-item-meaning, .lesson-material-card > .materials-recall-answer { grid-row: 3; }
 .lesson-material-card > .material-example { grid-row: 4; }
 .materials-item-end { grid-row: 5; }
 .lesson-materials .material-study-grid > .lesson-material-card p { margin: 0; }
+.lesson-materials .materials-recall-answer > summary { min-height: 44px; padding-block: 10px; color: var(--primary); cursor: pointer; }
 .materials-item-meta .hint { margin-top: 4px; }
 .lesson-materials .material-icon-action { width: 36px; height: 36px; min-height: 36px; padding: 7px; flex-shrink: 0; }
 .materials-item-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }

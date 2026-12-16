@@ -295,7 +295,7 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
         <h3>Câu bạn vừa nói</h3>
         <div className="coach-said-row">
           <p className="coach-quote" lang="en">“{selectedLine.content}”</p>
-          <button type="button" className="practice-icon-button coach-speak-btn" title="Nghe lại câu này" aria-label="Nghe lại câu này"
+          <button type="button" className="practice-icon-button coach-speak-btn" title="Nghe câu của bạn bằng giọng mẫu" aria-label="Nghe câu của bạn bằng giọng mẫu"
             onClick={() => speech.play(`said-${selectedLine.id}`, selectedLine.content, 0.9)}>
             <Icon name="volume" size={20} />
           </button>
@@ -310,16 +310,15 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
     {coach ? <>
       <div className="coach-badges">
         <span className={`status-badge ${coach.answeredQuestion ? 'is-ok' : 'status-warning'}`}>
-          {coach.answeredQuestion ? '✓ Đúng trọng tâm' : '⚠ Chưa trả lời đúng câu hỏi'}
+          {coach.answeredQuestion ? '✓ Phù hợp ngữ cảnh' : '⚠ Cần bám vào ngữ cảnh'}
         </span>
         <span className={`status-badge ${coach.grammarOk ? 'is-ok' : 'status-warning'}`}>
           {coach.grammarOk ? '✓ Ngữ pháp ổn' : '⚠ Cần chỉnh ngữ pháp'}
         </span>
-        <span className="level-badge">Từ vựng ~{coach.vocabularyLevel}</span>
       </div>
 
       {!coach.answeredQuestion ? <div className="coach-callout is-warning">
-        <strong>Bạn chưa trả lời đúng câu hỏi:</strong>
+        <strong>Cách bám vào ngữ cảnh</strong>
         <p>{coach.relevanceFeedbackVi}</p>
       </div> : null}
 

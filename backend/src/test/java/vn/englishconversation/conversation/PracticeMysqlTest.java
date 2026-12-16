@@ -23,6 +23,8 @@ class PracticeMysqlTest extends FullSystemMysqlFixture {
     var base = "http://127.0.0.1:" + port + "/api/v1/";
     var password = "Synthetic club role password";
     var account = accounts.register("club-roles-" + java.util.UUID.randomUUID() + "@example.test", password);
+    String goal = "Practice speaking to new classmates";
+    jdbc.update("UPDATE learner_profiles SET learning_goal=? WHERE user_id=?", goal, Long.parseLong(account.id()));
     assertEquals(200, post(browser, json, base, "auth/login",
         java.util.Map.of("email", account.email(), "password", password), true).statusCode());
     String scenario = jdbc.queryForObject(
@@ -44,6 +46,13 @@ class PracticeMysqlTest extends FullSystemMysqlFixture {
     assertEquals("Thành viên đón tiếp", practice.get("learnerRole").asString());
     assertEquals("Thành viên mới", practice.get("aiRole").asString());
     assertTrue(provider.lastPrompt.instruction().contains("Play a new club member"));
+    assertTrue(provider.lastPrompt.instruction().contains("familiar vocabulary"));
+    assertTrue(provider.lastPrompt.instruction().contains("rephrase in simpler English"));
+    assertTrue(provider.lastPrompt.instruction().contains("offer a natural closing"));
+    assertFalse(provider.lastPrompt.instruction().contains(goal));
+    var learnerContext = provider.lastPrompt.history().getFirst();
+    assertEquals("user", learnerContext.role());
+    assertTrue(json.readTree(learnerContext.content()).path("learnerContext").asString().contains(goal));
   }
 
   @Test

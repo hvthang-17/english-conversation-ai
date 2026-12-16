@@ -26,7 +26,7 @@ Mỗi kết quả gồm `type` (`LESSON` hoặc `REVIEW_ITEM`), `id` dạng chu�
 - `SKILL_GAP`. Hai lượt nghe đã nộp gần nhất của cùng một đề đang công khai đều dưới 60%, hoặc cùng mã lỗi hội thoại xuất hiện ở ít nhất hai tin nhắn khác nhau trong một chủ đề. Tín hiệu hội thoại ưu tiên bài trong chủ đề đó có tình huống gợi ý còn mở.
 - `FOCUS_MATCH`, `TOPIC_INTEREST` và `LEVEL_MATCH`. Các bài khả dụng ở cấp độ hồ sơ được ưu tiên theo tín hiệu điểm yếu, trọng tâm, sở thích và ID. Trọng tâm được đối chiếu với học liệu hoặc tình huống khả dụng của bài.
 
-G7.1 đọc dữ liệu hiện có. G7.3 ưu tiên bài chưa hoàn thành trong lộ trình trong cùng nhóm tín hiệu điểm yếu. API gợi ý phục vụ màn Hôm nay ở G7.4.
+Các bài người học đã hoàn thành ở trang bài học hoặc trong lộ trình chỉ được gợi ý lại khi có tín hiệu cần luyện thêm (`SKILL_GAP`). Trong nhóm này, bài chưa hoàn thành được xếp trước. API gợi ý phục vụ màn Hôm nay.
 
 ## Gợi ý độ khó G7.2
 

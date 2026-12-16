@@ -20,7 +20,7 @@ class AssessmentTranscriptTest(unittest.TestCase):
             return "hello"
 
         namespace = {
-            "assessment_slot": asyncio.Lock(), "run_in_threadpool": asyncio.to_thread,
+            "run_in_threadpool": asyncio.to_thread,
             "File": lambda *args: None, "Form": lambda value: value,
             "read_wav_mono_16k": lambda raw: ([1], 1),
             "np": SimpleNamespace(max=max, abs=lambda x: x, mean=lambda x: sum(x) / len(x)),
@@ -38,6 +38,7 @@ class AssessmentTranscriptTest(unittest.TestCase):
         async def read():
             return b"synthetic"
         async def run():
+            namespace["assessment_slot"] = asyncio.Lock()
             task = asyncio.create_task(namespace["assess"](SimpleNamespace(read=read), reference, "en-US"))
             if check_event_loop:
                 start = perf_counter()

@@ -48,6 +48,6 @@ npm ci
 npm run dev
 ```
 
-Mở http://127.0.0.1:5173 để khám phá bài học, nghe hội thoại mẫu, ôn bằng sổ tay, luyện nghe và luyện phát âm. Maven mặc định chọn profile `g6` và chạy Flyway đến V35. Vào **Tình huống** để luyện hội thoại. [Cấu hình G6](docs/development/acceptance/g6-conversation-acceptance.md). [Cấu hình và nghiệm thu G5](docs/development/acceptance/g5-pronunciation-acceptance.md). Để chạy riêng health mà không kết nối MySQL, dùng `mvn spring-boot:run "-Dspring-boot.run.profiles=bootstrap"`. [Hướng dẫn công khai đề nghe](docs/api/listening.md).
+Mở http://127.0.0.1:5173 để khám phá bài học, nghe hội thoại mẫu, ôn bằng sổ tay, luyện nghe và luyện phát âm. Maven mặc định chọn profile `g6` và chạy Flyway đến V37. Vào **Tình huống** để luyện hội thoại. [Cấu hình G6](docs/development/acceptance/g6-conversation-acceptance.md). [Cấu hình và nghiệm thu G5](docs/development/acceptance/g5-pronunciation-acceptance.md). Để chạy riêng health mà không kết nối MySQL, dùng `mvn spring-boot:run "-Dspring-boot.run.profiles=bootstrap"`. [Hướng dẫn công khai đề nghe](docs/api/listening.md).
 
 Chi tiết cấu trúc trong [frontend/README.md](frontend/README.md), [backend/README.md](backend/README.md) và cách chạy MySQL trong [setup](docs/development/setup.md).

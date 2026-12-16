@@ -16,7 +16,8 @@ export function route(hash = window.location.hash) {
 }
 
 export function startPage(catalog: boolean, learning: boolean) {
+  if (learning) return '/today'
   if (catalog) return '/lessons'
-  return learning ? '/scenarios' : '/profile'
+  return '/profile'
 }
 

@@ -13,6 +13,7 @@ type Word = { word: string; accuracy: number | null; errorCode: string | null; p
 type Attempt = {
   id: number; drillId: number; drillMode: Drill['mode']; status: string; errorCode: string | null
   referenceText: string; locale: string; recognizedText: string | null; words: Word[]
+  assessmentVersion: string
   overall: number | null; accuracy: number | null; fluency: number | null; completeness: number | null
 }
 type History = { attempts: Attempt[]; page: number; hasNext: boolean }
@@ -20,6 +21,22 @@ type History = { attempts: Attempt[]; page: number; hasNext: boolean }
 const api = 'pronunciation'
 const inProgress = (status: string) => status === 'PENDING' || status === 'RUNNING'
 const modeName = (mode: Drill['mode']) => mode === 'SHADOWING' ? 'Nói đuổi' : 'Đọc theo mẫu'
+const scoreLabels = {
+  overall: 'Tổng điểm', accuracy: 'Độ chính xác', fluency: 'Độ trôi chảy', completeness: 'Mức đọc đủ câu mẫu',
+} as const
+
+function wordAssessment(word: Word) {
+  switch (word.errorCode) {
+    case 'OMISSION': return { label: 'Thiếu từ', tone: 'poor' }
+    case 'INSERTION': return { label: 'Thêm từ', tone: 'fair' }
+    case 'MISPRONUNCIATION': return { label: 'Cần luyện lại', tone: 'poor' }
+    case 'MONOTONE': return { label: 'Ngữ điệu đều', tone: 'fair' }
+  }
+  if (word.accuracy === null) return { label: 'Chưa có điểm', tone: '' }
+  if (word.accuracy < 55) return { label: 'Cần luyện lại', tone: 'poor' }
+  if (word.accuracy < 78) return { label: 'Có thể cải thiện', tone: 'fair' }
+  return { label: 'Phát âm rõ', tone: 'good' }
+}
 
 const ipaArticulationTips: Record<string, string> = {
   θ: '/θ/ (th vô thanh): Đặt nhẹ đầu lưỡi giữa hai hàm răng và đẩy hơi ra, không rung cổ họng (vd: think, thank).',
@@ -342,8 +359,17 @@ function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, spe
       <div className="pronunciation-result-text"><h3>Câu mẫu</h3><p lang="en-US">{attempt.referenceText}</p></div>
       {attempt.recognizedText ? <div className="pronunciation-result-text"><h3>Lời nhận dạng</h3><p lang="en-US">{attempt.recognizedText}</p></div> : null}
       {attempt.status === 'SUCCEEDED' ? <>
+        <dl className="pronunciation-scores">
+          {(Object.keys(scoreLabels) as (keyof typeof scoreLabels)[]).map(metric => {
+            const score = attempt[metric]
+            return score === null ? null : <div key={metric}><dt>{scoreLabels[metric]}</dt>
+              <dd>{score.toLocaleString('vi-VN', { maximumFractionDigits: 2 })}/100</dd></div>
+          })}
+        </dl>
         {(() => {
-          const prev = previousAttempts.find(a => a.id !== attempt.id && a.drillId === attempt.drillId && a.status === 'SUCCEEDED' && a.overall !== null)
+          const prev = previousAttempts.find(a => a.id < attempt.id && a.drillId === attempt.drillId
+            && a.referenceText === attempt.referenceText && a.locale === attempt.locale
+            && a.assessmentVersion === attempt.assessmentVersion && a.status === 'SUCCEEDED' && a.overall !== null)
           if (!prev || prev.overall === null || attempt.overall === null) return null
           const delta = Math.round((attempt.overall - prev.overall) * 10) / 10
           return <p className="notice" role="status">
@@ -351,26 +377,25 @@ function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, spe
           </p>
         })()}
         {attempt.words.length ? <>
-          <p className="pronunciation-help">Bấm vào từng từ để nghe phát âm chuẩn. Màu sắc: Xanh (tốt), Vàng (cần nhấn mạnh/chỉnh nhẹ), Đỏ (cần đọc rõ lại).</p>
+          <p className="pronunciation-help">Bấm vào từng từ để nghe giọng mẫu. Dùng nhãn dưới từ để chọn phần cần luyện lại.</p>
           <div className="pronunciation-word-chips" aria-label="Đánh giá phát âm từng từ">
             {attempt.words.map((word, index) => {
-              const tier = word.errorCode === 'OMISSION' || word.errorCode === 'MISPRONUNCIATION' || (word.accuracy !== null && word.accuracy < 55)
-                ? 'poor' : word.errorCode === 'MONOTONE' || (word.accuracy !== null && word.accuracy < 78) ? 'fair' : 'good'
+              const { label, tone } = wordAssessment(word)
               const ipa = word.phonemes.map(s => s.expectedIpa).join('')
               return <button key={index} type="button" disabled={!canPlay}
-                className={`pronunciation-chip-btn is-${tier}`}
+                className={`pronunciation-chip-btn${tone ? ' is-' + tone : ''}`}
                 onClick={() => { onPlay(); speech.play(`word-${index}`, word.word) }}>
                 <span lang="en-US" className="pronunciation-chip-word">{word.word}</span>
                 {ipa ? <span lang="en" className="pronunciation-chip-ipa">/{ipa}/</span> : null}
+                <span>{label}</span>
               </button>
             })}
           </div>
           <ul className="pronunciation-tips">
             {attempt.words.some(w => w.errorCode === 'OMISSION') ? <li><strong>Bị lướt / thiếu:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode === 'OMISSION').map(w => w.word).join(', ')}</span> — hãy đọc đầy đủ từ này.</li> : null}
-            {attempt.words.some(w => w.errorCode === 'MISPRONUNCIATION' || (w.accuracy !== null && w.accuracy < 55)) ? <li><strong>Chưa rõ:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode !== 'OMISSION' && (w.errorCode === 'MISPRONUNCIATION' || (w.accuracy !== null && w.accuracy < 55))).map(w => w.word).join(', ')}</span> — bấm vào từ để nghe mẫu rồi đọc lại chậm hơn.</li> : null}
+            {attempt.words.some(w => w.errorCode === 'INSERTION') ? <li><strong>Đọc thêm từ:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode === 'INSERTION').map(w => w.word).join(', ')}</span>. Nghe lại cả câu và bám sát mẫu.</li> : null}
+            {attempt.words.some(w => wordAssessment(w).label === 'Cần luyện lại') ? <li>Nghe mẫu những từ cần luyện lại, đọc chậm từng từ rồi ghép vào câu.</li> : null}
             {attempt.words.some(w => w.errorCode === 'MONOTONE') ? <li><strong>Cần nhấn mạnh:</strong> <span lang="en">{attempt.words.filter(w => w.errorCode === 'MONOTONE').map(w => w.word).join(', ')}</span> (nói nhẹ các từ nối xung quanh).</li> : null}
-            {!attempt.words.some(w => w.errorCode === 'OMISSION' || w.errorCode === 'MISPRONUNCIATION' || w.errorCode === 'MONOTONE' || (w.accuracy !== null && w.accuracy < 78))
-              ? <li>Phát âm rõ ràng và ngữ điệu tự nhiên!</li> : null}
             {articulationHintsFor(attempt.words).map((hint, idx) => <li key={`ipa-${idx}`}><strong>Khẩu hình gợi ý:</strong> {hint}</li>)}
           </ul>
         </> : null}

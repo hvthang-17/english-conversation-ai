@@ -8,6 +8,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.englishconversation.auth.security.AccountPrincipal;
@@ -19,6 +20,7 @@ import vn.englishconversation.pronunciation.dto.PronunciationData.Word;
 import vn.englishconversation.testing.FullSystemMysqlFixture;
 import vn.englishconversation.voice.service.WaveAudio;
 
+@EnabledIfEnvironmentVariable(named = "PHASE1_MYSQL_TEST", matches = "true")
 @org.springframework.test.context.TestPropertySource(properties = {
     "app.pronunciation.daily-request-limit=6", "app.pronunciation.provider-daily-limit=6",
     "app.chat.user-rpm=6", "app.chat.coach-user-rpm=2", "app.chat.coach-global-rpm=4",
@@ -46,6 +48,9 @@ class TurnCoachMysqlTest extends FullSystemMysqlFixture {
     var t = target();
     int calls = provider.calls.get();
     var first = coach.coach(t.owner, t.session, t.message);
+    assertTrue(provider.lastPrompt.instruction().contains("Accept clarification questions"));
+    assertTrue(provider.lastPrompt.instruction().contains("Judge grammar separately from relevance"));
+    assertTrue(provider.lastPrompt.instruction().contains("Keep an appropriate, grammatical reply as-is"));
     assertEquals(first, coach.coach(t.owner, t.session, t.message));
     assertEquals(calls + 1, provider.calls.get());
     assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM ai_requests WHERE session_id=? AND task_type='COACH' AND status='SUCCEEDED'", Integer.class, t.session));

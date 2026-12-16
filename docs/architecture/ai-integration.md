@@ -11,6 +11,8 @@ COACH lưu kết quả tại V34. Từ V35, chỉ yêu cầu chủ động mới
 4. Gợi ý HINT dùng bối cảnh hiện tại để giúp người học tự trả lời. Kết quả được lưu theo câu AI trong `assistant_hints` và khôi phục qua API đọc. Kết quả nằm ngoài transcript và số lượt. Tác vụ vẫn tính usage và quota AI. [ADR 0017](../decisions/0017-persist-conversation-hints.md).
 5. EXPLAIN chuyển câu AI gần nhất thành câu tiếng Anh đơn giản và nghĩa tiếng Việt theo trình độ. Backend dùng JSON Schema, xác thực đầu ra và lưu theo câu trong `assistant_explanations`. EXPLAIN có quota riêng từ V36. Phần giải thích nằm ngoài transcript và lịch sử gửi provider khi hội thoại tiếp. [Hợp đồng](../api/practice.md#giải-thích-câu-ai) · [ADR 0026](../decisions/0026-separate-explanation-admission.md)
 
+Prompt `practice-text-v2` yêu cầu đổi sang tiếng Anh đơn giản hoặc đưa hai lựa chọn khi người học gặp khó, và kết thúc tự nhiên khi đạt mục tiêu. Mục tiêu hồ sơ và các lỗi thường gặp đi vào ngữ cảnh người học khi còn ngân sách độ dài, ngoài chỉ dẫn hệ thống. Prompt `turn-coach-v2` đánh giá ngữ pháp riêng với độ phù hợp ngữ cảnh, chấp nhận yêu cầu làm rõ và giữ nguyên câu phù hợp, đúng ngữ pháp.
+
 Corrections cần câu gốc, câu đề xuất, loại lỗi/đề xuất diễn đạt và giải thích. Đối chiếu ID tin của học viên thuộc chính buổi và kiểm tra đoạn trích có trong tin nguồn. Cho phép danh sách lỗi rỗng. Không suy ra điểm phát âm/CEFR từ bản chép lời. Prompt `practice-feedback-v3` yêu cầu `partOfSpeech` theo nghĩa trong câu ví dụ. Backend chỉ chấp nhận mã trong danh sách, có `UNKNOWN` khi không chắc chắn. [Gemini Structured Outputs](https://ai.google.dev/gemini-api/docs/structured-output).
 
 ## Đầu vào và đầu ra

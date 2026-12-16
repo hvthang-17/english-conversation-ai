@@ -111,6 +111,24 @@ class RecommendationIntegrationMysqlTest extends FullSystemMysqlFixture {
     String focused = request(first, json, base, path + "?focus=PRONUNCIATION", "GET", null, false).body();
     assertTrue(focused.contains("FOCUS_MATCH"), focused);
 
+    jdbc.update("""
+        INSERT INTO lesson_completions(user_id,lesson_id,completed_at,rule_version)
+        VALUES (?,104,UTC_TIMESTAMP(6),'fixture'),(?,101,UTC_TIMESTAMP(6),'fixture')
+        """, owner, owner);
+    var afterCompletion = json.readTree(request(first, json, base, path, "GET", null, false).body());
+    assertFalse(afterCompletion.isEmpty());
+    for (var item : afterCompletion) {
+      assertNotEquals("104", item.get("id").asString());
+      assertNotEquals("101", item.get("id").asString());
+    }
+    var otherAfterCompletion = json.readTree(request(second, json, base, path, "GET", null, false).body());
+    assertEquals("102", otherAfterCompletion.get(0).get("id").asString());
+    boolean stillSuggestedToOther = false;
+    for (var item : otherAfterCompletion) {
+      if ("104".equals(item.get("id").asString())) stillSuggestedToOther = true;
+    }
+    assertTrue(stillSuggestedToOther, "Another learner's completion must not hide this lesson");
+
     for (var card : List.of("Needs practice", "Already remembered")) {
       jdbc.update("""
           INSERT INTO review_items(user_id,item_type,expression,meaning_vi,status,created_at,updated_at)

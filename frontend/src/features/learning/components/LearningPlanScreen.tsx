@@ -78,6 +78,7 @@ export function LearningPlanScreen({ onSessionExpired }: SessionGuard) {
         </nav>}
       <PlanContent key={planId ?? 'new'} id={planId || undefined} todayOnly={view === 'today'}
         initial={recent?.plan.id === planId ? recent : undefined} onSessionExpired={onSessionExpired}
+        onOpenPlan={() => setView('plan')}
         onRefresh={() => { setRecent(undefined); setSelectedId(''); setHistoryPage(0); list.reload() }}
         onCreated={detail => {
           setRecent(detail); setSelectedId(detail.plan.id); setHistoryPage(0); list.reload()
@@ -87,8 +88,9 @@ export function LearningPlanScreen({ onSessionExpired }: SessionGuard) {
   </section>
 }
 
-function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onSessionExpired }: SessionGuard & {
-  id?: string; initial?: PlanDetail; todayOnly: boolean; onCreated: (detail: PlanDetail) => void; onRefresh: () => void
+function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onOpenPlan, onSessionExpired }: SessionGuard & {
+  id?: string; initial?: PlanDetail; todayOnly: boolean; onCreated: (detail: PlanDetail) => void
+  onRefresh: () => void; onOpenPlan: () => void
 }) {
   const query = useApiQuery<PlanDetail>(id ? planPath + '/' + id : null, onSessionExpired)
   const [saved, setSaved] = useState(initial)
@@ -103,9 +105,15 @@ function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onSessionEx
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
   const active = plan?.status === 'ACTIVE'
-  const visibleItems = detail?.items.filter(item => !todayOnly || item.dueDate === today) ?? []
-  const completedItems = visibleItems.filter(item => item.status === 'COMPLETED').length
+  const overdueItems = active ? detail?.items.filter(item => item.dueDate < today && item.status === 'PLANNED') ?? [] : []
+  const todayItems = detail?.items.filter(item => item.dueDate === today) ?? []
+  const progressItems = todayOnly ? todayItems : detail?.items ?? []
+  const visibleItems = todayOnly ? [...todayItems, ...overdueItems] : progressItems
+  const completedItems = progressItems.filter(item => item.status === 'COMPLETED').length
   const suggestions = useApiQuery<Recommendation[]>(recommendationPath + (plan?.focusSkill ? '?focus=' + plan.focusSkill : ''), onSessionExpired)
+  const scheduledSources = new Set(todayOnly ? visibleItems.filter(item => item.status === 'PLANNED')
+    .map(item => item.lessonId ? 'LESSON:' + item.lessonId : 'REVIEW_ITEM:' + item.reviewItemId) : [])
+  const availableSuggestions = (suggestions.data ?? []).filter(entry => !scheduledSources.has(entry.type + ':' + entry.id))
 
   async function write(path: string, body: object, method: 'POST' | 'PUT', message: string, creating = false) {
     if (busy) return
@@ -114,6 +122,7 @@ function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onSessionEx
       const next = await mutateJson(path, body, method) as PlanDetail
       if (creating) onCreated(next)
       else setSaved(next)
+      if (path.endsWith('/finish') && 'result' in body && body.result === 'COMPLETED') suggestions.reload()
       setStatus(message); setEditor(undefined); setEditingItem(undefined); setAdding(undefined)
     } catch (failure) { setError(reportError(failure, onSessionExpired)) }
     finally { setBusy(false) }
@@ -163,14 +172,18 @@ function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onSessionEx
       <div className="plan-panel-heading"><span className="plan-heading-icon"><Icon name={todayOnly ? 'target' : 'notebook'} size={24} /></span><div><h2 id="plan-items">{todayOnly ? 'Việc học hôm nay' : 'Các mục đã xếp lịch'}</h2><p>{todayOnly ? 'Tập trung vào từng việc nhỏ để duy trì nhịp học.' : 'Theo dõi các nội dung và thời gian bạn đã lên kế hoạch.'}</p></div></div>
       {plan && <><div className="plan-goal"><p>{plan.goal}</p>
         <div className="plan-context"><span><Icon name="history" size={20} />{todayOnly ? displayDate(today) : displayDate(plan.startDate) + ' – ' + displayDate(plan.endDate)}</span>{plan.focusSkill && <span className="level-badge">{focusLabels[plan.focusSkill]}</span>}{!todayOnly && <span className="status-badge">{planStatusLabel[plan.status]}</span>}</div></div>
-        {visibleItems.length > 0 && <div className={`plan-completion${completedItems === visibleItems.length ? ' is-complete' : ''}`}><p><span>Tiến độ{todayOnly ? ' hôm nay' : ''}</span><strong>{completedItems}/{visibleItems.length} mục hoàn thành</strong></p><progress value={completedItems} max={visibleItems.length} aria-label={`${completedItems} trong ${visibleItems.length} mục hoàn thành`} /></div>}
+        {progressItems.length > 0 && <div className={`plan-completion${completedItems === progressItems.length ? ' is-complete' : ''}`}><p><span>Tiến độ{todayOnly ? ' hôm nay' : ''}</span><strong>{completedItems}/{progressItems.length} mục hoàn thành</strong></p><progress value={completedItems} max={progressItems.length} aria-label={`${completedItems} trong ${progressItems.length} mục hoàn thành`} /></div>}
         {active && <div className="actions plan-management-actions">
           <button disabled={busy} onClick={() => { setEditor('edit'); setAdding(undefined); setEditingItem(undefined) }}><Icon name="edit" size={20} />Sửa kế hoạch</button>
           <button disabled={busy} onClick={() => { setEditor('replace'); setAdding(undefined); setEditingItem(undefined) }}><Icon name="plus" size={20} />Kế hoạch mới</button>
           <button className="button-primary" disabled={busy} onClick={() => { setAdding('manual'); setEditor(undefined); setEditingItem(undefined) }}><Icon name="plus" size={20} />Thêm mục học</button>
         </div>}
       </>}
-      {(!plan || editor) && <form className="plan-form" onSubmit={saveSettings} key={editor ?? 'create'}>
+      {!plan && todayOnly && <div className="actions">
+        <p className="hint">Bạn có thể mở một gợi ý bên dưới hoặc tạo lộ trình riêng.</p>
+        <button type="button" onClick={onOpenPlan}>Tạo kế hoạch</button>
+      </div>}
+      {((!plan && !todayOnly) || editor) && <form className="plan-form" onSubmit={saveSettings} key={editor ?? 'create'}>
         <fieldset disabled={busy}>
           <legend>{editor === 'edit' ? 'Sửa kế hoạch' : 'Tạo kế hoạch'}</legend>
           {editor === 'replace' && <p>Khi lưu, kế hoạch đang hoạt động sẽ được lưu trữ.</p>}
@@ -204,7 +217,7 @@ function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onSessionEx
           const href = item.available ? sourceLink(item.lessonId, item.reviewItemId) : undefined
           const itemPath = planPath + '/' + plan.id + '/items/' + item.id + '/finish'
           return <li key={item.id} className={`plan-item plan-item-${item.status.toLowerCase()}`}>
-            <div className="plan-item-content"><span className={`status-badge ${item.status === 'COMPLETED' ? 'status-success' : ''}`}>{statusLabel[item.status]}</span><strong>{item.title}</strong><p><time dateTime={item.dueDate}>{displayDate(item.dueDate)}</time>{!item.available && ' — Không còn khả dụng'}</p></div>
+            <div className="plan-item-content"><span className={`status-badge ${item.status === 'COMPLETED' ? 'status-success' : ''}`}>{active && item.status === 'PLANNED' && item.dueDate < today ? 'Quá hạn' : statusLabel[item.status]}</span><strong>{item.title}</strong><p><time dateTime={item.dueDate}>{displayDate(item.dueDate)}</time>{!item.available && ' — Không còn khả dụng'}</p></div>
             <div className="actions">
               {href && <a className="button-link" href={href}><Icon name={item.lessonId ? 'book' : 'cards'} size={20} />{item.lessonId ? 'Mở bài học' : 'Mở thẻ đã lưu'}</a>}
               {active && item.status === 'PLANNED' && <>
@@ -226,11 +239,12 @@ function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onSessionEx
       </ul>}
     </section>
     <section className="plan-panel plan-suggestions-panel" aria-labelledby="plan-suggestions">
-      <div className="plan-section-heading"><Icon name="lightbulb" size={24} /><div><h2 id="plan-suggestions">Nội dung nên luyện lại</h2><p>Chọn nội dung phù hợp để mở học hoặc thêm vào kế hoạch.</p></div></div>
+      <div className="plan-section-heading"><Icon name="lightbulb" size={24} /><div><h2 id="plan-suggestions">Gợi ý cho bạn</h2><p>Chọn một bài học hoặc thẻ ôn{active ? ' để học ngay hoặc thêm vào kế hoạch' : ' để bắt đầu'}.</p></div></div>
       {suggestions.error ? <p role="alert">{suggestions.error} <button onClick={suggestions.reload}>Tải lại gợi ý</button></p>
         : !suggestions.data ? <p role="status">Đang tải gợi ý…</p>
-        : !suggestions.data.length ? <div className="plan-empty-suggestions"><p>Chưa có gợi ý phù hợp.</p><a className="back-link" href="#/scenarios">Chọn tình huống luyện tập</a></div>
-        : <ul className="plan-items">{suggestions.data.map(entry => <li key={entry.type + entry.id}>
+        : !availableSuggestions.length ? <div className="plan-empty-suggestions"><p>{suggestions.data.length
+          ? 'Các gợi ý đều đã có trong danh sách việc cần làm.' : 'Chưa có gợi ý phù hợp.'}</p><a className="back-link" href="#/scenarios">Chọn tình huống luyện tập</a></div>
+        : <ul className="plan-items">{availableSuggestions.map(entry => <li key={entry.type + entry.id}>
           <div><span className="plan-source-kind"><Icon name={entry.type === 'LESSON' ? 'book' : 'cards'} size={20} />{entry.type === 'LESSON' ? 'Bài học' : 'Từ và mẫu câu đã lưu'}</span><strong>{entry.title}</strong><p>{entry.reason}</p></div>
           <div className="actions">
             <a className="button-link" href={sourceLink(entry.type === 'LESSON' ? entry.id : null, entry.type === 'REVIEW_ITEM' ? entry.id : null)}>

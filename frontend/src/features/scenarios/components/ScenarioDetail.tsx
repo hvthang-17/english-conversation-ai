@@ -8,8 +8,15 @@ import { Icon } from '../../../shared/ui/Icon'
 import '../styles/scenarios.css'
 export function ScenarioDetail({ location, onSessionExpired, practiceAvailable }: { location: string; onSessionExpired: () => void; practiceAvailable: boolean }) {
   const id = location.split('?')[0]?.split('/')[2] ?? ''
-  const requested = new URLSearchParams(location.split('?')[1] ?? '').get('level')
+  const query = new URLSearchParams(location.split('?')[1] ?? '')
+  const requested = query.get('level')
   const level = isLevel(requested) ? requested : 'A2'
+  const filterQuery = new URLSearchParams({ level })
+  for (const parameter of ['topicId', 'page']) {
+    const value = query.get(parameter)
+    if (value) filterQuery.set(parameter, value)
+  }
+  const catalogLink = `#/scenarios?${filterQuery}`
   const [data, setData] = useState<Detail | null>(null)
   const [error, setError] = useState('')
   const [starting, setStarting] = useState(false)
@@ -40,7 +47,7 @@ export function ScenarioDetail({ location, onSessionExpired, practiceAvailable }
       else setStartError(failure instanceof Error ? failure.message : 'Không mở được buổi luyện.')
     } finally { setStarting(false) }
   }
-  if (error) return <section role="alert"><h2>Chưa mở được tình huống</h2><p>{error}</p><a href="#/scenarios">Chọn bài khác</a> <button onClick={() => { setError(''); setRetry(r => r + 1) }}>Thử lại</button></section>
+  if (error) return <section role="alert"><h2>Chưa mở được tình huống</h2><p>{error}</p><a href={catalogLink}>Chọn bài khác</a> <button onClick={() => { setError(''); setRetry(r => r + 1) }}>Thử lại</button></section>
   if (!data || !selectedRole) return <p role="status">Đang tải bối cảnh bài luyện…</p>
   const roles = data.roles
   const learnerRoles = [...new Set(roles.map(role => role.learnerRole))]
@@ -53,7 +60,7 @@ export function ScenarioDetail({ location, onSessionExpired, practiceAvailable }
     setRoleCode(next.code)
     setStartError('')
   }
-  return <section className="scenarios-page scenario-detail" aria-labelledby="lesson-title"><a className="back-link" href={`#/scenarios?level=${level}`}><Icon name="back" />Quay lại tình huống</a><p className="scenario-detail-meta">{data.topicName} <span className="level-badge">{level}</span></p><PageHeading id="lesson-title" title={data.title} description={data.description} />
+  return <section className="scenarios-page scenario-detail" aria-labelledby="lesson-title"><a className="back-link" href={catalogLink}><Icon name="back" />Quay lại tình huống</a><p className="scenario-detail-meta">{data.topicName} <span className="level-badge">{level}</span></p><PageHeading id="lesson-title" title={data.title} description={data.description} />
     <div className="lesson-layout"><div className="lesson-main"><div className="lesson-context"><h2>Bối cảnh cuộc trò chuyện</h2><p>{selectedRole.contextDescription}</p></div>
     {roles.length > 1 ? <fieldset className="role-grid scenario-role-options" disabled={starting} aria-describedby="scenario-role-hint">
       <legend>Chọn vai hội thoại</legend>
