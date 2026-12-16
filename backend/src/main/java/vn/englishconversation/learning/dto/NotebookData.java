@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 
@@ -21,6 +22,7 @@ public final class NotebookData {
                      String partOfSpeech) {}
 
   public record Page<T>(List<T> items, int page, int size, long total) {}
+  public record PhraseInput(@NotBlank @Size(max = 200) String expression) {}
 
   public record Attempt(String id, Mode mode, Status result, Boolean correct, String reviewedAt,
                         Rating rating, String algorithmVersion, Long scheduleVersion,

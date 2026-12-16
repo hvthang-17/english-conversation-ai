@@ -134,7 +134,7 @@ public class SecurityConfig {
                         "/api/v1/learning/notebook/*")
                     .authenticated()
                     .requestMatchers(HttpMethod.POST, "/api/v1/learning/notebook/from-language-item/*",
-                        "/api/v1/learning/notebook/*/attempts")
+                        "/api/v1/learning/notebook/phrases", "/api/v1/learning/notebook/*/attempts")
                     .authenticated()
                     .requestMatchers(HttpMethod.DELETE, "/api/v1/learning/notebook/*")
                     .authenticated()

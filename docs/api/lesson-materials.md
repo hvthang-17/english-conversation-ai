@@ -7,6 +7,7 @@ Tiền tố `/api/v1`. Các API dùng Session cookie. Thao tác ghi cần CSRF t
 | `GET /lessons/{id}/materials` | Trả `items` và `dialogues` theo thứ tự biên soạn. Bài ẩn hoặc thuộc chủ đề ẩn trả 404. |
 | `GET /learning/notebook?status=&page=0&size=12` | Trang thẻ của người đăng nhập. Có thể lọc `NEEDS_REVIEW` hoặc `REMEMBERED`. |
 | `POST /learning/notebook/from-language-item/{id}` | Lưu bản sao từ nguồn đang công khai. Gửi lại trả thẻ đã có của cùng chủ sở hữu. |
+| `POST /learning/notebook/phrases` | Lưu câu luyện tập vào sổ tay. |
 | `DELETE /learning/notebook/{id}` | Trả 204 và xóa các lượt ôn của thẻ. |
 | `POST /learning/notebook/{id}/attempts` | Chấm hoặc ghi lượt ôn. Trả `id`, `mode`, `result`, `correct`, `reviewedAt`. |
 | `DELETE /learning/data` | Xóa dấu bài học, thẻ và các lượt ôn. Giữ tài khoản, hồ sơ và lịch học. |
@@ -14,6 +15,8 @@ Tiền tố `/api/v1`. Các API dùng Session cookie. Thao tác ghi cần CSRF t
 Một mục học liệu có `kind`, `expression`, `ipa`, `meaningVi`, `exampleEn`, `exampleVi` và `savedCardId` theo tài khoản. Mỗi đoạn mẫu có tiêu đề và các lượt gồm `line_no`, `speaker_label`, `text_en`, `text_vi`, `voice_key` tùy chọn. Trình duyệt phát cục bộ từ `text_en`.
 
 Mục học liệu và bản sao trong sổ tay trả thêm `partOfSpeech`. Trường có thể trống với mục chưa phân loại. Các mã gồm nhóm từ như `NOUN`, `VERB`, `ADVERB` và nhóm cấu trúc như `NOUN_PHRASE`, `PHRASAL_VERB`, `SENTENCE`. Admin đặt mã qua trường `part_of_speech` ở form học liệu.
+
+`POST /api/v1/learning/notebook/phrases` nhận `{"expression":"Could you say that again?"}` để lưu câu luyện tập. Câu dài tối đa 200 ký tự và được bỏ khoảng trắng ở hai đầu trước khi lưu. Gửi lại cùng câu trả về thẻ đã có của chủ phiên. Thẻ lưu theo cách này dùng nội dung gốc và chưa có bản dịch.
 
 ### Ghi lượt ôn
 

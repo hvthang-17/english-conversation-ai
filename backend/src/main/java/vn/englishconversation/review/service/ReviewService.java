@@ -111,6 +111,13 @@ public class ReviewService {
   }
 
   @Transactional
+  public Card savePhrase(AccountPrincipal owner, String expression) {
+    lockOwner(owner);
+    return repository.savedPhrase(owner.id(), expression).orElseGet(() -> repository.save(owner.id(),
+        new ReviewRepository.Snapshot(null, null, "PHRASE", expression, "", null, null, null)));
+  }
+
+  @Transactional
   public void delete(AccountPrincipal owner, long cardId) {
     lockOwner(owner);
     ownedCard(owner, cardId);

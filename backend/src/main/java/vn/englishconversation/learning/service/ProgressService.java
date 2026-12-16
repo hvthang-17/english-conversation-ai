@@ -22,7 +22,8 @@ public class ProgressService {
   public record Score(String id, String label, String group, String at, Integer score, Integer maximum,
                       java.math.BigDecimal pronunciationScore) {}
   public record ErrorGroup(String ruleCode, String category, long sentences) {}
-  public record Notification(String id, String kind, String title, String body, boolean read, String at, String supportTicketId) {}
+  public record Notification(String id, String kind, String title, String body, boolean read, String at,
+      String supportTicketId, String pronunciationAttemptId, String practiceSessionId, String practiceMessageId) {}
   public record Dashboard(String level, String timeZone, Integer goalMinutes, long todaySeconds,
       long totalSeconds, int streak, long lessons, long tasks, long points, List<String> badges,
       List<Day> recentDays, List<Topic> topics, List<CompletedLesson> recentCompletions, List<Score> listening, List<Score> pronunciation,
@@ -128,7 +129,8 @@ public class ProgressService {
 
   public List<Notification> notifications(AccountPrincipal owner, int page) {
     return progress.notifications(owner.id(), page).stream().map(row -> new Notification(row.id(),
-        row.kind(),row.title(),row.body(),row.isRead(),row.time(),row.supportTicketId())).toList();
+        row.kind(),row.title(),row.body(),row.isRead(),row.time(),row.supportTicketId(),
+        row.pronunciationAttemptId(),row.practiceSessionId(),row.practiceMessageId())).toList();
   }
 
   @Transactional

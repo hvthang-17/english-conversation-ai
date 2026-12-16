@@ -112,6 +112,11 @@ public class ReviewRepository {
         .map(ReviewRepository::card);
   }
 
+  public Optional<Card> savedPhrase(long owner, String expression) {
+    return db.find(CARD + " WHERE user_id=? AND item_type='PHRASE' AND BINARY expression=BINARY ?"
+        + " ORDER BY id LIMIT 1", owner, expression).map(ReviewRepository::card);
+  }
+
   public Card save(long owner, Snapshot source) {
     long id;
     if (!features.full()) {

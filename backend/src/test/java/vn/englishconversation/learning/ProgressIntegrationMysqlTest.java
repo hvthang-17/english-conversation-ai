@@ -109,6 +109,11 @@ class ProgressIntegrationMysqlTest extends FullSystemMysqlFixture {
       assertEquals(3,awards.get("streak").asInt());
       assertEquals(3,awards.get("badges").size());
       var notifications = json.readTree(request(browser,json,base,path+"/notifications","GET",null,false).body());
+      var pronunciationNotice = notifications.values().stream()
+          .filter(item -> "Đã có điểm phát âm".equals(item.get("title").asString())).findFirst().orElseThrow();
+      assertEquals(Long.toString(pronounced.id()), pronunciationNotice.get("pronunciationAttemptId").asString());
+      assertTrue(pronunciationNotice.get("practiceMessageId").isNull());
+      assertEquals(404, request(outsider,json,base,"pronunciation/attempts/"+pronounced.id(),"GET",null,false).statusCode());
       String notification = path+"/notifications/"+notifications.get(0).get("id").asString()+"/read";
       assertEquals(404,request(outsider,json,base,notification,"PUT",null,true).statusCode());
       assertEquals(204,request(browser,json,base,notification,"PUT",null,true).statusCode());

@@ -4,6 +4,7 @@ import { useSpeech } from '../../../shared/hooks/useSpeech'
 import { usePronunciationRecorder } from '../hooks/usePronunciationRecorder'
 import { PageHeading } from '../../../shared/ui/PageHeading'
 import { Icon } from '../../../shared/ui/Icon'
+import { SavePracticePhrase } from '../../learning/components/SavePracticePhrase'
 import '../styles/pronunciation.css'
 
 type Drill = { id: number; lessonId: number; lessonTitle: string; level: string; referenceText: string; locale: string; mode: 'READ_ALOUD' | 'SHADOWING' }
@@ -91,8 +92,8 @@ function showFailure(failure: unknown, onExpired: () => void) {
   return failure instanceof Error ? failure.message : 'Có lỗi khi xử lý yêu cầu.'
 }
 
-export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillId }: {
-  onSessionExpired: () => void; lessonId?: string; selectedDrillId?: string
+export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillId, linkedAttemptId }: {
+  onSessionExpired: () => void; lessonId?: string; selectedDrillId?: string; linkedAttemptId?: string
 }) {
   const [catalog, setCatalog] = useState<Catalog | null>(null)
   const [history, setHistory] = useState<History | null>(null)
@@ -137,6 +138,14 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
     setHistoryError('')
     setReload(value => value + 1)
   }
+
+  if (linkedAttemptId && /^[1-9]\d{0,18}$/.test(linkedAttemptId)) return <section className="pronunciation-screen">
+    <a className="back-link" href="#/notifications"><Icon name="back" />Về thông báo</a>
+    <PageHeading id="linked-pronunciation-title" title="Lượt luyện phát âm" />
+    <AttemptResult id={linkedAttemptId} previousAttempts={history?.attempts ?? []}
+      onSessionExpired={onSessionExpired} onFinished={refresh} speech={speech} canPlay onPlay={speech.stop} />
+    <a className="back-link" href="#/pronunciation">Mở lịch sử phát âm</a>
+  </section>
 
   return <section className="pronunciation-screen" aria-labelledby="pronunciation-title">
     {lessonId ? <a className="back-link" href={selectedDrillId ? `#/pronunciation?lesson=${lessonId}` : '#/pronunciation'}><Icon name="back" />{selectedDrillId ? 'Về danh sách mẫu câu' : 'Về chủ đề phát âm'}</a> : null}
@@ -315,7 +324,7 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
 }
 
 function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, speech, canPlay, onPlay }: {
-  id: number; previousAttempts: Attempt[]; onSessionExpired: () => void; onFinished: () => void
+  id: number | string; previousAttempts: Attempt[]; onSessionExpired: () => void; onFinished: () => void
   speech: ReturnType<typeof useSpeech>; canPlay: boolean; onPlay: () => void
 }) {
   const [attempt, setAttempt] = useState<Attempt | null>(null)
@@ -356,7 +365,12 @@ function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, spe
     {!attempt && !error ? <p role="status">Đang tải kết quả…</p> : null}
     {attempt ? <>
       <p role="status" className="notice">{statusText(attempt.status, attempt.errorCode)}</p>
-      <div className="pronunciation-result-text"><h3>Câu mẫu</h3><p lang="en-US">{attempt.referenceText}</p></div>
+      <div className="pronunciation-result-text"><h3>Câu mẫu</h3>
+        {attempt.referenceText.split(/(?<=[.!?])\s+/).map((sentence, index) => <div className="actions" key={index}>
+          <span lang="en-US">{sentence}</span>
+          <SavePracticePhrase key={sentence} text={sentence} onSessionExpired={onSessionExpired} />
+        </div>)}
+      </div>
       {attempt.recognizedText ? <div className="pronunciation-result-text"><h3>Lời nhận dạng</h3><p lang="en-US">{attempt.recognizedText}</p></div> : null}
       {attempt.status === 'SUCCEEDED' ? <>
         <dl className="pronunciation-scores">

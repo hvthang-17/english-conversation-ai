@@ -19,6 +19,9 @@ public class NotebookService {
   }
   public Card detail(AccountPrincipal owner, long id) { return ReviewViews.notebook(reviews.detail(owner, id)); }
   public Card save(AccountPrincipal owner, long sourceId) { return ReviewViews.notebook(reviews.save(owner, sourceId)); }
+  public Card savePhrase(AccountPrincipal owner, String expression) {
+    return ReviewViews.notebook(reviews.savePhrase(owner, expression.strip()));
+  }
   public void delete(AccountPrincipal owner, long id) { reviews.delete(owner, id); }
   public void clear(AccountPrincipal owner) { reviews.clear(owner); }
   public Attempt review(AccountPrincipal owner, long id, ReviewInput input) {

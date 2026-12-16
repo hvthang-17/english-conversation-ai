@@ -16,6 +16,38 @@ import vn.englishconversation.testing.FullSystemMysqlFixture;
 @EnabledIfEnvironmentVariable(named="PHASE1_MYSQL_TEST", matches="true")
 class VoicePracticeMysqlTest extends FullSystemMysqlFixture {
 
+  @org.springframework.beans.factory.annotation.Autowired
+  vn.englishconversation.learning.service.ProgressService progress;
+
+  @Test
+  @EnabledIfEnvironmentVariable(named = "G6_AZURE_FIXTURE", matches = "true")
+  void scoredVoiceNotificationIdentifiesTheLearnerMessage() throws Exception {
+    org.mockito.Mockito.when(pronunciationProvider.available()).thenReturn(true);
+    var score = java.math.BigDecimal.valueOf(83);
+    org.mockito.Mockito.when(pronunciationProvider.assess(org.mockito.ArgumentMatchers.any(),
+        org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("en-US"))).thenReturn(
+        new vn.englishconversation.pronunciation.dto.PronunciationData.Assessment(
+            "Tea, please.", score, score, score, null, List.of()));
+    var owner = owner();
+    var practice = service.create(owner, voicePractice());
+    long session = Long.parseLong(practice.id());
+    var audio = service.uploadVoice(owner, session, "voice-score-notice",
+        WaveAudio.read(wave(16000, 123, 1)), false);
+    var confirmed = service.confirmVoice(owner, session, Long.parseLong(audio.id()), "Tea, please.", true);
+    String message = confirmed.messages().stream().filter(line -> "LEARNER".equals(line.sender()))
+        .findFirst().orElseThrow().id();
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(12);
+    var notifications = progress.notifications(owner, 0);
+    while (notifications.isEmpty() && System.nanoTime() < deadline) {
+      Thread.sleep(100);
+      notifications = progress.notifications(owner, 0);
+    }
+    var notice = notifications.getFirst();
+    assertEquals(practice.id(), notice.practiceSessionId());
+    assertEquals(message, notice.practiceMessageId());
+    assertNull(notice.pronunciationAttemptId());
+  }
+
   @Test
   @EnabledIfEnvironmentVariable(named = "G6_AZURE_FIXTURE", matches = "true")
   void unavailableUnscriptedCapabilitySkipsAssessmentWithoutConsumingQuota() {

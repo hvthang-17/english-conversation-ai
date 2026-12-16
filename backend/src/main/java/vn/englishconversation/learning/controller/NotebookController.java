@@ -38,6 +38,11 @@ public class NotebookController {
     return notebook.save(owner, id);
   }
 
+  @PostMapping("/phrases")
+  public Card savePhrase(@AuthenticationPrincipal AccountPrincipal owner, @Valid @RequestBody PhraseInput input) {
+    return notebook.savePhrase(owner, input.expression());
+  }
+
   @DeleteMapping("/{id}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void delete(@AuthenticationPrincipal AccountPrincipal owner, @PathVariable long id) {

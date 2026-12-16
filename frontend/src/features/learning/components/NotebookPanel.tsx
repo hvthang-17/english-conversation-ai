@@ -50,7 +50,7 @@ export function NotebookCardPanel({ id, onSessionExpired }: SessionGuard & { id:
   const card = useApiQuery<NotebookCard>(notebookPath + '/' + id, onSessionExpired)
   const [deleted, setDeleted] = useState(false)
   return <section className="notebook" aria-labelledby="notebook-card-title">
-    <PageHeading id="notebook-card-title" title="Chi tiết từ đã lưu" action={<a href="#/notebook">Về sổ tay</a>} />
+    <PageHeading id="notebook-card-title" title="Chi tiết thẻ đã lưu" action={<a href="#/notebook">Về sổ tay</a>} />
     <p><a href="#/today">Về Hôm nay</a></p>
     {deleted ? <p role="status">Đã xóa thẻ.</p> : card.error
       ? <p role="alert">{card.error} <button type="button" onClick={card.reload}>Tải lại</button></p> : card.data

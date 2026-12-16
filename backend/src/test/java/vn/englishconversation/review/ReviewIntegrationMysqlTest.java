@@ -16,6 +16,32 @@ import vn.englishconversation.testing.FullSystemMysqlFixture;
 class ReviewIntegrationMysqlTest extends FullSystemMysqlFixture {
 
   @Test
+  void savesPracticePhraseOnceAndKeepsItPrivate() throws Exception {
+    var browser = java.net.http.HttpClient.newBuilder()
+        .cookieHandler(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL)).build();
+    var outsider = java.net.http.HttpClient.newBuilder()
+        .cookieHandler(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL)).build();
+    var json = new tools.jackson.databind.ObjectMapper();
+    var base = "http://127.0.0.1:" + port + "/api/v1/";
+    String password = "Synthetic practice phrases password";
+    var account = accounts.register("phrase-owner-" + java.util.UUID.randomUUID() + "@example.test", password);
+    var other = accounts.register("phrase-other-" + java.util.UUID.randomUUID() + "@example.test", password);
+    assertEquals(200, post(browser,json,base,"auth/login",java.util.Map.of("email",account.email(),"password",password),true).statusCode());
+    assertEquals(200, post(outsider,json,base,"auth/login",java.util.Map.of("email",other.email(),"password",password),true).statusCode());
+    String path = "learning/notebook/phrases";
+    var phrase = java.util.Map.of("expression", "  Could you say that again?  ");
+    assertEquals(403, post(browser,json,base,path,phrase,false).statusCode());
+    assertEquals(400, post(browser,json,base,path,java.util.Map.of("expression"," ".repeat(3)),true).statusCode());
+    var response = post(browser,json,base,path,phrase,true);
+    assertEquals(200,response.statusCode(),response.body());
+    var card = json.readTree(response.body());
+    assertEquals("Could you say that again?",card.get("expression").asString());
+    assertEquals("PHRASE",card.get("itemType").asString());
+    assertEquals(card,json.readTree(post(browser,json,base,path,phrase,true).body()));
+    assertEquals(404, request(outsider,json,base,"learning/notebook/" + card.get("id").asString(),"GET",null,false).statusCode());
+  }
+
+  @Test
   void reviewAdaptersShareReplayRulesAndPreserveLegacyRowsAndSnapshots() throws Exception {
     var browser = java.net.http.HttpClient.newBuilder()
         .cookieHandler(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL)).build();

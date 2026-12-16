@@ -40,11 +40,13 @@ export function LearningWorkspace(props: Props) {
       : <NotebookPanel onSessionExpired={props.onSessionExpired} /> :
     props.page === 'history' ? <PracticeHistory onSessionExpired={props.onSessionExpired} /> :
     props.page === 'stats' ? <LearningStats onSessionExpired={props.onSessionExpired} /> :
-    props.page === 'pronunciation' ? <PronunciationScreen key={props.location} lessonId={new URLSearchParams(props.location.split('?')[1]).get('lesson') ?? undefined} selectedDrillId={new URLSearchParams(props.location.split('?')[1]).get('drill') ?? undefined} onSessionExpired={props.onSessionExpired} /> :
+    props.page === 'pronunciation' ? <PronunciationScreen key={props.location} lessonId={new URLSearchParams(props.location.split('?')[1]).get('lesson') ?? undefined} selectedDrillId={new URLSearchParams(props.location.split('?')[1]).get('drill') ?? undefined}
+      linkedAttemptId={new URLSearchParams(props.location.split('?')[1]).get('attempt') ?? undefined} onSessionExpired={props.onSessionExpired} /> :
     props.page === 'listening' ? <ListeningHistory onSessionExpired={props.onSessionExpired} isAdmin={props.isAdmin} /> :
     props.page === 'listening-attempt' ? <ListeningAttemptScreen key={props.location} id={props.location.split(/[/?]/)[3] ?? ''} onSessionExpired={props.onSessionExpired} /> :
     props.page === 'lesson' ? <LessonDetail key={props.location} id={props.location.split(/[/?]/)[2] ?? ''} onSessionExpired={props.onSessionExpired} progressAvailable={props.learningAvailable} materialsAvailable={props.lessonMaterialsAvailable} listeningAvailable={props.listeningAvailable} pronunciationAvailable={props.pronunciationAvailable} /> :
-    props.page === 'practice' ? <PracticeChat key={props.location.split('?')[0]} id={props.location.split(/[/?]/)[2] ?? ''} onSessionExpired={props.onSessionExpired} /> :
+    props.page === 'practice' ? <PracticeChat key={props.location.split('?')[0]} id={props.location.split(/[/?]/)[2] ?? ''}
+      linkedPronunciationId={new URLSearchParams(props.location.split('?')[1]).get('pronunciation') ?? undefined} onSessionExpired={props.onSessionExpired} /> :
     props.page === 'scenario' ? <ScenarioDetail key={props.location} location={props.location} onSessionExpired={props.onSessionExpired} practiceAvailable={props.learningAvailable} /> :
     <WorkspaceContent key={retry} {...props} onRetry={() => setRetry(r => r + 1)} />
   }</Suspense></div></AppFrame>

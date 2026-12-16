@@ -3,6 +3,7 @@ import { ApiError, getJson, mutateForm, mutateJson } from '../../../shared/api/c
 import { recordingType, toWave } from '../../../shared/lib/audio/recording'
 import { PageHeading } from '../../../shared/ui/PageHeading'
 import { Icon } from '../../../shared/ui/Icon'
+import { SavePracticePhrase } from '../../learning/components/SavePracticePhrase'
 import { SessionFeedback } from '../../feedback/components/SessionFeedback'
 import { VoiceTurn } from './VoiceTurn'
 import { useSpeech } from '../../../shared/hooks/useSpeech'
@@ -358,6 +359,7 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
 
       <CoachPracticeMic key={selectedLine.id} sessionId={sessionId} reference={coach.correctedSentence} speech={speech}
         onSessionExpired={onSessionExpired} acquireMic={acquireMic} micInUseByVoice={micInUseByVoice} />
+      <SavePracticePhrase key={coach.correctedSentence} text={coach.correctedSentence} onSessionExpired={onSessionExpired} />
     </> : !loading && !error ? <button type="button" className="button-primary" disabled={loadingId !== null} onClick={() => onAnalyze(selectedLine.id)}>
       <Icon name="lightbulb" size={20} />{loadingId ? 'Đang phân tích câu khác…' : 'Phân tích câu này'}
     </button> : null}
@@ -440,7 +442,9 @@ function operationError(code: string | null) {
   return 'Chưa nhận được phản hồi phù hợp từ AI.'
 }
 
-export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionExpired: () => void }) {
+export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
+  id: string; linkedPronunciationId?: string; onSessionExpired: () => void
+}) {
   const [data, setData] = useState<Practice | null>(null)
   const [error, setError] = useState('')
   const [pending, setPending] = useState('')
@@ -629,11 +633,22 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
   const hint = data.hint
   const latestAssistantId = assistantMessages.at(-1)?.id
   const hintAcknowledged = hintAck === hint?.operationId
+  const linkedScore = scored.find(line => line.id === linkedPronunciationId)
 
   return <section className="practice-chat" aria-labelledby="practice-title">
     {announcement}
     <a className="back-link" href="#/scenarios"><Icon name="back" />Về tình huống</a>
     <PageHeading id="practice-title" title={data.title} />
+    {linkedPronunciationId && <section className="practice-pronunciation-review" aria-label="Kết quả phát âm từ thông báo">
+      <a className="back-link" href="#/notifications">Về thông báo</a>
+      <h2>Kết quả phát âm</h2>
+      {linkedScore ? <>
+        <p lang="en">{linkedScore.content}</p>
+        <PronunciationScoreSummary result={linkedScore.result} />
+        <PronunciationDetails result={linkedScore.result} content={linkedScore.content} speech={speech} />
+        <SavePracticePhrase key={linkedScore.id} text={linkedScore.content} onSessionExpired={onSessionExpired} />
+      </> : <p role="status">Kết quả phát âm của lượt này không còn khả dụng.</p>}
+    </section>}
     <div className="practice-meta"><span className="level-badge">{data.selectedLevel}</span><span className="status-badge">{data.mode === 'VOICE' ? 'Luyện nghe và nói' : 'Chat văn bản'}</span><span className="practice-turn-count">{data.learnerTurns}/{data.maxLearnerTurns} lượt người học</span></div>
     <div className="practice-layout"><aside className="practice-context" aria-labelledby="practice-context-title"><h2 id="practice-context-title">Vai và mục tiêu</h2>
       <dl className="practice-roles"><div><dt>Vai của bạn</dt><dd>{data.learnerRole}</dd></div><div><dt>Người đối thoại</dt><dd>{data.aiRole}</dd></div></dl>
@@ -672,6 +687,7 @@ export function PracticeChat({ id, onSessionExpired }: { id: string; onSessionEx
           </li>
         : <AssistantMessage key={line.id} id={line.id} sessionId={id} content={line.content} role={data.aiRole}
           index={assistantMessages.indexOf(line) + 1} listenFirst={listenFirst} capturing={micOwner !== null} speech={speech}>
+          {!listenFirst && <SavePracticePhrase text={line.content} onSessionExpired={onSessionExpired} />}
           {active && assistantMessages.at(-1)?.id === line.id ? <MessageExplanation sessionId={id} messageId={line.id}
             disabled={busy || Boolean(pending) || voiceBusy || capturing}
             onSessionExpired={onSessionExpired} /> : null}
