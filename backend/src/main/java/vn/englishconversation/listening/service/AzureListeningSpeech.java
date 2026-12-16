@@ -29,7 +29,7 @@ public class AzureListeningSpeech {
 
   public byte[] synthesize(String ssml) {
     if (!enabled || key.isBlank() || !region.matches("[a-z][a-z0-9]{1,30}"))
-      throw new ApiException(503, "LISTENING_TTS_DISABLED", "Chưa bật Azure Speech cho công khai đề.");
+      throw new ApiException(503, "LISTENING_TTS_DISABLED", "Tính năng tạo bản nghe chưa khả dụng.");
     var request = HttpRequest.newBuilder(URI.create("https://" + region + ".tts.speech.microsoft.com/cognitiveservices/v1"))
         .timeout(Duration.ofSeconds(20))
         .header("Ocp-Apim-Subscription-Key", key)
@@ -40,10 +40,10 @@ public class AzureListeningSpeech {
     try {
       var response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
       if (response.statusCode() == 429)
-        throw new ApiException(503, "LISTENING_TTS_QUOTA", "Azure đang giới hạn lượt tạo audio. Hãy thử lại sau.");
+        throw new ApiException(503, "LISTENING_TTS_QUOTA", "Dịch vụ tạo bản nghe đang bận. Hãy thử lại sau.");
       if (response.statusCode() != 200 || !response.headers().firstValue("Content-Type").orElse("")
           .matches("(?i)audio/mpeg(?:\\s*;.*)?"))
-        throw new ApiException(502, "LISTENING_TTS_FAILED", "Azure không trả được audio hợp lệ.");
+        throw new ApiException(502, "LISTENING_TTS_FAILED", "Không tạo được bản nghe hợp lệ.");
       return response.body();
     } catch (InterruptedException error) {
       Thread.currentThread().interrupt();
@@ -54,6 +54,6 @@ public class AzureListeningSpeech {
   }
 
   private static ApiException unavailable() {
-    return new ApiException(503, "LISTENING_TTS_UNAVAILABLE", "Không nhận được audio từ Azure. Hãy thử lại.");
+    return new ApiException(503, "LISTENING_TTS_UNAVAILABLE", "Không tạo được bản nghe. Hãy thử lại.");
   }
 }

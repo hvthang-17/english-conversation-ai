@@ -22,8 +22,7 @@ public class ProgressService {
   public record Score(String id, String label, String group, String at, Integer score, Integer maximum,
                       java.math.BigDecimal pronunciationScore) {}
   public record ErrorGroup(String ruleCode, String category, long sentences) {}
-  public record Notification(String id, String kind, String title, String body, boolean read, String at,
-      String supportTicketId, String pronunciationAttemptId, String practiceSessionId, String practiceMessageId) {}
+  public record Notification(String id, String kind, String title, String body, boolean read, String at, String supportTicketId) {}
   public record Dashboard(String level, String timeZone, Integer goalMinutes, long todaySeconds,
       long totalSeconds, int streak, long lessons, long tasks, long points, List<String> badges,
       List<Day> recentDays, List<Topic> topics, List<CompletedLesson> recentCompletions, List<Score> listening, List<Score> pronunciation,
@@ -53,18 +52,12 @@ public class ProgressService {
   }
 
   public void listeningSubmitted(long owner, long attempt) {
-    progress.listeningLesson(owner, attempt).ifPresent(row -> {
-      recordAssessment(owner, row.lessonId());
-      result(owner, "listening:" + attempt, "Đề nghe đã được chấm", "Bạn có thể xem điểm và giải thích trong lịch sử luyện nghe.");
-    });
+    progress.listeningLesson(owner, attempt).ifPresent(row -> recordAssessment(owner, row.lessonId()));
   }
 
   public void pronunciationScored(long owner, long attempt) {
     progress.pronunciationLesson(owner, attempt).ifPresent(row -> recordAssessment(owner, row.lessonId()));
-    result(owner, "pronunciation:" + attempt, "Đã có điểm phát âm", "Bạn có thể xem kết quả trong lần luyện tương ứng.");
   }
-
-  private void result(long owner, String key, String title, String body) { progress.notify(owner, "RESULT", key, title, body); }
 
   private void recordAssessment(long owner, long lesson) {
     if (progress.lesson(lesson).isPresent()) award(owner, lesson);
@@ -129,8 +122,7 @@ public class ProgressService {
 
   public List<Notification> notifications(AccountPrincipal owner, int page) {
     return progress.notifications(owner.id(), page).stream().map(row -> new Notification(row.id(),
-        row.kind(),row.title(),row.body(),row.isRead(),row.time(),row.supportTicketId(),
-        row.pronunciationAttemptId(),row.practiceSessionId(),row.practiceMessageId())).toList();
+        row.kind(),row.title(),row.body(),row.isRead(),row.time(),row.supportTicketId())).toList();
   }
 
   @Transactional

@@ -123,7 +123,7 @@ function MaterialList({ kind, expressionKind, sectionLabel, onLockChange, onSess
       <p><strong>{String(confirmation.row[labelField])}</strong></p>
       <p>{confirmation.action === 'delete' ? (isTopic ? 'Xóa vĩnh viễn chủ đề nháp này?' : 'Xóa vĩnh viễn bản nháp chưa có tham chiếu?')
         : confirmation.action === 'archive' ? (isTopic ? 'Ẩn chủ đề cùng các bài học và tình huống trong danh mục. Lịch sử được giữ lại.' : 'Ẩn học liệu khỏi danh mục và giữ lịch sử?')
-          : kind === 'LISTENING' ? 'Công bố sẽ tạo MP3 bằng Azure nếu chưa có audio và ẩn đề đang công khai của cùng bài.'
+          : kind === 'LISTENING' ? 'Công bố sẽ tạo bản nghe nếu cần và ẩn đề cũ của bài.'
             : isTopic ? 'Công bố chủ đề trong danh mục người học?' : 'Công bố học liệu cho người học?'}</p>
       {error && <p role="alert">{error}</p>}
       <div className="actions">

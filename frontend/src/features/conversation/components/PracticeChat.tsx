@@ -44,8 +44,11 @@ type TurnCoach = {
   levelMatchVi: string
   vocabularyTipVi: string
   naturalExpression?: string
+  naturalExpressionIpa?: string
   naturalNuanceVi?: string
   similarExample?: string
+  similarExampleIpa?: string
+  vocabularySuggestions?: { expression: string; meaningVi: string; ipa: string }[]
 }
 
 function normalizeTokens(text: string) {
@@ -247,7 +250,7 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acqu
   }
 
   return <div className="coach-retry-box">
-    <p className="coach-muted">Bản ghi tối đa 30 giây. Dịch vụ chấm có thể xử lý âm thanh qua Microsoft Azure hoặc dịch vụ chấm phát âm local tùy cấu hình.</p>
+    <p className="coach-muted">Bản ghi chỉ được gửi khi bạn bấm chấm.</p>
     <div className="coach-section-title">
       <strong>Đọc lại câu này để kiểm tra</strong>
       <button type="button" className={recording ? 'button-danger coach-mic-btn' : 'button-primary coach-mic-btn'}
@@ -276,7 +279,7 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
   micInUseByVoice: boolean
 }) {
   if (!selectedLine) {
-    return <aside className="practice-coach-panel" aria-label="Góp ý cá nhân hóa">
+    return <aside id="practice-coach" tabIndex={-1} className="practice-coach-panel" aria-label="Góp ý cá nhân hóa">
       <div className="coach-empty">
         <Icon name="lightbulb" size={24} />
         <h3>Góp ý cá nhân hóa ({targetLevel})</h3>
@@ -290,7 +293,7 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
   const error = errorMap[selectedLine.id]
   const pron = selectedLine.pronunciation
 
-  return <aside className="practice-coach-panel" aria-label="Góp ý cá nhân hóa" data-session={sessionId}>
+  return <aside id="practice-coach" tabIndex={-1} className="practice-coach-panel" aria-label="Góp ý cá nhân hóa" data-session={sessionId}>
     <header className="coach-panel-header">
       <div className="coach-said-wrap">
         <h3>Câu bạn vừa nói</h3>
@@ -343,6 +346,11 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
       <div className="coach-section">
         <strong>Gợi ý từ vựng</strong>
         <p>{coach.vocabularyTipVi}</p>
+        {!!coach.vocabularySuggestions?.length && <ul>{coach.vocabularySuggestions.map((item, index) => <li key={index}>
+          <strong lang="en">{item.expression}</strong>{item.ipa && <> · <span>{item.ipa}</span></>}
+          <p>{item.meaningVi}</p>
+          <SavePracticePhrase text={item.expression} meaningVi={item.meaningVi} ipa={item.ipa} onSessionExpired={onSessionExpired} />
+        </li>)}</ul>}
       </div>
 
       {coach.naturalExpression ? <div className="coach-section">
@@ -353,13 +361,18 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
           </button>
         </div>
         <p className="coach-corrected" lang="en">{coach.naturalExpression}</p>
+        {coach.naturalExpressionIpa && <p className="coach-ipa">{coach.naturalExpressionIpa}</p>}
+        <SavePracticePhrase key={coach.naturalExpression} text={coach.naturalExpression}
+          ipa={coach.naturalExpressionIpa} onSessionExpired={onSessionExpired} />
         {coach.naturalNuanceVi ? <p className="coach-muted">{coach.naturalNuanceVi}</p> : null}
         {coach.similarExample ? <p className="coach-muted"><strong>Ví dụ tương tự:</strong> <span lang="en">{coach.similarExample}</span></p> : null}
+        {coach.similarExampleIpa && <p className="coach-ipa">{coach.similarExampleIpa}</p>}
       </div> : null}
 
       <CoachPracticeMic key={selectedLine.id} sessionId={sessionId} reference={coach.correctedSentence} speech={speech}
         onSessionExpired={onSessionExpired} acquireMic={acquireMic} micInUseByVoice={micInUseByVoice} />
-      <SavePracticePhrase key={coach.correctedSentence} text={coach.correctedSentence} onSessionExpired={onSessionExpired} />
+      <SavePracticePhrase key={coach.correctedSentence} text={coach.correctedSentence}
+        ipa={coach.correctedSentenceIpa} onSessionExpired={onSessionExpired} />
     </> : !loading && !error ? <button type="button" className="button-primary" disabled={loadingId !== null} onClick={() => onAnalyze(selectedLine.id)}>
       <Icon name="lightbulb" size={20} />{loadingId ? 'Đang phân tích câu khác…' : 'Phân tích câu này'}
     </button> : null}
@@ -437,7 +450,7 @@ function practice(value: unknown): Practice {
 }
 
 function operationError(code: string | null) {
-  if (code === 'PROVIDER_RATE_LIMIT') return 'Gemini đang giới hạn lượt gọi. Hãy chờ rồi thử lại.'
+  if (code === 'PROVIDER_RATE_LIMIT') return 'Dịch vụ đang bận. Hãy thử lại sau.'
   if (code === 'PROVIDER_AUTH') return 'Dịch vụ hội thoại chưa xác thực được. Hãy báo quản trị viên.'
   return 'Chưa nhận được phản hồi phù hợp từ AI.'
 }
@@ -461,6 +474,14 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
   const [coachMap, setCoachMap] = useState<Record<string, TurnCoach>>({})
   const [coachLoadingId, setCoachLoadingId] = useState<string | null>(null)
   const [coachErrorMap, setCoachErrorMap] = useState<Record<string, string>>({})
+  const coachQueue = useRef(Promise.resolve())
+  const queuedCoachIds = useRef(new Set<string>())
+  const coachLifecycle = useRef<AbortController | null>(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    coachLifecycle.current = controller
+    return () => controller.abort()
+  }, [])
   const [following, setFollowing] = useState(true)
   const keyboardField = useRef<HTMLTextAreaElement>(null)
   const sending = useRef(false)
@@ -592,22 +613,29 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
   const listenFirst = data?.status === 'ACTIVE' && data.mode === 'VOICE'
   const latestAssistant = assistantMessages.at(-1)
 
-  async function analyzeTurn(messageId: string) {
-    if (coachLoadingId !== null || coachMap[messageId]) return
-    setCoachLoadingId(messageId)
-    setCoachErrorMap(prev => ({ ...prev, [messageId]: '' }))
-    try {
-      const result = await mutateJson(`practice-sessions/${id}/messages/${messageId}/coach`, {}) as TurnCoach
-      setCoachMap(prev => ({ ...prev, [messageId]: result }))
-    } catch (failure) {
-      if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
-      else setCoachErrorMap(prev => ({
-        ...prev,
-        [messageId]: failure instanceof Error ? failure.message : 'Chưa phân tích được câu này.',
-      }))
-    } finally {
-      setCoachLoadingId(curr => curr === messageId ? null : curr)
-    }
+  function analyzeTurn(messageId: string) {
+    const signal = coachLifecycle.current?.signal
+    if (!signal || signal.aborted || coachMap[messageId] || queuedCoachIds.current.has(messageId)) return
+    queuedCoachIds.current.add(messageId)
+    coachQueue.current = coachQueue.current.then(async () => {
+      try {
+        if (signal.aborted) return
+        setCoachLoadingId(messageId)
+        setCoachErrorMap(prev => ({ ...prev, [messageId]: '' }))
+        const result = await mutateJson(`practice-sessions/${id}/messages/${messageId}/coach`, {}, 'POST', signal) as TurnCoach
+        if (!signal.aborted) setCoachMap(prev => ({ ...prev, [messageId]: result }))
+      } catch (failure) {
+        if (signal.aborted) return
+        if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
+        else setCoachErrorMap(prev => ({
+          ...prev,
+          [messageId]: failure instanceof Error ? failure.message : 'Chưa phân tích được câu này.',
+        }))
+      } finally {
+        queuedCoachIds.current.delete(messageId)
+        if (!signal.aborted) setCoachLoadingId(null)
+      }
+    })
   }
 
   useEffect(() => {
@@ -667,7 +695,10 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
         ? <li key={line.id} className={`practice-learner${activeCoachLine?.id === line.id ? ' is-selected' : ''}`}>
             <div className="practice-message-heading">
               <strong className="practice-speaker">Bạn</strong>
-              <button type="button" className="learner-inspect-btn" onClick={() => setSelectedTurnId(line.id)}
+              <button type="button" className="learner-inspect-btn" onClick={() => {
+                setSelectedTurnId(line.id)
+                document.getElementById('practice-coach')?.focus()
+              }}
                 aria-pressed={activeCoachLine?.id === line.id}>{activeCoachLine?.id === line.id ? 'Đang xem góp ý' : 'Xem góp ý'}</button>
             </div>
             <p lang="en">{line.content}</p>
@@ -702,7 +733,7 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
     {error ? <p role="alert" className="form-error">{error}</p> : null}
     {pending || busy ? <p className="practice-processing" role="status"><Icon name="conversation" size={20} />{pending || 'Đang chuẩn bị phản hồi…'}</p> : null}
     {active && needsAction && operation && operation.task !== 'HINT' && !busy ? <div className="notice">
-      <p>{operation.status === 'UNKNOWN' ? 'Chưa biết Gemini đã xử lý yêu cầu trước hay chưa. Gọi lại có thể dùng thêm hạn mức AI.' : operationError(operation.errorCode)}</p>
+      <p>{operation.status === 'UNKNOWN' ? 'Chưa có phản hồi. Bạn có thể thử lại.' : operationError(operation.errorCode)}</p>
       {operation.retryable && operation.status === 'UNKNOWN' ? <label><input type="checkbox" checked={ack} onChange={event => setAck(event.target.checked)} /> Tôi đồng ý gọi lại</label> : null}
       {operation.retryable ? <button disabled={Boolean(pending) || operation.status === 'UNKNOWN' && !ack}
         onClick={() => { void action(`operations/${operation.id}/retry`, 'Đang thử lại…', { acknowledgeUnknown: ack }).then(() => setAck(false)) }}>Thử lại phản hồi</button> : null}
@@ -725,7 +756,16 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
         onSessionExpired={onSessionExpired} onBusy={onVoiceBusy} onRecording={speech.stop}
         acquireMic={() => acquireMicrophone('voice')} micInUseByCoach={micOwner === 'coach'}
         onCapture={setCapturing} onUseKeyboard={() => setKeyboardOpen(true)}
-        onConfirmed={next => { setData(practice(next)); setKeyboardOpen(false) }} /> : null}
+        onConfirmed={value => {
+          const next = practice(value)
+          setData(next)
+          setKeyboardOpen(false)
+          const line = next.messages.filter(message => message.sender === 'LEARNER').at(-1)
+          if (line && line.id !== latestLearner?.id) {
+            setSelectedTurnId(line.id)
+            analyzeTurn(line.id)
+          }
+        }} /> : null}
       {listenFirst && !keyboardOpen ? <button type="button" className="practice-keyboard" disabled={capturing || voiceBusy}
         onClick={() => setKeyboardOpen(true)}>Nhập câu trả lời bằng bàn phím</button> : null}
       {!listenFirst || keyboardOpen ? <form className="practice-composer" onSubmit={event => void send(event)}>

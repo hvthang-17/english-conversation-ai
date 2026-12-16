@@ -128,15 +128,7 @@ function ScoreHistory({ title, scores, zone }: { title: string; scores: Score[];
   </section>
 }
 
-type Notification = { id: string; kind: string; title: string; body: string; read: boolean; at: string
-  supportTicketId?: string | null; pronunciationAttemptId?: string | null
-  practiceSessionId?: string | null; practiceMessageId?: string | null }
-
-function pronunciationResultLink(item: Notification) {
-  if (item.pronunciationAttemptId) return `#/pronunciation?attempt=${item.pronunciationAttemptId}`
-  if (item.practiceSessionId && item.practiceMessageId)
-    return `#/practice/${item.practiceSessionId}?pronunciation=${item.practiceMessageId}`
-}
+type Notification = { id: string; kind: string; title: string; body: string; read: boolean; at: string; supportTicketId?: string | null }
 export function ProgressInbox({ onSessionExpired }: SessionGuard) {
   const [page, setPage] = useState(0)
   const [pending, setPending] = useState('')
@@ -155,19 +147,16 @@ export function ProgressInbox({ onSessionExpired }: SessionGuard) {
     {error && <p role="alert">{error}</p>}
     {result.error ? <p role="alert">{result.error} <button onClick={result.reload}>Tải lại</button></p>
       : !result.data ? <p className="notifications-empty" role="status">Đang tải thông báo…</p> : !result.data.length ? <div className="notifications-empty"><Icon name="conversation" size={32} /><h2>Chưa có thông báo ở trang này</h2><p>Lời nhắc và cập nhật mới sẽ xuất hiện tại đây.</p><a className="back-link" href="#/today">Về việc học hôm nay</a></div>
-      : <ul className="notification-list" aria-label="Danh sách thông báo">{result.data.map(item => {
-        const resultLink = pronunciationResultLink(item)
-        return <li key={item.id} className={item.read ? 'notification-read' : 'notification-unread'}>
+      : <ul className="notification-list" aria-label="Danh sách thông báo">{result.data.map(item => <li key={item.id} className={item.read ? 'notification-read' : 'notification-unread'}>
         <article aria-labelledby={'notification-' + item.id}><div className="notification-heading"><span className="notification-kind-icon"><Icon name={item.kind === 'REMINDER' ? 'history' : 'conversation'} size={24} /></span><div><p className="notification-kind">{item.kind === 'REMINDER' ? 'Nhắc luyện tập' : 'Cập nhật'}</p><h2 id={'notification-' + item.id}>{item.title}</h2></div><span className={`status-badge ${item.read ? 'notification-read-badge' : ''}`}>{item.read ? 'Đã đọc' : 'Chưa đọc'}</span></div>
         <p className="notification-body">{item.body}</p>
         <time className="notification-time" dateTime={item.at}>{format.format(new Date(item.at))}</time>
-        {(item.kind === 'REMINDER' || item.supportTicketId || resultLink || !item.read) && <footer className="notification-footer"><div className="notification-actions">
-        {resultLink && <a className="button-link" href={resultLink}>Xem kết quả phát âm</a>}
+        {(item.kind === 'REMINDER' || item.supportTicketId || !item.read) && <footer className="notification-footer"><div className="notification-actions">
         {item.kind === 'REMINDER' && <a className="button-link notification-icon-action" href="#/today" title="Mở Hôm nay" aria-label="Mở Hôm nay"><Icon name="target" size={20} /></a>}
         {item.kind === 'SUPPORT' && item.supportTicketId && <a href={`#/support?ticket=${item.supportTicketId}`}>Mở phiếu hỗ trợ</a>}
         {!item.read && <button className="notification-icon-action" type="button" title="Đánh dấu đã đọc" aria-label={pending === item.id ? 'Đang cập nhật…' : 'Đánh dấu đã đọc'} disabled={!!pending} onClick={() => void read(item.id)}><Icon name="check" size={20} /></button>}</div></footer>}
         </article>
-      </li>})}</ul>}
+      </li>)}</ul>}
     {(page > 0 || result.data?.length === 20) && <nav className="notifications-pagination" aria-label="Trang thông báo">
       <button disabled={page === 0 || !!pending} onClick={() => setPage(page - 1)}>Trang trước</button>
       <span>Trang {page + 1}</span>

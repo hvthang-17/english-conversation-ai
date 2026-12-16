@@ -39,7 +39,7 @@ export function BackendStatus() {
         {connection.status === 'error' ? <><p className="error">Chưa kết nối được backend.</p><p>{connection.message}</p></> : null}
       </div>
       <button type="button" onClick={retry} disabled={connection.status === 'loading'}>Kiểm tra lại</button>
-      <p className="hint">Trạng thái này chỉ kiểm tra HTTP, chưa kiểm tra MySQL hoặc Gemini.</p>
+      <p className="hint">Trạng thái này chỉ kiểm tra HTTP, chưa kiểm tra các dịch vụ phụ thuộc.</p>
     </div>
   )
 }

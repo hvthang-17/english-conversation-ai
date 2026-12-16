@@ -38,6 +38,13 @@ class ReviewIntegrationMysqlTest extends FullSystemMysqlFixture {
     assertEquals("Could you say that again?",card.get("expression").asString());
     assertEquals("PHRASE",card.get("itemType").asString());
     assertEquals(card,json.readTree(post(browser,json,base,path,phrase,true).body()));
+    var enriched = post(browser,json,base,path,java.util.Map.of("expression", "Could you say that again?",
+        "meaningVi", "Bạn có thể nói lại không?", "ipa", "/kʊd ju seɪ ðæt əˈɡɛn/"),true);
+    assertEquals(200,enriched.statusCode(),enriched.body());
+    var updated = json.readTree(enriched.body());
+    assertEquals(card.get("id"),updated.get("id"));
+    assertEquals("Bạn có thể nói lại không?",updated.get("meaningVi").asString());
+    assertEquals("/kʊd ju seɪ ðæt əˈɡɛn/",updated.get("ipa").asString());
     assertEquals(404, request(outsider,json,base,"learning/notebook/" + card.get("id").asString(),"GET",null,false).statusCode());
   }
 

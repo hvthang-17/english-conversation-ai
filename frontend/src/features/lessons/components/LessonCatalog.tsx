@@ -55,14 +55,16 @@ function BookmarkControls({ item, onSessionExpired, onChanged }: SessionProps & 
   </div>
 }
 
-export function LessonCatalog({ location, topics, saved, onSessionExpired }: SessionProps & {
+export function LessonCatalog({ location, topics, preferredTopicIds, saved, onSessionExpired }: SessionProps & {
   location: string
   topics: Topic[]
+  preferredTopicIds: string[]
   saved: boolean
 }) {
   const query = useMemo(() => new URLSearchParams(location.split('?')[1] ?? ''), [location])
   const kind: BookmarkKind | null = saved ? query.get('kind') === 'SAVE_FOR_LATER' ? 'SAVE_FOR_LATER' : 'FAVORITE' : null
   const hasFilters = ['q', 'level', 'topicId'].some(name => Boolean(query.get(name)))
+  const preferredTopics = topics.filter(topic => preferredTopicIds.includes(topic.id))
   const [result, setResult] = useState<LessonPage | null>(null)
   const [error, setError] = useState('')
   const [revision, setRevision] = useState(0)
@@ -108,6 +110,9 @@ export function LessonCatalog({ location, topics, saved, onSessionExpired }: Ses
 
   return <section className="lesson-library" aria-labelledby="lesson-library-title">
     <PageHeading id="lesson-library-title" title={saved ? 'Bài đã lưu' : 'Khám phá bài học'} description={saved ? 'Những bài bạn muốn quay lại. Yêu thích và Học sau được lưu riêng.' : 'Chọn một chủ đề gần với cuộc sống, học cách diễn đạt rồi thử một cuộc trò chuyện.'} />
+    {!saved && !hasFilters && preferredTopics.length > 0 && <p className="hint">
+      Ưu tiên chủ đề bạn quan tâm: {preferredTopics.map(topic => topic.name).join(', ')}.
+    </p>}
     {saved ? <nav className="lesson-saved-tabs" aria-label="Loại dấu đã lưu">
       {marks.map(mark => <a key={mark.kind} className="button-link" href={`#/saved-lessons?kind=${mark.kind}`}
         aria-current={kind === mark.kind ? 'page' : undefined}><Icon name={mark.kind === 'FAVORITE' ? 'heart' : 'bookmark'} size={20} />{mark.label}</a>)}

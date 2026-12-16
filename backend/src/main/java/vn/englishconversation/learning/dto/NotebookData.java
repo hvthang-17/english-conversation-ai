@@ -22,7 +22,8 @@ public final class NotebookData {
                      String partOfSpeech) {}
 
   public record Page<T>(List<T> items, int page, int size, long total) {}
-  public record PhraseInput(@NotBlank @Size(max = 200) String expression) {}
+  public record PhraseInput(@NotBlank @Size(max = 200) String expression,
+      @Size(max = 300) String meaningVi, @Size(max = 240) String ipa) {}
 
   public record Attempt(String id, Mode mode, Status result, Boolean correct, String reviewedAt,
                         Rating rating, String algorithmVersion, Long scheduleVersion,

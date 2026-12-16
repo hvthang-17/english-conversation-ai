@@ -69,7 +69,8 @@ function WorkspaceContent({ page, location, learningAvailable, onSessionExpired,
     onAvatarSaved={avatarUrl => setData(previous => previous?.profile
       ? { ...previous, profile: { ...previous.profile, avatarUrl } } : previous)}
     onSessionExpired={onSessionExpired} />
-  if (page === 'lessons' || page === 'saved-lessons') return <LessonCatalog key={location} location={location} topics={data.topics} saved={page === 'saved-lessons'} onSessionExpired={onSessionExpired} />
+  if (page === 'lessons' || page === 'saved-lessons') return <LessonCatalog key={location} location={location} topics={data.topics}
+    preferredTopicIds={data.profile?.topicIds ?? []} saved={page === 'saved-lessons'} onSessionExpired={onSessionExpired} />
   return <ScenarioList location={location} defaultLevel={data.profile?.selectedLevel ?? 'A2'}
     preferredTopicIds={data.profile?.topicIds ?? []} topics={data.topics} onSessionExpired={onSessionExpired} />
 }

@@ -54,7 +54,11 @@ public class LessonCatalogRepository {
     if (topicId != null) filter += " AND l.topic_id=:topicId";
     if (objective != null) filter += " AND l.objective_code=:objective";
     if (scenarioId != null) filter += " AND s.id=:scenarioId";
-    return readPage(BASE + filter, "t.sort_order,t.id,l.id", params, page, size);
+    return readPage(BASE + filter, """
+        EXISTS (SELECT 1 FROM user_topic_interests i WHERE i.user_id=:owner AND i.topic_id=l.topic_id) DESC,
+        EXISTS (SELECT 1 FROM learner_profiles p WHERE p.user_id=:owner AND p.selected_level=l.level) DESC,
+        t.sort_order,t.id,l.id
+        """, params, page, size);
   }
 
   public Optional<LessonResponse> detail(long owner, long id) {

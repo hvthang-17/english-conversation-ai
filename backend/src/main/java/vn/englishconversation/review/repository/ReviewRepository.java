@@ -117,6 +117,16 @@ public class ReviewRepository {
         + " ORDER BY id LIMIT 1", owner, expression).map(ReviewRepository::card);
   }
 
+  public Card fillPhraseDetails(long owner, Card saved, String meaning, String ipa) {
+    if ((!saved.meaningVi().isEmpty() || meaning.isEmpty()) && (saved.ipa() != null || ipa == null)) return saved;
+    long id = Long.parseLong(saved.id());
+    db.update("""
+        UPDATE review_items SET meaning_vi=COALESCE(NULLIF(meaning_vi,''),?),
+          ipa=COALESCE(ipa,?),updated_at=UTC_TIMESTAMP(6) WHERE user_id=? AND id=?
+        """, meaning, ipa, owner, id);
+    return card(owner, id).map(ReviewRepository::card).orElseThrow();
+  }
+
   public Card save(long owner, Snapshot source) {
     long id;
     if (!features.full()) {

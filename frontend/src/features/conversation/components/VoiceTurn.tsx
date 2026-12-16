@@ -29,12 +29,11 @@ function recordingError(failure: unknown) {
 }
 
 function draftError(draft: Draft) {
-  if (draft.errorCode === 'PROVIDER_UNAVAILABLE') return draft.retryable
-    ? 'Gemini đang tạm gián đoạn. Bạn có thể nhập văn bản hoặc thử chép lời sau. Thử lại có thể dùng thêm hạn mức.'
-    : 'Gemini đang tạm gián đoạn. Bạn có thể nhập văn bản để tiếp tục.'
-  if (draft.unknown) return 'Chưa rõ AI đã xử lý bản ghi hay chưa. Bấm thử lại có thể dùng thêm hạn mức.'
-  if (draft.errorCode === 'NO_SPEECH') return 'AI chưa nghe rõ lời nói. Hãy ghi lại hoặc nhập văn bản.'
-  if (draft.errorCode === 'PROVIDER_RATE_LIMIT') return 'AI đang giới hạn lượt gọi. Hãy đợi trước khi thử lại.'
+  if (draft.errorCode === 'PROVIDER_UNAVAILABLE')
+    return 'Chưa thể chép lời lúc này. Bạn có thể thử lại hoặc nhập văn bản.'
+  if (draft.unknown) return 'Chưa có bản chép lời. Bạn có thể thử lại hoặc nhập văn bản.'
+  if (draft.errorCode === 'NO_SPEECH') return 'Chưa nghe rõ. Hãy nói lại hoặc nhập văn bản.'
+  if (draft.errorCode === 'PROVIDER_RATE_LIMIT') return 'Chép lời đang bận. Hãy thử lại sau.'
   return 'Chưa chép được lời từ bản ghi. Bạn có thể nhập văn bản.'
 }
 
@@ -190,8 +189,11 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
         const blob = new Blob(chunks, { type: recorder.mimeType || codec })
         setMode('idle')
         onCapture(false)
-        if (blob.size) setRecording({ blob, url: URL.createObjectURL(blob), key: crypto.randomUUID() })
-        else setError('Bản ghi trống. Hãy thử lại hoặc nhập văn bản.')
+        if (blob.size) {
+          const nextRecording = { blob, url: URL.createObjectURL(blob), key: crypto.randomUUID() }
+          setRecording(nextRecording)
+          void uploadCapture(nextRecording)
+        } else setError('Bản ghi trống. Hãy thử lại hoặc nhập văn bản.')
       }
       recorder.onerror = () => {
         if (generation.current !== version) return
@@ -264,9 +266,8 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
     }
   }
 
-  function upload(retry = false) {
-    if (!recording) return
-    return act('Đang gửi bản ghi và chép lời…', async signal => {
+  function uploadCapture(recording: Recording, retry = false) {
+    return act('Đang chép lời…', async signal => {
       playback.current?.pause()
       const wav = encoded.current ?? await toWave(recording.blob, maxRecordingSeconds)
       if (signal.aborted) return
@@ -287,7 +288,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
 
   function confirm() {
     if (!draft || !transcript.trim()) return
-    return act('Đang gửi bản chép lời và chờ AI…', async signal => {
+    return act('Đang xử lý câu trả lời…', async signal => {
       const next = await mutateJson(`${path}/${draft.id}/confirm`, {
         content: transcript.trim(),
         assessPronunciation: pronunciationAvailable && draft.durationMillis <= maxRecordingSeconds * 1000,
@@ -314,36 +315,37 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
       <button type="button" onClick={() => setRestoreAttempt(n => n + 1)}>Thử tải lại bản chép lời</button>
     </div> : null}
     {!codec ? <><p>Trình duyệt hoặc kết nối hiện tại chưa hỗ trợ ghi âm. Bạn vẫn có thể nhập văn bản.</p><button type="button" onClick={onUseKeyboard}>Dùng văn bản</button></> : null}
-    {codec && !draft && <p id={recordingNotice} className="voice-limit">Bạn có thể nghe lại hoặc bỏ bản ghi trên thiết bị. Khi bấm gửi, bản ghi được chuyển tới Gemini để chép lời.
-      {pronunciationAvailable ? ' Sau khi xác nhận, bản ghi gốc có thể được xử lý để chấm phát âm qua Microsoft Azure.' : null}</p>}
+    {codec && !draft && !recording && <p id={recordingNotice} className="voice-limit">Khi dừng ghi, bản ghi sẽ được gửi để chép lời.</p>}
     {codec && !restoring && !restoreError && !recording && !draft ? <div className="actions voice-controls">
-      {mode === 'idle' ? <button className="button-primary" type="button" disabled={disabled || micInUseByCoach} aria-describedby={recordingNotice} onClick={() => void start()}><Icon name="microphone" />Ghi câu trả lời</button> : null}
+      <button className="button-primary" type="button" aria-describedby={recordingNotice}
+        disabled={mode === 'idle' ? disabled || micInUseByCoach : mode !== 'recording'}
+        onClick={mode === 'recording' ? stop : () => void start()}>
+        <Icon name={mode === 'recording' ? 'close' : 'microphone'} size={20} />
+        {mode === 'recording' ? 'Dừng nói' : 'Bắt đầu nói'}
+      </button>
       {mode === 'idle' && micInUseByCoach ? <p role="status">Phần đọc lại đang dùng micro.</p> : null}
-      {mode === 'recording' ? <button className="button-danger" type="button" onClick={stop}><Icon name="close" size={20} />Dừng ghi âm</button> : null}
       {mode !== 'idle' ? <button type="button" onClick={() => { clear(); setError('') }}>Hủy ghi âm</button> : null}
       {mode === 'recording' ? <span className="voice-timer" role="timer" aria-live="off" aria-label={`Đã ghi ${seconds} giây`}>{seconds} / {maxRecordingSeconds} giây</span> : null}
       {mode === 'permission' ? <span role="status">Đang chờ quyền micro…</span> : null}
-      {mode === 'idle' ? <span className="voice-limit">Tối đa {maxRecordingSeconds} giây mỗi bản ghi.</span> : null}
     </div> : null}
-    {recording && !draft ? <>
+    {recording && !draft && !status ? <>
       <audio ref={playback} controls src={recording.url} aria-label="Nghe lại bản ghi" />
       <div className="actions">
-        <button className="button-primary" type="button" disabled={disabled || Boolean(status)} aria-describedby={recordingNotice} onClick={() => void upload()}><Icon name="send" size={20} />Gửi bản ghi để chép lời</button>
+        <button className="button-primary" type="button" disabled={disabled || Boolean(status)} onClick={() => void uploadCapture(recording)}>Thử chép lời lại</button>
         <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Bỏ bản ghi</button>
       </div>
     </> : null}
     {draft?.status === 'TRANSCRIBING' || draft?.status === 'READY' ? <div className="form-field voice-confirmation">
-      {draft.status === 'READY' && pronunciationAvailable ? <p className="voice-limit">Khi xác nhận, bản ghi còn hạn có thể được chấm phát âm qua Microsoft Azure.</p> : null}
       {draft.status === 'TRANSCRIBING' && error ? <button type="button" onClick={() => { setError(''); setPoll(n => n + 1) }}>Tải lại trạng thái bản ghi</button> : null}
       <label htmlFor="voice-transcript">
-        {draft.status === 'TRANSCRIBING' ? 'Đang chuyển giọng nói thành chữ…' : 'Nội dung vừa nói (sửa nhanh hoặc xóa để nói lại)'}
+        {draft.status === 'TRANSCRIBING' ? 'Đang chuyển giọng nói thành chữ…' : 'Câu bạn vừa nói'}
       </label>
       <textarea id="voice-transcript" lang="en" rows={2} maxLength={1000}
         value={draft.status === 'TRANSCRIBING' ? 'Đang nhận diện giọng nói của bạn…' : transcript}
         disabled={draft.status === 'TRANSCRIBING' || Boolean(status)}
         onChange={event => setTranscript(event.target.value)} />
       {draft.status === 'READY' ? <div className="actions">
-        <button className="button-primary" type="button" disabled={disabled || Boolean(status) || !transcript.trim()} onClick={() => void confirm()}><Icon name="check" size={20} />Gửi vào hội thoại</button>
+        <button className="button-primary" type="button" disabled={disabled || Boolean(status) || !transcript.trim()} onClick={() => void confirm()}><Icon name="check" size={20} />Xác nhận câu trả lời</button>
         <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Xóa &amp; nói lại</button>
       </div> : null}
     </div> : null}
@@ -352,7 +354,7 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
         draft.status === 'CONFIRMED' ? 'Bản chép lời đã được gửi.' : 'Bản chép lời đã hết hạn.'}</p>
       <div className="actions">
         {draft.retryable && recording ? <button type="button" disabled={disabled || Boolean(status)}
-          onClick={() => void upload(true)}>{draft.unknown ? 'Đồng ý gọi lại để chép lời' : 'Thử chép lời lại'}</button> : null}
+          onClick={() => void uploadCapture(recording, true)}>Thử chép lời lại</button> : null}
         <button type="button" disabled={Boolean(status)} onClick={() => void discard()}>Đóng bản ghi</button>
       </div>
     </div> : null}

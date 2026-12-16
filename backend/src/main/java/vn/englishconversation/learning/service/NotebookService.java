@@ -19,8 +19,10 @@ public class NotebookService {
   }
   public Card detail(AccountPrincipal owner, long id) { return ReviewViews.notebook(reviews.detail(owner, id)); }
   public Card save(AccountPrincipal owner, long sourceId) { return ReviewViews.notebook(reviews.save(owner, sourceId)); }
-  public Card savePhrase(AccountPrincipal owner, String expression) {
-    return ReviewViews.notebook(reviews.savePhrase(owner, expression.strip()));
+  public Card savePhrase(AccountPrincipal owner, PhraseInput input) {
+    String meaning = input.meaningVi() == null ? "" : input.meaningVi().strip();
+    String ipa = input.ipa() == null || input.ipa().isBlank() ? null : input.ipa().strip();
+    return ReviewViews.notebook(reviews.savePhrase(owner, input.expression().strip(), meaning, ipa));
   }
   public void delete(AccountPrincipal owner, long id) { reviews.delete(owner, id); }
   public void clear(AccountPrincipal owner) { reviews.clear(owner); }

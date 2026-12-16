@@ -627,7 +627,7 @@ Return plain English text only.
     return coordinator.createRequest(owner.id(), id, task, id + ":" + key, fingerprint, switch (task) {
           case "FEEDBACK" -> FeedbackAnalysis.VERSION;
           case "EXPLAIN" -> ExplanationAnalysis.VERSION;
-          case "COACH" -> "turn-coach-v2";
+          case "COACH" -> "turn-coach-v3";
           case "TRANSCRIPTION" -> "voice-transcription-v1";
           default -> "practice-text-v2";
         });

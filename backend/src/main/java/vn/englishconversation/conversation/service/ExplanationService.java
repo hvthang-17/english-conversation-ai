@@ -56,7 +56,7 @@ public class ExplanationService {
         if (!view.retryable())
           throw sessions.error(409, "RETRY_UNAVAILABLE", "Không thể thử lại phần giải thích.");
         if ("UNKNOWN".equals(view.status()) && !input.acknowledgeUnknown())
-          throw sessions.error(409, "UNKNOWN_ACK_REQUIRED", "Hãy xác nhận muốn gọi lại Gemini.");
+          throw sessions.error(409, "UNKNOWN_ACK_REQUIRED", "Hãy xác nhận muốn thử lại.");
         if (aiWork.retryDelayCount(operation) > 0) throw sessions.error(429, "RETRY_TOO_EARLY", "Hãy đợi trước khi thử lại.");
         sessions.requireProvider();
         return coordinator.claimExplanation(owner.id(), id, operation, (int) sessions.request(id, operation).attemptCount(),

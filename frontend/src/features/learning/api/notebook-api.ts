@@ -30,8 +30,8 @@ export function saveLanguageItem(id: string) {
   return mutateJson(`${notebookPath}/from-language-item/${id}`) as Promise<NotebookCard>
 }
 
-export function savePracticePhrase(expression: string) {
-  return mutateJson(`${notebookPath}/phrases`, { expression }) as Promise<NotebookCard>
+export function savePracticePhrase(expression: string, meaningVi?: string, ipa?: string) {
+  return mutateJson(`${notebookPath}/phrases`, { expression, meaningVi, ipa }) as Promise<NotebookCard>
 }
 
 export function submitReview(cardId: string, input: ReviewInput) {

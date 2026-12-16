@@ -346,7 +346,7 @@ function PublishExercises({ onSessionExpired, onPublished }: SessionGuard & { on
     {data?.map(version => version.status === 'DRAFT' ? <div key={version.id} className="listening-card">
       <h3>{version.title} · {version.level}</h3>
       {selected?.id === version.id ? <>
-        <p>Azure Speech có thể nhận một yêu cầu tạo audio. Khi công khai, phiên bản trước đó của bài sẽ được ẩn.</p>
+        <p>Khi công khai, phiên bản trước đó sẽ được ẩn.</p>
         <div className="actions">
           <button type="button" className="button-primary" disabled={pending} onClick={() => void publish(version)}>
             {pending ? 'Đang chuẩn bị…' : 'Xác nhận công khai'}

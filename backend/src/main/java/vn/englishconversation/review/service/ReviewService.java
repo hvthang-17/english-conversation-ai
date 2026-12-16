@@ -111,10 +111,12 @@ public class ReviewService {
   }
 
   @Transactional
-  public Card savePhrase(AccountPrincipal owner, String expression) {
+  public Card savePhrase(AccountPrincipal owner, String expression, String meaning, String ipa) {
     lockOwner(owner);
-    return repository.savedPhrase(owner.id(), expression).orElseGet(() -> repository.save(owner.id(),
-        new ReviewRepository.Snapshot(null, null, "PHRASE", expression, "", null, null, null)));
+    var saved = repository.savedPhrase(owner.id(), expression);
+    if (saved.isPresent()) return repository.fillPhraseDetails(owner.id(), saved.get(), meaning, ipa);
+    return repository.save(owner.id(),
+        new ReviewRepository.Snapshot(null, null, "PHRASE", expression, meaning, null, ipa, null));
   }
 
   @Transactional

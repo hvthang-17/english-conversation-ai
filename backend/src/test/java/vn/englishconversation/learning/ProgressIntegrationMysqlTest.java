@@ -29,6 +29,10 @@ class ProgressIntegrationMysqlTest extends FullSystemMysqlFixture {
     long owner = Long.parseLong(account.id());
     assertEquals(200, post(browser,json,base,"auth/login",java.util.Map.of("email",account.email(),"password",password),true).statusCode());
     assertEquals(200, post(outsider,json,base,"auth/login",java.util.Map.of("email",different.email(),"password",password),true).statusCode());
+    long interest = jdbc.queryForObject("SELECT topic_id FROM lessons WHERE id=104",Long.class);
+    jdbc.update("INSERT INTO user_topic_interests(user_id,topic_id,created_at) VALUES(?,?,UTC_TIMESTAMP(6))",owner,interest);
+    var personalized = json.readTree(request(browser,json,base,"lessons?size=1","GET",null,false).body());
+    assertEquals(Long.toString(interest),personalized.path("items").get(0).path("topicId").asString());
     assertEquals(422, post(browser,json,base,path+"/lessons/101",null,true).statusCode());
     var drillIds = jdbc.queryForList("SELECT id FROM pronunciation_drills WHERE lesson_id=101 AND status='ACTIVE'", Long.class);
     String exerciseStatus = jdbc.queryForObject("SELECT status FROM listening_exercises WHERE id=201",String.class);
@@ -108,16 +112,21 @@ class ProgressIntegrationMysqlTest extends FullSystemMysqlFixture {
       assertEquals(50,awards.get("points").asInt());
       assertEquals(3,awards.get("streak").asInt());
       assertEquals(3,awards.get("badges").size());
+      assertEquals(0,jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id=? AND kind='RESULT'",Integer.class,owner));
+      jdbc.update("""
+          INSERT INTO notifications(user_id,kind,dedupe_key,title,body,created_at)
+          VALUES (?,'RESULT','pronunciation:legacy','Điểm cũ','Fixture',UTC_TIMESTAMP(6)),
+                 (?,'REMINDER','fixture-reminder','Đến giờ luyện tập','Fixture',UTC_TIMESTAMP(6))
+          """,owner,owner);
       var notifications = json.readTree(request(browser,json,base,path+"/notifications","GET",null,false).body());
-      var pronunciationNotice = notifications.values().stream()
-          .filter(item -> "Đã có điểm phát âm".equals(item.get("title").asString())).findFirst().orElseThrow();
-      assertEquals(Long.toString(pronounced.id()), pronunciationNotice.get("pronunciationAttemptId").asString());
-      assertTrue(pronunciationNotice.get("practiceMessageId").isNull());
+      assertEquals(1,notifications.size());
+      assertEquals("REMINDER",notifications.get(0).get("kind").asString());
       assertEquals(404, request(outsider,json,base,"pronunciation/attempts/"+pronounced.id(),"GET",null,false).statusCode());
       String notification = path+"/notifications/"+notifications.get(0).get("id").asString()+"/read";
       assertEquals(404,request(outsider,json,base,notification,"PUT",null,true).statusCode());
       assertEquals(204,request(browser,json,base,notification,"PUT",null,true).statusCode());
       assertTrue(json.readTree(request(browser,json,base,path+"/notifications","GET",null,false).body()).get(0).get("read").asBoolean());
+      jdbc.update("DELETE FROM notifications WHERE user_id=? AND dedupe_key='fixture-reminder'",owner);
 
       java.time.Instant now = java.time.Instant.now();
       var local = now.atZone(java.time.ZoneOffset.UTC);

@@ -21,7 +21,7 @@ class VoicePracticeMysqlTest extends FullSystemMysqlFixture {
 
   @Test
   @EnabledIfEnvironmentVariable(named = "G6_AZURE_FIXTURE", matches = "true")
-  void scoredVoiceNotificationIdentifiesTheLearnerMessage() throws Exception {
+  void scoredVoiceIsAvailableInTheConversationWithoutAnInboxNotification() throws Exception {
     org.mockito.Mockito.when(pronunciationProvider.available()).thenReturn(true);
     var score = java.math.BigDecimal.valueOf(83);
     org.mockito.Mockito.when(pronunciationProvider.assess(org.mockito.ArgumentMatchers.any(),
@@ -37,15 +37,16 @@ class VoicePracticeMysqlTest extends FullSystemMysqlFixture {
     String message = confirmed.messages().stream().filter(line -> "LEARNER".equals(line.sender()))
         .findFirst().orElseThrow().id();
     long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(12);
-    var notifications = progress.notifications(owner, 0);
-    while (notifications.isEmpty() && System.nanoTime() < deadline) {
+    while (System.nanoTime() < deadline) {
+      var result = service.get(owner, session).messages().stream().filter(line -> line.id().equals(message))
+          .findFirst().orElseThrow().pronunciation();
+      if (result != null && "SUCCEEDED".equals(result.status())) {
+        assertTrue(progress.notifications(owner, 0).isEmpty());
+        return;
+      }
       Thread.sleep(100);
-      notifications = progress.notifications(owner, 0);
     }
-    var notice = notifications.getFirst();
-    assertEquals(practice.id(), notice.practiceSessionId());
-    assertEquals(message, notice.practiceMessageId());
-    assertNull(notice.pronunciationAttemptId());
+    fail("Expected the conversation to expose the saved pronunciation result");
   }
 
   @Test

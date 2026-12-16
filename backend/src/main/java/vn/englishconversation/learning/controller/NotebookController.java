@@ -40,7 +40,7 @@ public class NotebookController {
 
   @PostMapping("/phrases")
   public Card savePhrase(@AuthenticationPrincipal AccountPrincipal owner, @Valid @RequestBody PhraseInput input) {
-    return notebook.savePhrase(owner, input.expression());
+    return notebook.savePhrase(owner, input);
   }
 
   @DeleteMapping("/{id}")

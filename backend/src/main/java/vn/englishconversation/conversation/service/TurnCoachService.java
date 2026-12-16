@@ -17,6 +17,7 @@ import vn.englishconversation.auth.security.AccountPrincipal;
 import vn.englishconversation.common.exception.ApiException;
 import vn.englishconversation.config.features.FeatureEnabled;
 import vn.englishconversation.conversation.dto.TurnCoachResponse;
+import vn.englishconversation.conversation.dto.TurnCoachResponse.VocabularySuggestion;
 import vn.englishconversation.conversation.repository.PracticeRepository;
 import vn.englishconversation.conversation.repository.TurnCoachRepository;
 import vn.englishconversation.pronunciation.dto.PronunciationData.Assessment;
@@ -28,6 +29,8 @@ import vn.englishconversation.voice.service.WaveAudio;
 @Service
 @FeatureEnabled(FeatureEnabled.Feature.CONVERSATION)
 public class TurnCoachService {
+  private static final List<String> VOCABULARY_FIELDS = List.of("expression", "meaningVi", "ipa");
+  private static final Map<String, Object> STRING = Map.of("type", "string");
   private static final Map<String, Object> SCHEMA =
       Map.of(
           "type", "object",
@@ -45,7 +48,7 @@ public class TurnCoachService {
                   "vocabularyTipVi",
                   "naturalExpression",
                   "naturalNuanceVi",
-                  "similarExample"),
+                  "similarExample", "naturalExpressionIpa", "similarExampleIpa", "vocabularySuggestions"),
           "properties",
               Map.ofEntries(
                   Map.entry("answeredQuestion", Map.of("type", "boolean")),
@@ -59,7 +62,13 @@ public class TurnCoachService {
                   Map.entry("vocabularyTipVi", Map.of("type", "string")),
                   Map.entry("naturalExpression", Map.of("type", "string")),
                   Map.entry("naturalNuanceVi", Map.of("type", "string")),
-                  Map.entry("similarExample", Map.of("type", "string"))));
+                  Map.entry("similarExample", STRING),
+                  Map.entry("naturalExpressionIpa", STRING),
+                  Map.entry("similarExampleIpa", STRING),
+                  Map.entry("vocabularySuggestions", Map.of("type", "array", "maxItems", 2,
+                      "items", Map.of("type", "object", "additionalProperties", false,
+                          "required", VOCABULARY_FIELDS, "properties", Map.of(
+                              "expression", STRING, "meaningVi", STRING, "ipa", STRING))))));
 
   private final PracticeRepository practices;
   private final Optional<PronunciationProvider> pronunciationProvider;
@@ -184,11 +193,13 @@ public class TurnCoachService {
             - correctedSentence: a natural sentence at level %s. Keep an appropriate, grammatical reply as-is; for an unrelated reply offer a model that leaves unknown personal facts open.
             - correctedSentenceIpa: standard US English IPA transcription of correctedSentence enclosed in slashes, e.g. "/maɪ neɪm ɪz .../"
             - vocabularyLevel: short CEFR estimate of the words used, e.g. "A1", "A2", "B1", "B2".
-            - levelMatchVi: concise Vietnamese note stating whether the grammar & vocabulary fit target level %s.
+            - levelMatchVi: assess grammar and vocabulary separately against target level %s. A short valid reply may be sufficient; do not infer the learner's overall level.
             - vocabularyTipVi: 1-2 short Vietnamese tips suggesting better/level-appropriate words or phrases.
             - naturalExpression: a more natural, everyday native-like English expression conveying the same idea.
             - naturalNuanceVi: concise Vietnamese explanation of how naturalExpression differs in tone or nuance.
             - similarExample: one short similar English sentence using the same grammar/expression pattern.
+            - naturalExpressionIpa and similarExampleIpa: US English IPA for those exact English sentences, or an empty string if uncertain.
+            - vocabularySuggestions: up to two words or short phrases that would improve this specific reply at the target level. Use an empty array if no change would help. Each object has expression, meaningVi (the Vietnamese meaning in this context), and ipa (US English IPA, empty if uncertain).
             Respond with valid JSON only.
             """
                 .formatted(
@@ -203,7 +214,7 @@ public class TurnCoachService {
                         Map.of(
                             "previousAssistantLine", previousAssistant,
                             "learnerSentence", target.content())))),
-            640,
+            1000,
             SCHEMA);
 
   }
@@ -213,6 +224,8 @@ public class TurnCoachService {
       if (output == null || output.length() > 12_000) throw new IllegalArgumentException();
       JsonNode node = json.readTree(output);
       if (node == null || !node.isObject() || node.size() != 12
+          + (node.has("naturalExpressionIpa") ? 1 : 0) + (node.has("similarExampleIpa") ? 1 : 0)
+          + (node.has("vocabularySuggestions") ? 1 : 0)
           || !node.path("answeredQuestion").isBoolean() || !node.path("grammarOk").isBoolean())
         throw new IllegalArgumentException();
       for (var field : List.of("relevanceFeedbackVi", "grammarFeedbackVi", "correctedSentence",
@@ -238,10 +251,38 @@ public class TurnCoachService {
           text(node.path("vocabularyTipVi"), ""),
           text(node.path("naturalExpression"), ""),
           text(node.path("naturalNuanceVi"), ""),
-          text(node.path("similarExample"), ""));
+          text(node.path("similarExample"), ""),
+          optionalIpa(node, "naturalExpressionIpa", 600),
+          optionalIpa(node, "similarExampleIpa", 600),
+          vocabularySuggestions(node));
     } catch (Exception e) {
       throw new IllegalArgumentException("COACH_INVALID_OUTPUT", e);
     }
+  }
+
+  private static String optionalIpa(JsonNode item, String name, int limit) {
+    return item.has(name) ? coachField(item.get(name), limit, true) : null;
+  }
+
+  private static List<VocabularySuggestion> vocabularySuggestions(JsonNode result) {
+    if (!result.has("vocabularySuggestions")) return List.of();
+    var items = result.get("vocabularySuggestions");
+    if (!items.isArray() || items.size() > 2) throw new IllegalArgumentException();
+    var suggestions = new java.util.ArrayList<VocabularySuggestion>();
+    for (var item : items) {
+      if (!item.isObject() || item.size() != VOCABULARY_FIELDS.size()) throw new IllegalArgumentException();
+      suggestions.add(new VocabularySuggestion(coachField(item.get("expression"), 200, false),
+          coachField(item.get("meaningVi"), 300, false), coachField(item.get("ipa"), 240, true)));
+    }
+    return List.copyOf(suggestions);
+  }
+
+  private static String coachField(JsonNode value, int limit, boolean allowBlank) {
+    if (value == null || !value.isString()) throw new IllegalArgumentException();
+    String text = value.asString().strip();
+    if (text.length() > limit || (!allowBlank && text.isEmpty()) || text.codePoints().anyMatch(Character::isISOControl))
+      throw new IllegalArgumentException();
+    return text;
   }
 
   public Assessment practicePronunciation(

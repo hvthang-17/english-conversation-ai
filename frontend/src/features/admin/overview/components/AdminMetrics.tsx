@@ -89,9 +89,9 @@ export function AdminMetrics({ days, onSessionExpired }: SessionGuard & { days: 
       </details>
       <details className="overview-ai-detail"><summary>Hạn mức ứng dụng đang đặt</summary>
         <ul>
-          <li>Gemini: {limits.geminiGlobalPerMinute} lượt/phút toàn hệ thống, {limits.geminiUserPerMinute} lượt/phút mỗi người, {limits.geminiConcurrent} lượt đồng thời.
+          <li>Hội thoại: {limits.geminiGlobalPerMinute} lượt/phút toàn hệ thống, {limits.geminiUserPerMinute} lượt/phút mỗi người, {limits.geminiConcurrent} lượt đồng thời.
             {limits.geminiTotal > 0 ? ` Trần tổng ${limits.geminiTotal} lần gọi.` : ''}</li>
-          <li>Azure chấm phát âm: {limits.pronunciationUserPerDay} lượt/ngày mỗi người, {limits.pronunciationProviderPerDay} lượt/ngày toàn hệ thống.</li>
+          <li>Chấm phát âm: {limits.pronunciationUserPerDay} lượt/ngày mỗi người, {limits.pronunciationProviderPerDay} lượt/ngày toàn hệ thống.</li>
         </ul>
       </details>
     </section>

@@ -16,7 +16,7 @@ Một mục học liệu có `kind`, `expression`, `ipa`, `meaningVi`, `exampleE
 
 Mục học liệu và bản sao trong sổ tay trả thêm `partOfSpeech`. Trường có thể trống với mục chưa phân loại. Các mã gồm nhóm từ như `NOUN`, `VERB`, `ADVERB` và nhóm cấu trúc như `NOUN_PHRASE`, `PHRASAL_VERB`, `SENTENCE`. Admin đặt mã qua trường `part_of_speech` ở form học liệu.
 
-`POST /api/v1/learning/notebook/phrases` nhận `{"expression":"Could you say that again?"}` để lưu câu luyện tập. Câu dài tối đa 200 ký tự và được bỏ khoảng trắng ở hai đầu trước khi lưu. Gửi lại cùng câu trả về thẻ đã có của chủ phiên. Thẻ lưu theo cách này dùng nội dung gốc và chưa có bản dịch.
+`POST /api/v1/learning/notebook/phrases` nhận `{"expression":"Could you say that again?"}` để lưu câu luyện tập. Câu dài tối đa 200 ký tự và được bỏ khoảng trắng ở hai đầu trước khi lưu. Gửi lại cùng câu trả về thẻ đã có của chủ phiên. Có thể gửi thêm `meaningVi` và `ipa`. Nếu thẻ đã có, hệ thống chỉ điền phần còn trống và giữ lịch ôn.
 
 ### Ghi lượt ôn
 

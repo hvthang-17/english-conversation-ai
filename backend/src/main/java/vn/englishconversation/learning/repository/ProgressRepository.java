@@ -177,7 +177,7 @@ public class ProgressRepository {
   }
 
   private static final String VISIBLE_NOTIFICATION = """
-      n.user_id=? AND (n.kind<>'ANNOUNCEMENT' OR EXISTS (
+      n.user_id=? AND n.kind<>'RESULT' AND (n.kind<>'ANNOUNCEMENT' OR EXISTS (
         SELECT 1 FROM announcements a WHERE a.id=n.announcement_id AND a.status='PUBLISHED'
           AND a.published_at<=UTC_TIMESTAMP(6) AND (a.expires_at IS NULL OR a.expires_at>UTC_TIMESTAMP(6))
       )) AND (n.kind<>'SUPPORT' OR EXISTS (
@@ -187,18 +187,10 @@ public class ProgressRepository {
 
   private List<Row> notificationsRows(long owner, int page) {
     return db.rows("""
-        SELECT n.id,n.kind,n.title,n.body,n.support_ticket_id,(n.read_at IS NOT NULL) AS is_read,
-          CASE WHEN p.mode='SCRIPTED' THEN p.id END AS pronunciation_attempt_id,
-          m.session_id AS practice_session_id,m.id AS practice_message_id,
-          DATE_FORMAT(n.created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS time
-        FROM notifications n
-        LEFT JOIN pronunciation_attempts p ON p.user_id=n.user_id AND p.status='SUCCEEDED'
-          AND p.id=CASE WHEN n.kind='RESULT' AND n.dedupe_key LIKE 'pronunciation:%'
-            THEN CAST(SUBSTRING(n.dedupe_key,15) AS UNSIGNED) END
-        LEFT JOIN messages m ON p.mode='UNSCRIPTED' AND m.audio_submission_id=p.audio_submission_id
-          AND m.sender='LEARNER'
-        WHERE
-        """ + VISIBLE_NOTIFICATION + " ORDER BY n.created_at DESC,n.id DESC LIMIT 20 OFFSET ?", owner, page * 20);
+        SELECT id,kind,title,body,support_ticket_id,(read_at IS NOT NULL) AS is_read,
+          DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s.%fZ') AS time
+        FROM notifications n WHERE
+        """ + VISIBLE_NOTIFICATION + " ORDER BY created_at DESC,id DESC LIMIT 20 OFFSET ?", owner, page * 20);
   }
 
   public boolean read(long owner, long id) {
@@ -224,13 +216,8 @@ public class ProgressRepository {
   private static PronunciationRow mapPronunciationRow(Row row) { return new PronunciationRow(row.text("id"),row.text("mode"),row.text("drill_mode"),row.text("locale"),row.text("provider"),row.text("assessment_version"),row.text("time"),(java.math.BigDecimal) row.data().get("overall_score")); }
   public record ErrorRow(String ruleCode,String category,long sentences) {}
   private static ErrorRow mapErrorRow(Row row) { return new ErrorRow(row.text("rule_code"),row.text("category"),row.number("sentences")); }
-  public record NotificationRow(String id,String kind,String title,String body,String time,String supportTicketId,
-      String pronunciationAttemptId,String practiceSessionId,String practiceMessageId,boolean isRead) {}
-  private static NotificationRow mapNotificationRow(Row row) {
-    return new NotificationRow(row.text("id"),row.text("kind"),row.text("title"),row.text("body"),row.text("time"),
-        row.text("support_ticket_id"),row.text("pronunciation_attempt_id"),row.text("practice_session_id"),
-        row.text("practice_message_id"),row.flag("is_read"));
-  }
+  public record NotificationRow(String id,String kind,String title,String body,String time,String supportTicketId,boolean isRead) {}
+  private static NotificationRow mapNotificationRow(Row row) { return new NotificationRow(row.text("id"),row.text("kind"),row.text("title"),row.text("body"),row.text("time"),row.text("support_ticket_id"),row.flag("is_read")); }
   public java.util.Optional<LessonState> lesson(long id) { return lessonRows(id).map(ProgressRepository::mapLessonState); }
   public java.util.Optional<LessonLink> listeningLesson(long owner,long attempt) { return listeningLessonRows(owner,attempt).map(ProgressRepository::mapLessonLink); }
   public java.util.Optional<LessonLink> pronunciationLesson(long owner,long attempt) { return pronunciationLessonRows(owner,attempt).map(ProgressRepository::mapLessonLink); }

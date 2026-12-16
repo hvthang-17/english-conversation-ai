@@ -288,7 +288,7 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
         }}>Nghe câu {index + 1}</button>
       </li>)}</ol></details> : null}
     {speech.speechError ? <p role="status">{speech.speechError}</p> : null}
-    <div className="pronunciation-recording-area"><h3><Icon name="microphone" />Bản ghi của bạn</h3><p className="pronunciation-help">Có thể thu tối đa 60 giây. Để gửi chấm, hãy giữ bản ghi trong 30 giây.</p>
+    <div className="pronunciation-recording-area"><h3><Icon name="microphone" />Bản ghi của bạn</h3>
       {!mic.supported ? <p role="status">Trình duyệt này chưa hỗ trợ thu âm.</p> : null}
       {mic.phase === 'recording' ? <p className="pronunciation-recording-status"><span>Đang thu</span><span role="timer" aria-live="off">{mic.seconds} / 60 giây</span></p> : null}
       {mic.phase === 'permission' ? <p role="status">Đang chờ quyền micro…</p> : null}
@@ -312,7 +312,7 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
         <p>Nghe lại bản ghi của bạn</p>
         <audio ref={preview} controls preload="metadata" src={mic.recording.url} onPlay={speech.stop} />
         {tooLong ? <p role="alert">Bản ghi dài hơn 30 giây. Hãy thu lại một đoạn ngắn hơn để gửi chấm.</p> : null}
-        <p>Khi bấm gửi, bản ghi được chuyển đến hệ thống chấm phát âm để phân tích, có thể qua Microsoft Azure hoặc dịch vụ chấm phát âm local tùy cấu hình. Tệp tạm được dọn sau khi xử lý, với hạn lưu 1 giờ.</p>
+        <p>Bản ghi chỉ được gửi khi bạn bấm chấm.</p>
         <button className="button-primary" type="button" disabled={!scoringAvailable || posting || tooLong} onClick={() => void submit()}>
           {posting ? 'Đang gửi…' : error ? 'Gửi lại bản này' : 'Gửi chấm'}
         </button>

@@ -24,7 +24,7 @@ Hợp đồng [API auth](../api/auth.md), quy trình [Kế hoạch G1](../develo
 ## Hồ sơ và chọn bài — đã triển khai P2
 Đăng nhập → hồ sơ mặc định A2 → sửa tên/trình độ/mục tiêu/chủ đề → lưu → lọc tình huống theo trình độ/chủ đề → đọc bối cảnh/vai/mục tiêu → chọn bài. Backend kiểm tra lại tình huống và chụp snapshot khi mở buổi. Màn hình chi tiết cho chọn **Chat văn bản** hoặc **Luyện nghe và nói** trước khi bắt đầu. [ADR 0009](../decisions/0009-practice-modes.md)
 
-Bộ lọc **Chủ đề** đưa các chủ đề đã chọn trong hồ sơ lên đầu. Cấp độ, chủ đề và trang kết quả được giữ khi tải lại danh sách hoặc quay về từ chi tiết.
+Danh sách **Khám phá bài học** xếp bài thuộc chủ đề đã chọn trong hồ sơ lên trước, rồi ưu tiên bài cùng trình độ. Bộ lọc **Chủ đề** của tình huống đưa các chủ đề đã chọn lên đầu. Cấp độ, chủ đề và trang kết quả được giữ khi tải lại danh sách hoặc quay về từ chi tiết.
 
 ## Luyện nghe phục vụ giao tiếp (G4)
 
@@ -42,6 +42,8 @@ Muốn nhận góp ý cho một câu, chọn câu rồi bấm **Phân tích câu
 ADR 0005 chốt tối đa 20 lượt người học/buổi, opening không tính; có yêu cầu gợi ý khi bí câu, gợi ý không thêm lượt/tin nhắn vào transcript chính. Phản hồi sửa lỗi tập trung cuối buổi.
 
 ## Luyện nghe và nói
+
+Nhấn **Bắt đầu nói** để bật micro. Micro tự dừng sau một khoảng im lặng hoặc khi nhấn lại **Dừng nói**. Bản chép được tạo tự động. Học viên có thể sửa và xác nhận câu trước khi cuộc trò chuyện tiếp tục. Góp ý theo trình độ tự tải sau xác nhận. Nếu có từ gợi ý, học viên có thể lưu từ kèm nghĩa và IPA vào sổ tay.
 
 1. Chọn **Luyện nghe và nói**. Câu mở đầu hiển thị dưới dạng thẻ **Có câu AI mới** với nút **Nghe câu AI**. Có thể nghe lại hoặc nghe chậm.
 2. Khi cần trợ giúp, bấm **Xem phụ đề** để đọc câu đó. Có thể ẩn lại. Câu tiếp theo bắt đầu với phụ đề đóng, kể cả khi câu trước đã được mở.
