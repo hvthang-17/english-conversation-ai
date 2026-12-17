@@ -28,6 +28,11 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
     turns: [{ clientRequestId: 'opening', requestId: '1', turnNo: 0, status: 'SUCCEEDED' }],
     operation: null, hint: null,
   }
+  if (scenario === 'coach-vocabulary') {
+    session.learnerTurns = 2
+    session.messages.push({ id: '4', sender: 'LEARNER', content: 'Yes, please.' },
+      { id: '5', sender: 'ASSISTANT', content: 'Here you are.' })
+  }
   const json = (value, status = 200) => new Response(JSON.stringify(value), {
     status, headers: { 'Content-Type': 'application/json' },
   })
@@ -94,6 +99,19 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
         return json({ code: 'FIXTURE_UNAVAILABLE' }, 503)
       }
       return explanationStatus('SUCCEEDED', explanation)
+    }
+    if (scenario === 'coach-vocabulary' && options.method === 'POST') {
+      const message = session.messages.find(line => route === `${sessionPath}/messages/${line.id}/coach`)
+      if (message) return json({
+        messageId: message.id, answeredQuestion: true, grammarOk: true, correctedSentence: message.content,
+        vocabularySuggestions: [message.id === '2'
+          ? { expression: 'a pot of tea', meaningVi: 'một ấm trà', ipa: '' }
+          : { expression: 'a splash of milk', meaningVi: 'một chút sữa', ipa: '' }],
+      })
+      if (route === '/api/v1/learning/notebook/phrases') {
+        const { expression } = JSON.parse(options.body)
+        return json({ id: { 'a pot of tea': '101', 'a splash of milk': '102' }[expression] })
+      }
     }
     if (route === `${sessionPath}/messages/2/coach` && options.method === 'POST') {
       return json({ messageId: '2', answeredQuestion: true, relevanceFeedbackVi: 'Đúng trọng tâm.',
@@ -248,7 +266,26 @@ async function microphoneOwnership(chrome) {
   return result
 }
 
+async function coachVocabulary(chrome) {
+  const savedLink = `document.querySelector('#practice-coach a[href^="#/notebook?card="]')?.hash`
+  await click(chrome, 'Phân tích câu này')
+  await chrome.wait(hasText('a splash of milk'), 'second turn suggestion')
+  await click(chrome, 'Xem góp ý')
+  await click(chrome, 'Phân tích câu này')
+  await chrome.wait(hasText('a pot of tea'), 'first turn suggestion')
+  await click(chrome, 'Lưu từ để ôn')
+  await chrome.wait(`${savedLink} === '#/notebook?card=101'`, 'first saved card')
+  await click(chrome, 'Xem góp ý')
+  await chrome.wait(hasText('a splash of milk'), 'cached second turn suggestion')
+  const reproduced = await chrome.js(`${savedLink} === '#/notebook?card=101'`)
+  if (reproduced) return { pass: false, reproduced }
+  await click(chrome, 'Lưu từ để ôn')
+  await chrome.wait(`${savedLink} === '#/notebook?card=102'`, 'second saved card')
+  return { pass: true, reproduced }
+}
+
 const scenarios = {
+  'coach-vocabulary': coachVocabulary,
   'explanation-503': explanation503,
   'polling-order': pollingOrder,
   'microphone-ownership': microphoneOwnership,

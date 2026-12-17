@@ -349,7 +349,8 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
         {!!coach.vocabularySuggestions?.length && <ul>{coach.vocabularySuggestions.map((item, index) => <li key={index}>
           <strong lang="en">{item.expression}</strong>{item.ipa && <> · <span>{item.ipa}</span></>}
           <p>{item.meaningVi}</p>
-          <SavePracticePhrase text={item.expression} meaningVi={item.meaningVi} ipa={item.ipa} onSessionExpired={onSessionExpired} />
+          <SavePracticePhrase key={`${selectedLine.id}:${item.expression}`} text={item.expression}
+            meaningVi={item.meaningVi} ipa={item.ipa} onSessionExpired={onSessionExpired} />
         </li>)}</ul>}
       </div>
 
