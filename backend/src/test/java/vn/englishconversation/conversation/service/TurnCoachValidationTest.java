@@ -12,6 +12,7 @@ class TurnCoachValidationTest {
 
   @Test void rejectsMissingFieldsWrongTypesUnknownLevelsAndOversizedStrings() {
     for (String output : new String[] { "{}", "[]", "null", "invalid",
+        FixtureProvider.VALID_TURN_COACH + "{}",
         FixtureProvider.VALID_TURN_COACH.replace("\"grammarOk\":true", "\"grammarOk\":\"true\""),
         FixtureProvider.VALID_TURN_COACH.replace("\"vocabularyLevel\":\"A2\"", "\"vocabularyLevel\":\"expert\""),
         FixtureProvider.VALID_TURN_COACH.replace("I would like tea.", "x".repeat(1001)) }) {

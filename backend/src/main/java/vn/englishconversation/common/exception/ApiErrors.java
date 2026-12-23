@@ -31,7 +31,9 @@ public class ApiErrors {
   @ExceptionHandler(ApiException.class)
   ResponseEntity<ApiErrorResponse> known(ApiException e) {
     var response = body(e.status, e.code, e.getMessage(), Map.of());
-    return e.status==429 ? ResponseEntity.status(429).headers(response.getHeaders()).header("Retry-After","60").body(response.getBody()) : response;
+    if (e.retryAfterSeconds == null) return response;
+    return ResponseEntity.status(e.status).headers(response.getHeaders())
+        .header(HttpHeaders.RETRY_AFTER, e.retryAfterSeconds.toString()).body(response.getBody());
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

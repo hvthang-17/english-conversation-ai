@@ -265,6 +265,34 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acqu
   </div>
 }
 
+type CoachError = { message: string; retryAt?: number }
+
+function coachFailure(failure: unknown): CoachError {
+  if (!(failure instanceof ApiError)) {
+    return { message: 'Không nhận được phản hồi. Thử lại có thể dùng thêm hạn mức Gemini.', retryAt: Date.now() }
+  }
+  const delay = failure.retryAfterSeconds ??
+    (['COACH_BUSY', 'ADMISSION_BUSY', 'ADMISSION_UNAVAILABLE'].includes(failure.code) ? 3 : undefined)
+  return { message: failure.message, retryAt: delay === undefined ? undefined : Date.now() + delay * 1000 }
+}
+
+function CoachFailure({ error, busy, onRetry }: { error: CoachError; busy: boolean; onRetry: () => void }) {
+  const { retryAt } = error
+  const [now, setNow] = useState(Date.now)
+  const remaining = retryAt === undefined ? 0 : Math.max(0, Math.ceil((retryAt - now) / 1000))
+  useEffect(() => {
+    if (!remaining) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [remaining])
+  return <div className="coach-error">
+    <p role="alert">{error.message}</p>
+    {retryAt !== undefined && <button type="button" disabled={busy || remaining > 0} onClick={onRetry}>
+      {remaining > 0 ? `Thử lại sau ${remaining} giây` : 'Thử phân tích lại'}
+    </button>}
+  </div>
+}
+
 function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, coachMap, loadingId, errorMap, onAnalyze, onSessionExpired, acquireMic, micInUseByVoice }: {
   sessionId: string
   selectedLine: { id: string; content: string; pronunciation?: Pronunciation | null } | null
@@ -272,8 +300,8 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
   speech: ReturnType<typeof useSpeech>
   coachMap: Record<string, TurnCoach>
   loadingId: string | null
-  errorMap: Record<string, string>
-  onAnalyze: (messageId: string) => void
+  errorMap: Record<string, CoachError | undefined>
+  onAnalyze: (messageId: string, retry?: boolean) => void
   onSessionExpired: () => void
   acquireMic: () => (() => void) | null
   micInUseByVoice: boolean
@@ -309,7 +337,8 @@ function PersonalizedCoachPanel({ sessionId, selectedLine, targetLevel, speech, 
     </header>
 
     {loading ? <p className="coach-loading" role="status">Đang phân tích câu trả lời, ngữ pháp và từ vựng…</p> : null}
-    {error ? <div className="coach-error"><p role="alert">{error}</p><button type="button" disabled={loadingId !== null} onClick={() => onAnalyze(selectedLine.id)}>Thử phân tích lại</button></div> : null}
+    {error && <CoachFailure key={selectedLine.id} error={error} busy={loadingId !== null}
+      onRetry={() => onAnalyze(selectedLine.id, true)} />}
 
     {coach ? <>
       <div className="coach-badges">
@@ -474,7 +503,7 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
   const [selectedTurnId, setSelectedTurnId] = useState<string | null>(null)
   const [coachMap, setCoachMap] = useState<Record<string, TurnCoach>>({})
   const [coachLoadingId, setCoachLoadingId] = useState<string | null>(null)
-  const [coachErrorMap, setCoachErrorMap] = useState<Record<string, string>>({})
+  const [coachErrorMap, setCoachErrorMap] = useState<Record<string, CoachError | undefined>>({})
   const coachQueue = useRef(Promise.resolve())
   const queuedCoachIds = useRef(new Set<string>())
   const coachLifecycle = useRef<AbortController | null>(null)
@@ -614,7 +643,7 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
   const listenFirst = data?.status === 'ACTIVE' && data.mode === 'VOICE'
   const latestAssistant = assistantMessages.at(-1)
 
-  function analyzeTurn(messageId: string) {
+  function analyzeTurn(messageId: string, retry = false) {
     const signal = coachLifecycle.current?.signal
     if (!signal || signal.aborted || coachMap[messageId] || queuedCoachIds.current.has(messageId)) return
     queuedCoachIds.current.add(messageId)
@@ -622,16 +651,17 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
       try {
         if (signal.aborted) return
         setCoachLoadingId(messageId)
-        setCoachErrorMap(prev => ({ ...prev, [messageId]: '' }))
-        const result = await mutateJson(`practice-sessions/${id}/messages/${messageId}/coach`, {}, 'POST', signal) as TurnCoach
+        setCoachErrorMap(prev => ({ ...prev, [messageId]: undefined }))
+        const path = `practice-sessions/${id}/messages/${messageId}/coach`
+        const result = await mutateJson(retry ? path + '?retry=true' : path, {}, 'POST', signal) as TurnCoach
         if (!signal.aborted) setCoachMap(prev => ({ ...prev, [messageId]: result }))
       } catch (failure) {
         if (signal.aborted) return
         if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
-        else setCoachErrorMap(prev => ({
-          ...prev,
-          [messageId]: failure instanceof Error ? failure.message : 'Chưa phân tích được câu này.',
-        }))
+        else {
+          const error = coachFailure(failure)
+          setCoachErrorMap(prev => ({ ...prev, [messageId]: error }))
+        }
       } finally {
         queuedCoachIds.current.delete(messageId)
         if (!signal.aborted) setCoachLoadingId(null)
@@ -797,7 +827,7 @@ export function PracticeChat({ id, linkedPronunciationId, onSessionExpired }: {
     <PersonalizedCoachPanel sessionId={id} selectedLine={activeCoachLine} targetLevel={data.selectedLevel}
       speech={speech} coachMap={coachMap} loadingId={coachLoadingId} errorMap={coachErrorMap}
       acquireMic={() => acquireMicrophone('coach')} micInUseByVoice={micOwner === 'voice'}
-      onAnalyze={messageId => void analyzeTurn(messageId)} onSessionExpired={onSessionExpired} />
+      onAnalyze={analyzeTurn} onSessionExpired={onSessionExpired} />
     </div></div>
     {!active && assessments.length > 0 ? <section className="practice-pronunciation-review" aria-labelledby="pronunciation-review-title">
       <header className="practice-review-heading"><Icon name="microphone" size={24} /><div><h2 id="pronunciation-review-title">Phát âm</h2><p>{scored.length} lượt có điểm · {scoringCount} đang chấm · {assessments.length - scored.length - scoringCount} thiếu điểm</p></div></header>

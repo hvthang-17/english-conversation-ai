@@ -35,6 +35,20 @@ Admission trả `503 ADMISSION_BUSY` khi chờ khóa toàn hệ thống quá h�
 
 Hai endpoint lưu kết quả từ V34. Điều phối COACH độc lập yêu cầu V35. Kết quả bị xóa cùng buổi. [ADR 0024](../decisions/0024-practice-coach-safety.md) · [ADR 0025](../decisions/0025-separate-coach-admission.md)
 
+### Thử lại góp ý
+
+Sau một lần thất bại, POST thường chỉ đọc lại trạng thái. Khi người học bấm **Thử phân tích lại**, giao diện gửi cùng đường dẫn với `?retry=true`. Backend kiểm tra chủ sở hữu, thời gian chờ, hạn mức và `CHAT_MAX_ATTEMPTS` (mặc định 2 lần tính cả lần đầu). Lỗi tạm thời còn lượt có header `Retry-After` tính bằng giây, kể cả 0 khi đã hết thời gian chờ. Giao diện cảnh báo việc gọi lại có thể dùng thêm hạn mức. Khi hết lượt hoặc kết quả sai định dạng, backend bỏ header và giao diện ẩn nút.
+
+| HTTP | Mã lỗi | Nguyên nhân |
+| --- | --- | --- |
+| 502 | `COACH_PROVIDER_500` | Gemini trả HTTP 500 |
+| 503 | `COACH_PROVIDER_503` | Gemini trả HTTP 503 |
+| 429 | `COACH_RATE_LIMIT` | Gemini giới hạn yêu cầu |
+| 504 | `COACH_TIMEOUT` | Hết thời gian chờ |
+| 503 | `COACH_CONNECTION_FAILED` | Lỗi kết nối |
+| 502 | `COACH_OUTCOME_UNKNOWN` | Lỗi cũ chưa rõ kết quả hoặc tác vụ hết thời gian giữ chỗ |
+| 502 | `COACH_INVALID_OUTPUT` | Đầu ra thiếu hoặc không hợp lệ |
+
 ## Hai chế độ buổi luyện
 
 Luồng theo [ADR 0009](../decisions/0009-practice-modes.md).

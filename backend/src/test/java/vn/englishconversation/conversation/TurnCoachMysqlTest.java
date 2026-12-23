@@ -12,6 +12,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.englishconversation.auth.security.AccountPrincipal;
+import vn.englishconversation.ai.provider.TextProvider.Outcome;
 import vn.englishconversation.common.exception.ApiException;
 import vn.englishconversation.conversation.dto.SendTextRequest;
 import vn.englishconversation.conversation.service.TurnCoachService;
@@ -51,6 +52,9 @@ class TurnCoachMysqlTest extends FullSystemMysqlFixture {
     assertTrue(provider.lastPrompt.instruction().contains("Accept clarification questions"));
     assertTrue(provider.lastPrompt.instruction().contains("Judge grammar separately from relevance"));
     assertTrue(provider.lastPrompt.instruction().contains("Keep an appropriate, grammatical reply as-is"));
+    var schema = new tools.jackson.databind.ObjectMapper().valueToTree(provider.lastPrompt.schema());
+    assertEquals(6, schema.path("properties").path("vocabularyLevel").path("enum").size());
+    assertEquals("coach", provider.lastPrompt.task());
     assertEquals(first, coach.coach(t.owner, t.session, t.message));
     assertEquals(calls + 1, provider.calls.get());
     assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM ai_requests WHERE session_id=? AND task_type='COACH' AND status='SUCCEEDED'", Integer.class, t.session));
@@ -63,8 +67,10 @@ class TurnCoachMysqlTest extends FullSystemMysqlFixture {
     var t = target();
     provider.turnCoachOutput = "{}";
     int calls = provider.calls.get();
-    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
-    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
+    var invalid = assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
+    assertEquals("COACH_INVALID_OUTPUT", invalid.code);
+    assertNull(invalid.retryAfterSeconds);
+    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message, true));
     assertEquals(calls + 1, provider.calls.get());
     assertEquals("COACH_INVALID_OUTPUT", jdbc.queryForObject("SELECT error_code FROM ai_requests WHERE session_id=? AND task_type='COACH'", String.class, t.session));
     assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM practice_coach_results WHERE session_id=? AND result_json IS NOT NULL", Integer.class, t.session));
@@ -113,7 +119,7 @@ class TurnCoachMysqlTest extends FullSystemMysqlFixture {
     }
   }
 
-  @Test void expiredCoachCannotRetryOrStoreLateResult() throws Exception {
+  @Test void expiredCoachDoesNotAutoRetryOrStoreLateResult() throws Exception {
     var t = target();
     provider.pauseCoachOnly = true;
     provider.entered = new CountDownLatch(1);
@@ -123,7 +129,7 @@ class TurnCoachMysqlTest extends FullSystemMysqlFixture {
       try {
         assertTrue(provider.entered.await(5, TimeUnit.SECONDS));
         jdbc.update("UPDATE ai_requests SET processing_expires_at=UTC_TIMESTAMP(6)-INTERVAL 1 SECOND WHERE session_id=? AND task_type='COACH'", t.session);
-        assertEquals("COACH_FAILED", assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message)).code);
+        assertEquals("COACH_OUTCOME_UNKNOWN", assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message)).code);
         assertEquals("COACH_OUTCOME_UNKNOWN", jdbc.queryForObject("SELECT error_code FROM ai_requests WHERE session_id=? AND task_type='COACH'", String.class, t.session));
       } finally {
         provider.release.countDown();
@@ -220,8 +226,71 @@ class TurnCoachMysqlTest extends FullSystemMysqlFixture {
     assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
     assertEquals(calls + 1, provider.calls.get());
     assertEquals("UNKNOWN", jdbc.queryForObject("SELECT a.status FROM ai_attempts a JOIN ai_requests r ON r.id=a.ai_request_id WHERE r.session_id=? AND r.task_type='COACH'", String.class, t.session));
-    assertEquals("COACH_OUTCOME_UNKNOWN", jdbc.queryForObject("SELECT error_code FROM ai_requests WHERE session_id=? AND task_type='COACH'", String.class, t.session));
+    assertEquals("PROVIDER_TIMEOUT", jdbc.queryForObject("SELECT error_code FROM ai_requests WHERE session_id=? AND task_type='COACH'", String.class, t.session));
     assertNull(service.get(t.owner, t.session).operation());
+  }
+
+  @Test void explicitRetryRespectsCooldownAndStopsAfterSecondFailure() {
+    var t = target();
+    int calls = provider.calls.get();
+    provider.coachFailure = Outcome.failure("PROVIDER_HTTP_503", true, false, 0);
+    var first = assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
+    assertEquals(503, first.status);
+    assertEquals("COACH_PROVIDER_503", first.code);
+    assertTrue(first.retryAfterSeconds > 0);
+    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message, true));
+    jdbc.update("UPDATE ai_requests SET retry_not_before=NULL WHERE session_id=? AND task_type='COACH'", t.session);
+    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
+    assertEquals(calls + 1, provider.calls.get());
+    provider.coachFailure = Outcome.failure("PROVIDER_HTTP_500", true, false, 0);
+    var last = assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message, true));
+    assertEquals("COACH_PROVIDER_500", last.code);
+    assertNull(last.retryAfterSeconds);
+    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message, true));
+    assertEquals(calls + 2, provider.calls.get());
+  }
+
+  @Test void httpRetryRequiresCsrfAndReturnsStoredResultAfterRecovery() throws Exception {
+    var t = target();
+    var browser = java.net.http.HttpClient.newBuilder()
+        .cookieHandler(new java.net.CookieManager(null, java.net.CookiePolicy.ACCEPT_ALL)).build();
+    var json = new tools.jackson.databind.ObjectMapper();
+    String base = "http://127.0.0.1:" + port + "/api/v1/";
+    String email = jdbc.queryForObject("SELECT email FROM users WHERE id=?", String.class, t.owner.id());
+    assertEquals(200, post(browser, json, base, "auth/login",
+        java.util.Map.of("email", email, "password", "Fixture account secret only"), true).statusCode());
+    String path = "practice-sessions/" + t.session + "/messages/" + t.message + "/coach";
+    int calls = provider.calls.get();
+    provider.coachFailure = Outcome.failure("PROVIDER_HTTP_503", true, false, 0);
+    var failed = post(browser, json, base, path, null, true);
+    assertEquals(503, failed.statusCode());
+    assertEquals("COACH_PROVIDER_503", json.readTree(failed.body()).path("code").asString());
+    assertTrue(Integer.parseInt(failed.headers().firstValue("Retry-After").orElseThrow()) > 0);
+    jdbc.update("UPDATE ai_requests SET retry_not_before=NULL WHERE session_id=? AND task_type='COACH'", t.session);
+    provider.coachFailure = null;
+    assertEquals(403, post(browser, json, base, path + "?retry=true", null, false).statusCode());
+    assertEquals(503, post(browser, json, base, path, null, true).statusCode());
+    assertEquals(calls + 1, provider.calls.get());
+    var recovered = post(browser, json, base, path + "?retry=true", null, true);
+    assertEquals(200, recovered.statusCode());
+    assertEquals(recovered.body(), post(browser, json, base, path, null, true).body());
+    assertEquals(calls + 2, provider.calls.get());
+  }
+
+  @Test void rateLimitAndLegacyUnknownRequireExplicitRetryAndReplaySuccess() {
+    var t = target();
+    int calls = provider.calls.get();
+    provider.coachFailure = Outcome.failure("PROVIDER_RATE_LIMIT", false, true, 20);
+    var limited = assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
+    assertEquals(429, limited.status);
+    assertEquals("COACH_RATE_LIMIT", limited.code);
+    assertTrue(limited.retryAfterSeconds > 0 && limited.retryAfterSeconds <= 20);
+    jdbc.update("UPDATE ai_requests SET retry_not_before=NULL, retryable=false, error_code='COACH_OUTCOME_UNKNOWN' WHERE session_id=? AND task_type='COACH'", t.session);
+    provider.coachFailure = null;
+    assertThrows(ApiException.class, () -> coach.coach(t.owner, t.session, t.message));
+    var recovered = coach.coach(t.owner, t.session, t.message, true);
+    assertEquals(recovered, coach.coach(t.owner, t.session, t.message, true));
+    assertEquals(calls + 2, provider.calls.get());
   }
 
   @Test void pronunciationFailureCleansAudioAndSameRequestDoesNotCallAgain() {

@@ -10,13 +10,20 @@ public interface TextProvider {
 
   String model();
 
+  default String model(Prompt prompt) { return model(); }
+
   Outcome generate(Prompt prompt);
 
   record Text(String role, String content) {}
 
   record Prompt(
       String instruction, List<Text> history, int maxOutputTokens, Map<String, Object> schema,
-      byte[] waveAudio, boolean schemaInInstruction) {
+      byte[] waveAudio, boolean schemaInInstruction, String task) {
+    public Prompt(String instruction, List<Text> history, int maxOutputTokens, Map<String, Object> schema,
+        byte[] waveAudio, boolean schemaInInstruction) {
+      this(instruction, history, maxOutputTokens, schema, waveAudio, schemaInInstruction,
+          waveAudio == null ? "text" : "transcription");
+    }
     public Prompt(String instruction, List<Text> history, int maxOutputTokens, Map<String, Object> schema,
         byte[] waveAudio) {
       this(instruction, history, maxOutputTokens, schema, waveAudio, false);

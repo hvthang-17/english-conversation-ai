@@ -1,7 +1,7 @@
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '')
 export function apiUrl(path: string) { return `${apiBaseUrl}/${path.replace(/^\//, '')}` }
 export class ApiError extends Error {
-  constructor(public readonly status: number, public readonly code = 'HTTP_ERROR', message = `Máy chủ trả về lỗi HTTP ${status}.`, public readonly fieldErrors: Record<string, string> = {}) {
+  constructor(public readonly status: number, public readonly code = 'HTTP_ERROR', message = `Máy chủ trả về lỗi HTTP ${status}.`, public readonly fieldErrors: Record<string, string> = {}, public readonly retryAfterSeconds?: number) {
     super(message); this.name = 'ApiError'
   }
 }
@@ -9,7 +9,9 @@ async function request(path: string, init: RequestInit = {}): Promise<unknown> {
   const response = await fetch(apiUrl(path), { ...init, credentials: 'same-origin', headers: { Accept: 'application/json', ...init.headers } })
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { code?: string; message?: string; fieldErrors?: Record<string, string> }
-    throw new ApiError(response.status, body.code, body.message, body.fieldErrors)
+    const delay = response.headers.get('Retry-After')
+    throw new ApiError(response.status, body.code, body.message, body.fieldErrors,
+      delay !== null && /^\d+$/.test(delay) ? Number(delay) : undefined)
   }
   if (response.status === 204) return undefined
   const text = await response.text()

@@ -47,6 +47,17 @@ class AiRequestCoordinatorTest {
   }
 
   @Test
+  void coachAttemptRecordsSelectedModelBeforeProviderCall() {
+    var prompt = new Prompt("fixture", List.of(), 512, Map.of(), null, false, "coach");
+    when(provider.providerName()).thenReturn("GEMINI");
+    when(provider.model(prompt)).thenReturn("coach-model");
+    when(store.taskMinuteAttempts(1L, "COACH")).thenReturn(new AiWorkRepository.TaskRate(0, 0));
+    coordinator.claimCoach(1, 1, 2, 0, "fixture", () -> prompt);
+    verify(store).startAttempt(2L, 1, "GEMINI", "coach-model");
+    verify(provider, never()).generate(any());
+  }
+
+  @Test
   void quotaRejectsBeforePromptAndAttemptCreation() {
     when(store.globalMinuteAttempts()).thenReturn((long) config.globalRpm);
     var prompt = new AtomicInteger();
@@ -61,7 +72,7 @@ class AiRequestCoordinatorTest {
     var limited = new AiRequestCoordinator(mock(AiAdmissionService.class), store, provider,
         new ChatSettings(new MockEnvironment().withProperty("app.chat.total-attempt-limit", "3")), manager);
     when(store.totalAttempts()).thenReturn(3L);
-    assertEquals("AI_QUOTA", assertThrows(ApiException.class, () -> limited.claimCoach(1, 1, 2, 0,
+    assertEquals("AI_QUOTA", assertThrows(ApiException.class, () -> limited.claimCoach(1, 1, 2, 0, "fixture",
         () -> fail("coach must not build the prompt"))).code);
     assertEquals("AI_QUOTA", assertThrows(ApiException.class, () -> limited.claimExplanation(1, 1, 2, 0,
         () -> fail("explanation must not build the prompt"))).code);

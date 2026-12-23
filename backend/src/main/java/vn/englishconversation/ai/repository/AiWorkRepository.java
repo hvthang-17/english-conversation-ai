@@ -39,6 +39,13 @@ public class AiWorkRepository {
     return db.count("SELECT COUNT(*) FROM ai_requests WHERE id=? AND retry_not_before>UTC_TIMESTAMP(6)", operation);
   }
 
+  public int retryDelaySeconds(long operation) {
+    return Math.toIntExact(db.count("""
+        SELECT COALESCE(MAX(GREATEST(0, CEIL(TIMESTAMPDIFF(MICROSECOND, UTC_TIMESTAMP(6),
+          retry_not_before) / 1000000))), 0) FROM ai_requests WHERE id=?
+        """, operation));
+  }
+
   public void releaseUncertain(long operation) {
     db.update("UPDATE ai_requests SET status='FAILED',retryable=TRUE WHERE id=?", operation);
   }
@@ -103,12 +110,12 @@ WHERE session_id=? AND task_type IN ('CHAT','HINT') AND status='UNKNOWN'
         """, task);
   }
 
-  public void claimRequest(int attempt,int lease,String feedbackVersion,long operation) {
+  public void claimRequest(int attempt,int lease,String promptVersion,long operation) {
     db.update("""
 UPDATE ai_requests SET status='RUNNING',attempt_count=?,retryable=FALSE,error_code=NULL,finished_at=NULL,
 retry_not_before=NULL,processing_expires_at=TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)),
-prompt_version=IF(task_type='FEEDBACK',?,prompt_version) WHERE id=?
-""", attempt, lease, feedbackVersion, operation);
+prompt_version=IF(task_type IN ('FEEDBACK','COACH'),?,prompt_version) WHERE id=?
+""", attempt, lease, promptVersion, operation);
   }
 
   public long startAttempt(long operation,int attempt,String provider,String model) {

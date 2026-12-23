@@ -132,8 +132,9 @@ public class PracticeController {
 
   @PostMapping("/{id}/messages/{messageId}/coach")
   public TurnCoachResponse coachTurn(@AuthenticationPrincipal AccountPrincipal owner,
-      @PathVariable long id, @PathVariable long messageId) {
-    return turnCoach.coach(owner, id, messageId);
+      @PathVariable long id, @PathVariable long messageId,
+      @RequestParam(defaultValue = "false") boolean retry) {
+    return turnCoach.coach(owner, id, messageId, retry);
   }
 
   @PostMapping(path = "/{id}/coach-practice", consumes = "multipart/form-data")

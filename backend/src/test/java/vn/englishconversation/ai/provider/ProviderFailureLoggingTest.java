@@ -37,6 +37,14 @@ class ProviderFailureLoggingTest {
     assertEquals("PROVIDER_UNCERTAIN", outcome.errorCode());
     assertTrue(outcome.unknown());
     assertFalse(outcome.retryable());
+    var coach = new TextProvider.Prompt("Coach", List.of(), 1536, Map.of(), null, false, "coach");
+    assertEquals("PROVIDER_HTTP_503", gemini.generate(coach).errorCode());
+    doReturn(response(500)).when(client).sendAsync(any(), any());
+    assertEquals("PROVIDER_HTTP_500", gemini.generate(coach).errorCode());
+    doReturn(CompletableFuture.failedFuture(new java.net.http.HttpTimeoutException("timeout")))
+        .when(client).sendAsync(any(), any());
+    assertEquals("PROVIDER_TIMEOUT", gemini.generate(coach).errorCode());
+    doReturn(response(503)).when(client).sendAsync(any(), any());
     var audioPrompt = new TextProvider.Prompt("Transcribe", List.of(), 512, Map.of(), new byte[] {1});
     var unavailable = gemini.generate(audioPrompt);
     assertEquals("PROVIDER_UNAVAILABLE", unavailable.errorCode());

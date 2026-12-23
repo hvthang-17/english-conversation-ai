@@ -56,10 +56,11 @@ public class AiRequestCoordinator {
   }
 
   /** Caller holds the same admission lock and owner/session locks as other AI work. */
-  public Work claimCoach(long owner, long session, long operation, int previous, Supplier<Prompt> prompt) {
+  public Work claimCoach(long owner, long session, long operation, int previous,
+      String promptVersion, Supplier<Prompt> prompt) {
     checkTaskQuota(owner, "COACH", config.coachGlobalRpm, config.coachUserRpm, config.coachGlobalConcurrent,
         "COACH_QUOTA", "Đã tới hạn mức góp ý. Bạn có thể tiếp tục hội thoại và thử lại sau.");
-    return start(session, operation, previous, prompt.get(), null);
+    return start(session, operation, previous, prompt.get(), promptVersion);
   }
 
   public Work claimExplanation(long owner, long session, long operation, int previous, Supplier<Prompt> prompt) {
@@ -81,10 +82,10 @@ public class AiRequestCoordinator {
     return config.totalAttemptLimit > 0 && aiWork.totalAttempts() >= config.totalAttemptLimit;
   }
 
-  private Work start(long session, long operation, int previous, Prompt prompt, String feedbackVersion) {
+  private Work start(long session, long operation, int previous, Prompt prompt, String promptVersion) {
     int attempt = previous + 1;
-    aiWork.claimRequest(attempt, config.leaseSeconds, feedbackVersion, operation);
-    aiWork.startAttempt(operation, attempt, provider.providerName(), provider.model());
+    aiWork.claimRequest(attempt, config.leaseSeconds, promptVersion, operation);
+    aiWork.startAttempt(operation, attempt, provider.providerName(), provider.model(prompt));
     return new Work(session, operation, attempt, prompt);
   }
 

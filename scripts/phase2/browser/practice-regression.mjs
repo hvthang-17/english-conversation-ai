@@ -114,6 +114,16 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
       }
     }
     if (route === `${sessionPath}/messages/2/coach` && options.method === 'POST') {
+      if (scenario === 'coach-retry') {
+        fixture.coachCalls ??= []
+        fixture.coachCalls.push(url.searchParams.get('retry'))
+        if (fixture.coachCalls.length === 1) {
+          const response = json({ code: 'COACH_PROVIDER_503', message: 'Gemini tạm thời không khả dụng (503).' }, 503)
+          response.headers.set('Retry-After', '2')
+          return response
+        }
+        return json({ code: 'COACH_PROVIDER_500', message: 'Gemini gặp lỗi nội bộ (500). Đã hết lượt phân tích cho câu này.' }, 502)
+      }
       return json({ messageId: '2', answeredQuestion: true, relevanceFeedbackVi: 'Đúng trọng tâm.',
         grammarOk: true, grammarFeedbackVi: 'Ngữ pháp phù hợp.', correctedSentence: 'I would like tea.',
         vocabularyLevel: 'A2', levelMatchVi: 'Phù hợp.', vocabularyTipVi: 'Dùng would like.' })
@@ -151,8 +161,9 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
   }
 }
 
+const voiceLabels = { 'Ghi câu trả lời': 'Bắt đầu nói', 'Dừng ghi âm': 'Dừng nói' }
 const button = label => `[...document.querySelectorAll('button')].find(button =>
-  (button.getAttribute('aria-label') ?? button.innerText.trim()) === ${JSON.stringify(label)})`
+  ${JSON.stringify([label, voiceLabels[label] ?? label])}.includes(button.getAttribute('aria-label') ?? button.innerText.trim()))`
 const hasReadyButton = label => `Boolean(${button(label)} && !${button(label)}.disabled)`
 const hasText = text => `Boolean(document.body?.innerText.includes(${JSON.stringify(text)}))`
 const transcriptHasNewReply = `Boolean(document.querySelector('.practice-transcript')?.textContent.includes(${JSON.stringify(newReply)}))`
@@ -284,13 +295,31 @@ async function coachVocabulary(chrome) {
   return { pass: true, reproduced }
 }
 
+async function coachRetry(chrome) {
+  await click(chrome, 'Phân tích câu này')
+  await chrome.wait(hasText('không khả dụng (503)'), 'specific provider error')
+  assert.equal(await chrome.js("document.querySelector('.coach-error button')?.disabled"), true)
+  await chrome.wait(hasReadyButton('Thử phân tích lại'), 'cooldown ended')
+  assert.deepEqual(await chrome.js('window.fixture.coachCalls'), [null])
+  await chrome.js("document.querySelector('.coach-error button').focus()")
+  for (const type of ['keyDown', 'keyUp']) {
+    await chrome.run('Input.dispatchKeyEvent', { type, key: 'Enter', code: 'Enter',
+      windowsVirtualKeyCode: 13, text: type === 'keyDown' ? '\r' : '' })
+  }
+  await chrome.wait(hasText('Đã hết lượt phân tích'), 'retry exhausted')
+  assert.deepEqual(await chrome.js('window.fixture.coachCalls'), [null, 'true'])
+  assert.equal(await chrome.js("document.querySelector('.coach-error button') === null"), true)
+  return { pass: true, reproduced: false }
+}
+
 const scenarios = {
+  'coach-retry': coachRetry,
   'coach-vocabulary': coachVocabulary,
   'explanation-503': explanation503,
   'polling-order': pollingOrder,
   'microphone-ownership': microphoneOwnership,
 }
-const names = values.case ? [values.case] : Object.keys(scenarios)
+const names = values.case ? [values.case] : Object.keys(scenarios).filter(name => !values.baseline || name !== 'coach-retry')
 for (const name of names) {
   if (!Object.hasOwn(scenarios, name)) throw Error(`Unknown case: ${name}. Choose ${Object.keys(scenarios).join(', ')}.`)
 }
@@ -301,6 +330,9 @@ await withChrome('practice', async chrome => {
     let script
     let result
     try {
+      if (name === 'coach-retry') {
+        await chrome.run('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+      }
       script = await chrome.run('Page.addScriptToEvaluateOnNewDocument', {
         source: `(${installFixture})(${[name, newReply, explanation, mutationReply].map(value => JSON.stringify(value)).join(',')})`,
       })
@@ -310,6 +342,7 @@ await withChrome('practice', async chrome => {
     } catch (error) {
       result = { pass: false, reproduced: false, fixtureError: error.message }
     } finally {
+      if (name === 'coach-retry') await chrome.run('Emulation.clearDeviceMetricsOverride')
       if (script) await chrome.run('Page.removeScriptToEvaluateOnNewDocument', { identifier: script.identifier })
     }
     const evidence = { name, environment: chrome.environment, cache: 'disabled', ...result }

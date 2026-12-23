@@ -28,4 +28,28 @@ Ba lượt Gemini và một lượt Azure thành công. Trong lần này không 
 - Báo cáo và metadata hai ca COACH nằm tại `.runtime/chrome-coach-live-1420/report.json` và `attempts.tsv` cùng thư mục.
 - Đây là kiểm tra luồng trên Chrome với mic giả và dịch vụ thật. Các mẫu đơn chưa đủ để tính P95, kết luận chất lượng chung ở A2/B1 hoặc xác nhận thiết bị mic vật lý.
 
+## Kiểm tra lại COACH ngày 17/12/2026
+
+Chrome 138 headless, dữ liệu tổng hợp, MySQL riêng trên 3307 và `gemini-3.5-flash-lite`. Các ca này dùng bàn phím để kiểm tra góp ý và gửi tiếp, không gọi Azure. Tổng cộng 11 lần gọi Gemini gồm 8 CHAT và 3 COACH.
+
+| Ca | Góp ý | Lượt tiếp theo |
+| --- | --- | --- |
+| B1 · Hẹn làm bài nhóm | HTTP 200 sau 6,93 giây. Chrome hiển thị bản sửa `we meets → we meet`, giữ nguyên thư viện, thứ Năm lúc 6 giờ và lý do chọn nơi yên tĩnh. | CHAT thành công sau 4,95 giây, khi COACH vẫn đang chạy. |
+| A2 · Câu lạc bộ, lần mở đầu tiên | Gemini trả 503 ở CHAT sau khi người học gửi câu đầu tiên. Ca này dừng trước bước COACH. | Chưa kiểm tra ở buổi này. |
+| A2 · Câu lạc bộ, buổi mới | COACH trả `COACH_PROVIDER_503` sau 6,85 giây. Chưa có bản sửa để đánh giá cách dùng “at the weekend”. | CHAT thành công sau 1,37 giây trong lúc chờ COACH. |
+| A2 · Thử lại câu lỗi | Khôi phục dữ liệu hội thoại và 4 lần gọi của buổi mới vào schema thử khác. Mở lại lỗi giữ nguyên 4 lần. Bấm **Thử phân tích lại** phát sinh đúng 1 lần, Gemini trả 503 sau 1,59 giây. Chrome báo hết lượt và ẩn nút. | Không gửi thêm CHAT. |
+
+Thời gian trong bảng lấy từ `ai_attempts.latency_ms`. Không có bằng chứng quy lỗi 503 cho nội dung câu hoặc JSON Schema. Kịch bản thử lại thành công sau 503 đã qua với provider giả trong `TurnCoachMysqlTest`. Báo cáo local nằm ở `.runtime/coach-live-v4/`, `.runtime/coach-live-v4-a2/` và `.runtime/coach-v4-retry/` (mỗi thư mục có `report.json` và `attempts.tsv`).
+
+## Đối chứng model qua API ngày 17/12/2026
+
+Từ 23:06:02 đến 23:06:25 giờ Việt Nam, gọi trực tiếp Gemini với câu và lời chào của buổi A2 thứ hai trong bài thử Chrome. Dùng cùng khóa, một nội dung yêu cầu do backend tạo từ `turn-coach-v4`, cùng JSON Schema và giới hạn 1.536 token. Đảo thứ tự ở cặp thứ hai. Đây là phép thử riêng ngoài Chrome, không tính vào 11 lần ở trên.
+
+| Model | Thứ tự gọi | HTTP | Thời gian từng lần |
+| --- | --- | --- | --- |
+| `gemini-3.5-flash-lite` | 1, 4 | 503, 503 | 1.588 ms, 2.391 ms |
+| `gemini-3.1-flash-lite` | 2, 3 | 200, 200 | 6.611 ms, 3.426 ms |
+
+Cả hai lỗi 503 đều có trạng thái `UNAVAILABLE` và dấu hiệu quá tải trong thông báo Google. Hai kết quả của 3.1 qua kiểm tra JSON, đánh giá câu phù hợp, đúng ngữ pháp và từ vựng A2. Trường `correctedSentence` khác nguyên văn trong cả hai lần. Phép đo chỉ lưu cờ so sánh nên chưa xác định được khác biệt về nghĩa. Hai mẫu mỗi model chỉ phản ánh thời điểm thử. Metadata nằm ở `.runtime/coach-model-comparison/results.jsonl`. Có thể [đổi riêng model COACH](../setup.md#gemini-azure-và-kiểm-thử-giọng-nói).
+
 Xem [danh mục nghiệm thu](README.md), [biên bản tích hợp G6](g6-conversation-acceptance.md) và [hướng dẫn kiểm thử](../testing.md).

@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 @FeatureEnabled(FeatureEnabled.Feature.CORE)
 public class ChatSettings {
     public final boolean enabled;
-    public final String apiKey, model, fingerprintSecret, pricingReference;
+    public final String apiKey, model, coachModel, fingerprintSecret, pricingReference;
     public final int timeoutSeconds,
             leaseSeconds,
             maxAttempts,
@@ -33,6 +33,10 @@ public class ChatSettings {
         enabled = e.getProperty("app.gemini.enabled", Boolean.class, false);
         apiKey = e.getProperty("GEMINI_API_KEY", "");
         model = e.getProperty("GEMINI_CHAT_MODEL", "");
+        String coachOverride = e.getProperty("GEMINI_COACH_MODEL", "").strip();
+        if (!coachOverride.isEmpty() && !coachOverride.matches("[a-zA-Z0-9][a-zA-Z0-9._-]{0,119}"))
+            throw new IllegalStateException("Invalid GEMINI_COACH_MODEL: expected a model ID");
+        coachModel = coachOverride.isEmpty() ? model : coachOverride;
         fingerprintSecret = e.getProperty("CHAT_FINGERPRINT_SECRET", "");
         timeoutSeconds = number(e, "timeout-seconds", 30, 1, 60);
         leaseSeconds = timeoutSeconds + 30;

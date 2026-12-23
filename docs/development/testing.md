@@ -66,6 +66,8 @@ node scripts/phase2/browser/measure-login.mjs
 
 `--baseline` xác nhận các triệu chứng trước sửa. Khi sửa xong, chạy chế độ mặc định để kiểm tra hành vi đúng. Có thể chọn một ca bằng `--case explanation-503`, `--case polling-order` hoặc `--case microphone-ownership`. Mỗi lần chạy ghi file JSON vào một thư mục mới dưới `.runtime/system-audit-t01/`. Đo login khi bộ đo tải khác đã dừng để giảm nhiễu. Với admission, dùng script hiện có và chỉ định thư mục riêng cho lần mới qua `-EvidenceDirectory`. [Biên bản số đo và điều kiện](acceptance/system-audit-baseline.md)
 
+Kiểm tra riêng góp ý bằng `node scripts/phase2/browser/practice-regression.mjs --case coach-retry`. API giả trả 503 kèm thời gian chờ. Chrome kiểm tra nút bị khóa, không tự gửi lại, chỉ thêm `retry=true` khi bấm và ẩn nút sau lần thất bại cuối cùng. Xem thêm [kết quả với Gemini thật](acceptance/g6-live-chrome.md#kiểm-tra-lại-coach-ngày-17122026).
+
 ## Nghiệm thu cải tiến giao diện
 
 Dùng checklist và quy trình bằng chứng trong [Quy chuẩn cải tiến giao diện](interface-design-standard.md#8-quy-trình-áp-dụng-bắt-buộc) cho mỗi đợt UI. Build thành công không thay thế kiểm tra thị giác, trạng thái, bàn phím, responsive và tương phản. Chỉnh quy chuẩn thuần tài liệu chỉ cần kiểm tra liên kết và tính nhất quán; không cần chạy ứng dụng.

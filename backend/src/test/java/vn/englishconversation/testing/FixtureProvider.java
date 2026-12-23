@@ -9,6 +9,7 @@ import vn.englishconversation.ai.provider.TextProvider;
 /** Offline provider shared by integration tests; rejects calls inside transactions. */
 public class FixtureProvider implements TextProvider {
     public void reset() {
+      coachFailure = null;
       turnCoachOutput = VALID_TURN_COACH;
       calls.set(0);
       timeout = false;
@@ -33,6 +34,7 @@ public class FixtureProvider implements TextProvider {
     public volatile String explanationOutput = VALID_EXPLANATION;
     public volatile Prompt lastPrompt;
     public volatile String turnCoachOutput = VALID_TURN_COACH;
+    public volatile Outcome coachFailure;
     public volatile CountDownLatch entered;
     public volatile CountDownLatch release;
     public volatile boolean pauseCoachOnly;
@@ -84,6 +86,7 @@ public class FixtureProvider implements TextProvider {
       if (prompt.waveAudio() != null)
         return new Outcome(transcriptionOutput, "fixture-only", "wave-fixture",
             40L, 6L, false, null, false, false, 0);
+      if (coachPrompt && coachFailure != null) return coachFailure;
       if (coachPrompt)
         return new Outcome(turnCoachOutput, model(), "coach-fixture", 21L, 8L,
             false, null, false, false, 0);

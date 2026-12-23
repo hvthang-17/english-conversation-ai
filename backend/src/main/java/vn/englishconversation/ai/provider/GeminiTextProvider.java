@@ -21,7 +21,7 @@ public class GeminiTextProvider implements TextProvider {
   private static final Logger log = LoggerFactory.getLogger(GeminiTextProvider.class);
   private final ChatSettings settings;
   private final HttpClient client;
-  private final URI endpoint;
+  private final URI testEndpoint;
   private final ObjectMapper json = new ObjectMapper();
 
   @org.springframework.beans.factory.annotation.Autowired
@@ -32,18 +32,14 @@ public class GeminiTextProvider implements TextProvider {
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build(),
-        URI.create(
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-                + (settings.model.isBlank() ? "not-configured" : settings.model)
-                + ":generateContent"));
+        null);
   }
 
-  // Test constructor accepts a local server; runtime endpoint is fixed above, never supplied by
-  // user input.
+  // Tests may supply a local server. Runtime requests always use the Google API host.
   public GeminiTextProvider(ChatSettings settings, HttpClient client, URI endpoint) {
     this.settings = settings;
     this.client = client;
-    this.endpoint = endpoint;
+    this.testEndpoint = endpoint;
   }
 
   @Override
@@ -57,6 +53,11 @@ public class GeminiTextProvider implements TextProvider {
   @Override
   public String model() {
     return settings.model.isBlank() ? "NOT_CONFIGURED" : settings.model;
+  }
+
+  @Override
+  public String model(Prompt prompt) {
+    return "coach".equals(prompt.task()) ? settings.coachModel : model();
   }
 
   public String payload(Prompt prompt) {
@@ -108,6 +109,9 @@ public class GeminiTextProvider implements TextProvider {
     if (!ready()) return Outcome.failure("AI_NOT_CONFIGURED", false, false, 0);
     CompletableFuture<HttpResponse<byte[]>> future = null;
     try {
+      String selectedModel = model(prompt);
+      URI endpoint = testEndpoint != null ? testEndpoint : URI.create(
+          "https://generativelanguage.googleapis.com/v1beta/models/" + selectedModel + ":generateContent");
       var request =
           HttpRequest.newBuilder(endpoint)
               .timeout(Duration.ofSeconds(settings.timeoutSeconds))
@@ -133,9 +137,12 @@ public class GeminiTextProvider implements TextProvider {
         return Outcome.failure("PROVIDER_RATE_LIMIT", false, true, retry);
       }
       if (status >= 500) {
-        boolean transcription = prompt.waveAudio() != null;
-        String code = transcription && status == 503 ? "PROVIDER_UNAVAILABLE" : "PROVIDER_UNCERTAIN";
-        log.warn("Gemini API task={} status={} code={}", transcription ? "transcription" : "text", status, code);
+        String code = switch (prompt.task()) {
+          case "coach" -> "PROVIDER_HTTP_" + status;
+          case "transcription" -> status == 503 ? "PROVIDER_UNAVAILABLE" : "PROVIDER_UNCERTAIN";
+          default -> "PROVIDER_UNCERTAIN";
+        };
+        log.warn("Gemini API task={} status={} code={}", prompt.task(), status, code);
         return Outcome.failure(code, true, false, 0);
       }
       if (status < 200 || status >= 300)
@@ -148,7 +155,7 @@ public class GeminiTextProvider implements TextProvider {
       int limit = settings.outputLimit;
       if (!prompt.schema().isEmpty()) limit = 16000;
       if (prompt.waveAudio() != null) limit = settings.inputLimit;
-      return parse(response.body(), limit);
+      return parse(response.body(), limit, selectedModel);
     } catch (TimeoutException e) {
       if (future != null) future.cancel(true);
       return Outcome.failure("PROVIDER_TIMEOUT", true, false, 0);
@@ -158,6 +165,8 @@ public class GeminiTextProvider implements TextProvider {
       return Outcome.failure("PROVIDER_INTERRUPTED", true, false, 0);
     } catch (ExecutionException e) {
       Throwable cause = e.getCause();
+      if (cause instanceof HttpTimeoutException && !(cause instanceof HttpConnectTimeoutException))
+        return Outcome.failure("PROVIDER_TIMEOUT", true, false, 0);
       boolean notSent =
           cause instanceof ConnectException || cause instanceof HttpConnectTimeoutException;
       return Outcome.failure(
@@ -168,10 +177,10 @@ public class GeminiTextProvider implements TextProvider {
   }
 
   public Outcome parse(byte[] bytes) {
-    return parse(bytes, settings.outputLimit);
+    return parse(bytes, settings.outputLimit, model());
   }
 
-  private Outcome parse(byte[] bytes, int outputLimit) {
+  private Outcome parse(byte[] bytes, int outputLimit, String selectedModel) {
     try {
       var root = json.readTree(bytes);
       var candidate = root.path("candidates").path(0);
@@ -195,7 +204,7 @@ public class GeminiTextProvider implements TextProvider {
           thought = token(usage, "thoughtsTokenCount");
       if (output != null && thought != null) output = Math.addExact(output, thought);
       String actual = safe(root.path("modelVersion").asString(""), 150);
-      if (actual == null) actual = model();
+      if (actual == null) actual = selectedModel;
       return new Outcome(
           value,
           actual,

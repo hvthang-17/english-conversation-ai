@@ -61,7 +61,9 @@ Trong buổi đang luyện, **Giải thích câu này** trên câu AI gần nh�
 
 Buổi mới kết thúc cần ít nhất một lượt người học được AI trả lời thành công để tính hoàn thành và tạo nhận xét. Nếu chưa có lượt như vậy, giao diện giải thích lý do và vẫn cho đọc hội thoại đã lưu. Khi mở lại buổi VOICE đang luyện, hệ thống khôi phục bản chép lời gốc còn hạn hoặc tiếp tục theo dõi lần chép đang xử lý.
 
-Phân tích lỗi: giữ nguyên hội thoại và cho tạo lại phản hồi. Buổi hoàn thành và trạng thái tạo phản hồi là hai trạng thái riêng.
+Nếu góp ý từng câu gặp lỗi tạm thời, học viên có thể tiếp tục trò chuyện. Khi còn lượt, giao diện hiển thị thời gian chờ và nút **Thử phân tích lại**. Bấm nút có thể dùng thêm hạn mức Gemini. Mở lại câu cũ không tự gọi lại tác vụ đã thất bại.
+
+Nếu phân tích cuối buổi gặp lỗi, giữ nguyên hội thoại và cho tạo lại phản hồi. Buổi hoàn thành và trạng thái tạo phản hồi là hai trạng thái riêng.
 
 ## Lịch sử và xóa
 Xem danh sách → mở buổi thuộc sở hữu → đọc lại → chọn xóa → hiển thị tác động theo chính sách → xác nhận → xóa dữ liệu liên quan đúng chính sách.
