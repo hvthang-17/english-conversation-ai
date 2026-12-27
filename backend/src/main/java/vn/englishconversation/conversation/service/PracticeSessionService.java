@@ -177,6 +177,7 @@ public class PracticeSessionService {
     long operation = addRequest(owner, id, "CHAT", "turn:" + key, fingerprint);
     long turn = addTurn(id, count + 1, key, fingerprint,
         audioId == null ? "LEARNER_TEXT" : "LEARNER_AUDIO", operation);
+    if (audioId == null && "VOICE".equals(session.mode())) voiceDrafts.expireSessionDrafts(id);
     practices.addLearnerMessage(id, turn, text, audioId == null ? "TEXT" : "AUDIO", audioId);
     return claimConversation(owner, id, operation, 0, memory);
   }

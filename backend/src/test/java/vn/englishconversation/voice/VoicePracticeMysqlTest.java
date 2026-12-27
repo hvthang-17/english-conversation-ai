@@ -204,6 +204,77 @@ class VoicePracticeMysqlTest extends FullSystemMysqlFixture {
     }
   }
 
+  @org.springframework.beans.factory.annotation.Autowired
+  vn.englishconversation.voice.service.VoiceDraftService drafts;
+
+  @org.springframework.beans.factory.annotation.Autowired
+  org.springframework.transaction.PlatformTransactionManager transactions;
+
+  @Test
+  void rollbackRestoresLearningDataAndDoesNotAffectOtherAccounts() {
+    var first = owner();
+    var second = owner();
+    service.create(first, voicePractice());
+    service.create(second, voicePractice());
+    var tx = new org.springframework.transaction.support.TransactionTemplate(transactions);
+    tx.executeWithoutResult(status -> {
+      learning.deleteAll(first);
+      assertEquals(0, learning.history(first, 0, 10).total());
+      assertEquals(1, learning.history(second, 0, 10).total());
+      status.setRollbackOnly();
+    });
+    assertEquals(1, learning.history(first, 0, 10).total());
+  }
+
+  @Test
+  void lateTranscriptCannotRestoreDiscardedRecording() throws Exception {
+    var owner = owner();
+    long id = Long.parseLong(service.create(owner, voicePractice()).id());
+    WaveAudio wave = WaveAudio.read(wave(16000, 123, 1));
+    var entered = new CountDownLatch(1);
+    var release = new CountDownLatch(1);
+    provider.entered = entered;
+    provider.release = release;
+    try (var pool = Executors.newVirtualThreadPerTaskExecutor()) {
+      var upload = pool.submit(() -> service.uploadVoice(owner, id, "cancel-in-flight", wave, false));
+      try {
+        assertTrue(entered.await(5, TimeUnit.SECONDS));
+        drafts.discardByRequest(owner, id, "cancel-in-flight");
+      } finally {
+        release.countDown();
+        provider.entered = null;
+        provider.release = null;
+      }
+      var result = upload.get(5, TimeUnit.SECONDS);
+      assertEquals("EXPIRED", result.status());
+      assertNull(result.transcript());
+      assertTrue(service.recoverVoice(owner, id).isEmpty());
+      assertNull(jdbc.queryForObject("SELECT storage_key FROM audio_submissions WHERE id=?",
+          String.class, Long.parseLong(result.id())));
+    }
+  }
+
+  @Test
+  void discardLostResponseAndRejectDraftFromPreviousTurn() {
+    var owner = owner();
+    var other = owner();
+    long id = Long.parseLong(service.create(owner, voicePractice()).id());
+    WaveAudio wave = WaveAudio.read(wave(16000, 123, 1));
+    service.uploadVoice(owner, id, "lost-response", wave, false);
+    assertEquals(404, assertThrows(ApiException.class,
+        () -> drafts.discardByRequest(other, id, "lost-response")).status);
+    assertTrue(service.recoverVoice(owner, id).isPresent());
+    drafts.discardByRequest(owner, id, "lost-response");
+    drafts.discardByRequest(owner, id, "lost-response");
+    assertTrue(service.recoverVoice(owner, id).isEmpty());
+    var old = service.uploadVoice(owner, id, "old-recording", wave, false);
+    service.send(owner, id, new SendTextRequest("Soup please.", "replacement-text"));
+    assertTrue(service.recoverVoice(owner, id).isEmpty());
+    assertEquals(409, assertThrows(ApiException.class,
+        () -> service.confirmVoice(owner, id, Long.parseLong(old.id()), "Old text.")).status);
+    assertEquals(1, service.get(owner, id).learnerTurns());
+  }
+
   @Test
   void voiceKeepsDraftSeparateAndClaimsOneEditedTurn() {
     var owner = owner();

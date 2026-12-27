@@ -310,6 +310,12 @@ export function VoiceTurn({ sessionId, disabled, pronunciationAvailable, onConfi
   }, [disabled, draft, status])
 
   function discard() {
+    if (!draft && recording && encoded.current) {
+      return act('Đang hủy bản ghi…', async signal => {
+        await mutateJson(`${path}/by-request?clientRequestId=${encodeURIComponent(recording.key)}`, undefined, 'DELETE', signal)
+        if (!signal.aborted) clear()
+      })
+    }
     if (!draft || draft.status === 'EXPIRED' || draft.status === 'CONFIRMED') {
       clear(); setError('')
       return

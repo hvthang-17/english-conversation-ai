@@ -24,6 +24,7 @@ export function App() {
   const [listeningAvailable, setListeningAvailable] = useState(false)
   const [pronunciationAvailable, setPronunciationAvailable] = useState(false)
   const returnTo = useRef('')
+  const [scopeKnown, setScopeKnown] = useState(false)
   const capabilitiesRequest = useRef<Promise<Capabilities>>(Promise.resolve(noCapabilities))
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -49,6 +50,9 @@ export function App() {
       const learning = features.learningWorkspaceAvailable === true
       const catalog = features.lessonCatalogAvailable === true
       if (!controller.signal.aborted) {
+        setScopeKnown([features.learningWorkspaceAvailable, features.lessonCatalogAvailable,
+          features.lessonMaterialsAvailable, features.listeningAvailable, features.pronunciationAvailable]
+          .every(flag => typeof flag === 'boolean'))
         setLearningAvailable(learning)
         setLessonCatalogAvailable(catalog)
         setLessonMaterialsAvailable(features.lessonMaterialsAvailable === true)
@@ -140,7 +144,7 @@ export function App() {
   if (page === 'forgot-password' || page === 'reset-password') return <PublicLayout compact={page === 'reset-password'}><RecoveryPanel key={`${page}:${recoveryRevision}`} mode={page} onReset={() => setUser(null)} /></PublicLayout>
   if (user && page === 'data') return <AppFrame page="data" email={user.email} isAdmin={false}
     learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} pending={pending} onLogout={() => void logout()}>
-    <LearningDataPanel learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} onSessionExpired={onSessionExpired} />
+    <LearningDataPanel scopeKnown={scopeKnown} learningAvailable={learningAvailable} lessonCatalogAvailable={lessonCatalogAvailable} lessonMaterialsAvailable={lessonMaterialsAvailable} listeningAvailable={listeningAvailable} pronunciationAvailable={pronunciationAvailable} onSessionExpired={onSessionExpired} />
   </AppFrame>
   if (user && page !== 'account') return <Suspense fallback={<p role="status">Đang mở không gian học…</p>}><LearningWorkspace key={user.id}
     page={(learningAvailable && laterPages.includes(page)) || (lessonCatalogAvailable && catalogPages.includes(page))

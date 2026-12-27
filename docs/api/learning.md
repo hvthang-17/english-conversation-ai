@@ -9,7 +9,7 @@ Các route dưới `/api/v1/learning` xác thực bằng Session. Backend xác �
 | POST /cards/{id}/attempts | Body `{"result":"REMEMBERED","clientRequestId":"review-request-01"}`. Ghi một attempt FLASHCARD và cập nhật thẻ. |
 | GET /history?page=0&size=12 | Lịch sử mới nhất trước, gồm cả buổi có thể tiếp tục. Cùng định dạng phân trang với thẻ. |
 | DELETE /history/{id} | 204. Xóa buổi, transcript và nhận xét. Thẻ đã lưu giữ bản sao và mất liên kết nguồn. |
-| DELETE /data | 204. Xóa toàn bộ buổi, transcript, nhận xét, thẻ và attempt của owner. |
+| DELETE /data | 204. Ở cấu hình FULL, xóa buổi, bản ghi tạm, nhận xét, sổ tay và lịch sử ôn, dấu lưu bài, lượt nghe và phát âm, lộ trình, mốc hoàn thành, thời gian học, huy hiệu và thông báo kết quả của người gọi. Giữ tài khoản, hồ sơ, ảnh và lịch nhắc học. |
 | GET /stats | Số buổi hoàn thành, tin nhắn LEARNER, ngày luyện, tối đa 30 ngày có luyện gần nhất, chủ đề, số tin nhắn nguồn khác nhau có lỗi theo nhóm và tối đa 5 bài gợi ý. |
 
 Danh sách nhận size từ 1 đến 50. Cùng mã attempt và kết quả được xử lý idempotent. Cùng mã và kết quả khác trả 409. Chi tiết lịch sử dùng lại GET practice-sessions/{id} và GET practice-sessions/{id}/feedback. Khi xin xóa toàn bộ, giao diện yêu cầu xác nhận riêng trước khi gọi DELETE.

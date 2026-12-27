@@ -97,6 +97,13 @@ public class PracticeController {
     return voice.confirmVoice(owner, id, audioId, request.content(), request.assessPronunciation());
   }
 
+  @DeleteMapping("/{id}/audio/by-request")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  public void discardByRequest(@AuthenticationPrincipal AccountPrincipal owner, @PathVariable long id,
+      @RequestParam String clientRequestId) {
+    voice.discardByRequest(owner, id, clientRequestId);
+  }
+
   @DeleteMapping("/{id}/audio/{audioId}")
   @ResponseStatus(HttpStatus.NO_CONTENT)
   public void discardVoice(

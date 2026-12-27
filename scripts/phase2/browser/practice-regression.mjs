@@ -10,7 +10,7 @@ const { values } = parseArgs({ options: { baseline: { type: 'boolean' }, case: {
 // Executed before the application's first script in each fresh document.
 function installFixture(scenario, newReply, explanation, mutationReply) {
   const fixture = window.fixture = {
-    micStarts: 0, activeTracks: 0, peakTracks: 0, tracksStopped: 0,
+    coachPosts: 0, deletes: 0, micStarts: 0, activeTracks: 0, peakTracks: 0, tracksStopped: 0,
     explanationPosts: 0, explanationErrors: 0, explanationReadsAfterPost: 0,
     statusReads: 0, pendingStatusReads: 0, peakStatusReads: 0,
   }
@@ -61,7 +61,22 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
     const url = new URL(input, location.href)
     if (url.origin !== location.origin) throw Error('The fixture allows only same-origin requests.')
     const route = url.pathname
-    if (route === '/api/v1/system/features') return json({ learningWorkspaceAvailable: true, lessonCatalogAvailable: true })
+    if (route === '/api/v1/system/features') {
+      if (scenario === 'unknown-scope') return json({}, 503)
+      return json({ learningWorkspaceAvailable: true, lessonCatalogAvailable: true,
+        lessonMaterialsAvailable: true, listeningAvailable: true, pronunciationAvailable: true })
+    }
+    if (route.endsWith('/coach-practice')) {
+      fixture.coachPosts++
+      return json({ overall: 80, words: [] })
+    }
+    if (route.endsWith('/audio') && options.method === 'POST') {
+      fixture.uploadKey = options.body.get('clientRequestId')
+      throw new TypeError('Fixture lost response')
+    }
+    if (route.endsWith('/audio/by-request') && options.method === 'DELETE')
+      fixture.cancelKey = url.searchParams.get('clientRequestId')
+    if (route.endsWith('/learning/data') && options.method === 'DELETE') fixture.deletes++
     if (route === '/api/v1/auth/me') return json({ id: '7', email: 'fixture@example.invalid', role: 'LEARNER', status: 'ACTIVE' })
     if (route === '/api/v1/auth/csrf') return json({ token: 'fixture', headerName: 'X-CSRF-TOKEN' })
     if (route === sessionPath) {
@@ -152,12 +167,21 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
       fixture.activeTracks--
     } }] }
   } })
+  window.OfflineAudioContext = class {
+    async decodeAudioData() {
+      return { length: 16000, numberOfChannels: 1, getChannelData: () => new Float32Array(16000).fill(0.1) }
+    }
+  }
   window.MediaRecorder = class {
     static isTypeSupported() { return true }
     mimeType = 'audio/webm'
     state = 'inactive'
     start() { this.state = 'recording' }
-    stop() { this.state = 'inactive'; queueMicrotask(() => this.onstop?.()) }
+    stop() {
+      this.state = 'inactive'
+      this.ondataavailable?.({ data: new Blob(['fixture']) })
+      queueMicrotask(() => this.onstop?.())
+    }
   }
 }
 
@@ -253,7 +277,7 @@ async function microphoneOwnership(chrome) {
     const { micStarts, peakTracks, tracksStopped } = window.fixture
     return { micStarts, peakTracks, tracksStopped }
   })()`)
-  const bothStopButtonsVisible = await chrome.js(`Boolean(${button('Dừng ghi âm')} && ${button('Dừng & chấm')})`)
+  const bothStopButtonsVisible = await chrome.js(`Boolean(${button('Dừng ghi âm')} && ${button('Dừng thu')})`)
   const result = {
     pass: micStarts === 1 && peakTracks === 1 && !bothStopButtonsVisible,
     reproduced: micStarts === 2 && peakTracks === 2 && tracksStopped === 0 && bothStopButtonsVisible,
@@ -269,9 +293,20 @@ async function microphoneOwnership(chrome) {
     await chrome.js(`${button('Ghi câu trả lời')}.click()`)
     assert.equal(await chrome.js('window.fixture.micStarts'), 2)
     await chrome.js('window.fixture.grantPermission()')
-    await click(chrome, 'Dừng & chấm')
+    await click(chrome, 'Dừng thu')
     await chrome.wait(`window.fixture.activeTracks === 0 && ${hasReadyButton('Ghi câu trả lời')}`, 'Coach released the microphone')
     assert.equal(await chrome.js('window.fixture.peakTracks'), 1)
+    await chrome.wait(hasReadyButton('Gửi chấm'), 'manual confirmation')
+    assert.equal(await chrome.js('window.fixture.coachPosts'), 0)
+    await click(chrome, 'Hủy bản đọc')
+    await chrome.js(`window.fixture.holdPermission = false
+      const originalTimeout = window.setTimeout
+      window.setTimeout = (fn, ms, ...args) => originalTimeout(fn, ms === 30000 ? 50 : ms, ...args)`)
+    await click(chrome, 'Bấm đọc lại')
+    await chrome.wait(hasReadyButton('Gửi chấm'), 'automatic stop')
+    assert.equal(await chrome.js('window.fixture.coachPosts'), 0)
+    await click(chrome, 'Gửi chấm')
+    await chrome.wait('window.fixture.coachPosts === 1', 'explicit upload')
     result.reverseOrderAndPermissionPassed = true
   }
   return result
@@ -312,7 +347,43 @@ async function coachRetry(chrome) {
   return { pass: true, reproduced: false }
 }
 
+async function lostUpload(chrome) {
+  await click(chrome, 'Bắt đầu nói')
+  await click(chrome, 'Dừng nói')
+  await click(chrome, 'Bỏ bản ghi')
+  await chrome.wait('Boolean(window.fixture.uploadKey && window.fixture.cancelKey === window.fixture.uploadKey)', 'matching cancellation')
+  await chrome.wait(hasReadyButton('Bắt đầu nói'), 'ready after discard')
+  return { pass: true }
+}
+
+async function deletionScope(chrome) {
+  await chrome.run('Emulation.setDeviceMetricsOverride', { width: 360, height: 760, deviceScaleFactor: 1, mobile: true })
+  await chrome.js("location.hash = '/data'")
+  await click(chrome, 'Xóa dữ liệu luyện tập')
+  await chrome.wait(hasText('huy hiệu và thông báo kết quả'), 'full deletion scope')
+  await chrome.wait(`document.activeElement === ${button('Hủy')}`, 'safe cancel focus')
+  await chrome.run('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', windowsVirtualKeyCode: 13 })
+  await chrome.run('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 })
+  await chrome.wait(hasReadyButton('Xóa dữ liệu luyện tập'), 'cancelled by keyboard')
+  assert.equal(await chrome.js('window.fixture.deletes'), 0)
+  await click(chrome, 'Xóa dữ liệu luyện tập')
+  await click(chrome, 'Xác nhận xóa dữ liệu luyện tập')
+  await chrome.wait(hasText('Đã xóa dữ liệu luyện tập.'), 'fixture deletion complete')
+  assert.equal(await chrome.js('window.fixture.deletes'), 1)
+  await chrome.run('Emulation.clearDeviceMetricsOverride')
+  return { pass: true }
+}
+
+async function unknownScope(chrome) {
+  await chrome.wait(hasText('Chưa xác định được phạm vi xóa'), 'missing scope warning')
+  assert.equal(await chrome.js(`${button('Xóa dữ liệu luyện tập')}.disabled`), true)
+  return { pass: true }
+}
+
 const scenarios = {
+  'lost-upload': lostUpload,
+  'deletion-scope': deletionScope,
+  'unknown-scope': unknownScope,
   'coach-retry': coachRetry,
   'coach-vocabulary': coachVocabulary,
   'explanation-503': explanation503,
@@ -336,8 +407,8 @@ await withChrome('practice', async chrome => {
       script = await chrome.run('Page.addScriptToEvaluateOnNewDocument', {
         source: `(${installFixture})(${[name, newReply, explanation, mutationReply].map(value => JSON.stringify(value)).join(',')})`,
       })
-      await chrome.run('Page.navigate', { url: `${chrome.app}/?case=${name}#/practice/1` })
-      await chrome.wait(`location.search === '?case=${name}' && ${hasText('Practice fixture')}`, 'fixture practice screen')
+      await chrome.run('Page.navigate', { url: `${chrome.app}/?case=${name}#/${name === 'unknown-scope' ? 'data' : 'practice/1'}` })
+      await chrome.wait(`location.search === '?case=${name}' && ${hasText(name === 'unknown-scope' ? 'Dữ liệu học tập của tôi' : 'Practice fixture')}`, 'fixture practice screen')
       result = await scenarios[name](chrome)
     } catch (error) {
       result = { pass: false, reproduced: false, fixtureError: error.message }

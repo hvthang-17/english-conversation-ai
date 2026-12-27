@@ -12,7 +12,7 @@ public final class PronunciationData {
   public record Attempt(long id, long drillId, String drillMode, String referenceText, String locale,
                         String assessmentVersion, String status, String errorCode, String recognizedText,
                         BigDecimal overall, BigDecimal accuracy, BigDecimal fluency, BigDecimal completeness,
-                        List<Word> words, String createdAt) {}
+                        List<Word> words, String createdAt, BigDecimal previousOverall) {}
 
   public record History(List<Attempt> attempts, int page, boolean hasNext) {}
 

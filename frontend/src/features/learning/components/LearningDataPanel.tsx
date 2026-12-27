@@ -9,11 +9,12 @@ type Props = {
   lessonCatalogAvailable: boolean
   lessonMaterialsAvailable: boolean
   listeningAvailable: boolean
+  scopeKnown: boolean
   pronunciationAvailable: boolean
   onSessionExpired: () => void
 }
 
-export function LearningDataPanel({ learningAvailable, lessonCatalogAvailable, lessonMaterialsAvailable, listeningAvailable, pronunciationAvailable, onSessionExpired }: Props) {
+export function LearningDataPanel({ scopeKnown, learningAvailable, lessonCatalogAvailable, lessonMaterialsAvailable, listeningAvailable, pronunciationAvailable, onSessionExpired }: Props) {
   const [confirming, setConfirming] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -27,6 +28,7 @@ export function LearningDataPanel({ learningAvailable, lessonCatalogAvailable, l
   }, [confirming])
 
   async function deleteData() {
+    if (!scopeKnown || pending) return
     setPending(true)
     setError('')
     setMessage('')
@@ -57,15 +59,16 @@ export function LearningDataPanel({ learningAvailable, lessonCatalogAvailable, l
     <section className="learning-data-danger" aria-labelledby="learning-data-delete-title"><h2 id="learning-data-delete-title">Xóa dữ liệu luyện tập</h2><p>Chỉ thực hiện khi bạn muốn bắt đầu lại. Thao tác này không thể hoàn tác.</p>
     <p className="learning-data-retained"><Icon name="shield" size={20} />Tài khoản, hồ sơ, ảnh đại diện và lịch học được giữ.</p>
     {error ? <p role="alert">{error}</p> : null}
-    {confirming ? <div className="notice notice-danger">
+    {!scopeKnown && <p role="alert">Chưa xác định được phạm vi xóa. Hãy tải lại trang trước khi tiếp tục.</p>}
+    {confirming && scopeKnown ? <div className="notice notice-danger">
       <p>{learningAvailable
-        ? 'Hệ thống sẽ xóa buổi luyện, phản hồi, thẻ đã lưu và lịch sử ôn tập. '
+        ? 'Hệ thống sẽ xóa buổi luyện, bản ghi tạm, phản hồi, sổ tay, thẻ đã lưu, lịch sử ôn tập, lộ trình, mốc hoàn thành bài học, thời gian học, huy hiệu và thông báo kết quả. '
         : lessonMaterialsAvailable ? 'Sổ tay và lịch sử ôn sẽ được xóa. ' : null}{lessonCatalogAvailable ? 'Yêu thích và Học sau sẽ được xóa. ' : null}{listeningAvailable ? 'Bản nháp và kết quả luyện nghe sẽ được xóa. ' : null}{pronunciationAvailable ? 'Bản ghi tạm và kết quả phát âm sẽ được xóa. ' : null}Tài khoản, hồ sơ, ảnh đại diện và lịch học được giữ.</p>
       <div className="actions">
         <button ref={cancelButton} type="button" disabled={pending} onClick={() => setConfirming(false)}>Hủy</button>
         <button type="button" className="button-danger" disabled={pending} onClick={() => void deleteData()}>{pending ? 'Đang xóa…' : 'Xác nhận xóa dữ liệu luyện tập'}</button>
       </div>
-    </div> : <button ref={deleteTrigger} className="button-danger" type="button" aria-expanded={confirming} onClick={() => { returnFocus.current = true; setConfirming(true); setMessage('') }}>Xóa dữ liệu luyện tập</button>}
+    </div> : <button disabled={!scopeKnown || pending} ref={deleteTrigger} className="button-danger" type="button" aria-expanded={confirming} onClick={() => { returnFocus.current = true; setConfirming(true); setMessage('') }}>Xóa dữ liệu luyện tập</button>}
     <p>Để xóa toàn bộ tài khoản, mở <a href="#/account">Tài khoản</a>.</p>
     </section>
   </section>

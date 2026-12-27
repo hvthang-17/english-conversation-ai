@@ -30,6 +30,12 @@ Danh sách **Khám phá bài học** xếp bài thuộc chủ đề đã chọn 
 
 Mở đề công khai từ menu **Luyện nghe** hoặc trong chi tiết bài → bắt đầu hoặc tiếp tục → nghe ở 1× hoặc 0,75× → lưu nháp hoặc nộp bài → xem từng đáp án, điểm, lời thoại và bản dịch. Nháp đã lưu có thể tiếp tục trên thiết bị khác. Nếu thiết bị khác đã lưu thay đổi mới hơn, tải lại bản nháp từ máy chủ. Xem điểm và lời thoại của lượt đã nộp trong **Lịch sử luyện nghe**. Làm lại mở lượt mới với phần lời thoại và đáp án ẩn. [API luyện nghe](../api/listening.md)
 
+## Luyện phát âm
+
+Khi mở một kết quả, người học thấy điểm trước và mức thay đổi nếu có lượt chấm tương thích của cùng bài. Đổi trang lịch sử không thay đổi lượt dùng để so sánh. Nếu thiếu điểm hoặc vừa đổi câu mẫu hay phiên bản chấm, giao diện chỉ hiện dữ liệu có thể xác minh.
+
+Luyện theo mẫu, đọc lại câu đã sửa và chấm giọng nói trong hội thoại dùng chung [hạn mức phát âm](../api/pronunciation.md#hạn-mức-chấm-phát-âm). Hết lượt chấm không kết thúc hội thoại. Người học vẫn có thể nói hoặc nhập câu nếu còn lượt hội thoại.
+
 ## Chat văn bản
 
 Ở trang chi tiết tình huống có nhiều cặp vai, đổi **Vai của bạn** hoặc **Người đối thoại**. Hai ô chọn đồng bộ theo các cặp đã cấu hình, cập nhật bối cảnh và mục tiêu tương ứng. Sau đó chọn chế độ và bắt đầu. Muốn luyện vai kia, mở một buổi mới trong cùng bài. [Quyết định chọn vai](../decisions/0011-scenario-role-selection.md)
@@ -56,6 +62,8 @@ Khi không có micro hoặc xử lý âm thanh lỗi, người học có thể c
 
 ## Kết thúc và phản hồi
 Kết thúc → chốt trạng thái buổi → mở toàn bộ hội thoại để đọc đối chiếu và nghe lại khi có giọng phù hợp → tạo phản hồi → hiển thị điểm tốt, các mục sửa và từ/mẫu câu → người học chọn lưu để ôn.
+
+Khi đọc lại câu đã sửa, **Dừng thu** hoặc hết 30 giây chỉ dừng ghi. Người học chọn **Gửi chấm**, **Ghi lại** hoặc **Hủy bản đọc**. Chỉ **Gửi chấm** mới tải âm thanh lên. Quy tắc này áp dụng riêng cho phần đọc lại.
 
 Trong buổi đang luyện, **Giải thích câu này** trên câu AI gần nhất cho xem cách nói đơn giản hơn. Người học có thể tiếp tục hội thoại và mở nghĩa tiếng Việt khi cần. Giao diện thử đọc lại trạng thái sau lỗi mạng tạm thời. Phần ghi hội thoại và đọc lại lần lượt dùng micro. Ở chế độ nghe, phụ đề gốc vẫn do người học điều khiển. Tổng kết hiển thị tối đa ba nhóm lỗi lặp ở ít nhất hai câu người học, mỗi nhóm có một ví dụ sửa.
 

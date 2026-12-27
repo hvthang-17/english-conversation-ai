@@ -111,6 +111,12 @@ public class ConversationPronunciation {
         if (status == STATUS_ROLLED_BACK) files.remove(key);
       }
     });
+    // Only charge a usable recording. The same transaction consumes PENDING_PREPARATION.
+    if (!scoring.reserveUserRequest(user)) {
+      files.remove(key);
+      setPreparation(audioId, "SKIPPED", "PRONUNCIATION_QUOTA");
+      return;
+    }
     String operation = "voice:" + audioId;
     String version = provider.assessmentVersion(false);
     long request = persistence.createRequest(user, session, operation, raw.requestFingerprint(), version);

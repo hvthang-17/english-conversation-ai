@@ -95,7 +95,20 @@ public class PronunciationRepository {
   }
 
   public Optional<Attempt> find(long user, long id) {
-    return db.find("SELECT * FROM pronunciation_attempts WHERE user_id=? AND id=? AND mode='SCRIPTED'", user, id)
+    // Compare stored snapshots in history order, independent of the current drill and history page.
+    return db.find("""
+        SELECT p.*, CASE WHEN p.status='SUCCEEDED' AND p.overall_score IS NOT NULL THEN (
+          SELECT prev.overall_score FROM pronunciation_attempts prev
+          WHERE prev.user_id=p.user_id AND prev.id<p.id AND prev.mode=p.mode
+            AND prev.drill_id=p.drill_id AND prev.drill_mode=p.drill_mode
+            AND prev.status='SUCCEEDED' AND prev.overall_score IS NOT NULL
+            AND prev.provider=p.provider AND prev.locale=p.locale
+            AND CAST(prev.assessment_version AS BINARY)=CAST(p.assessment_version AS BINARY)
+            AND CAST(prev.reference_text_snapshot AS BINARY)=CAST(p.reference_text_snapshot AS BINARY)
+          ORDER BY prev.id DESC LIMIT 1
+        ) END AS previous_overall
+        FROM pronunciation_attempts p WHERE p.user_id=? AND p.id=? AND p.mode='SCRIPTED'
+        """, user, id)
         .map(this::attempt);
   }
 
@@ -136,7 +149,7 @@ public class PronunciationRepository {
         return Optional.empty();
       }
       if (!reserveCall.getAsBoolean()) {
-        failPending(id, request, "AZURE_QUOTA");
+        failPending(id, request, "PRONUNCIATION_PROVIDER_QUOTA");
         return Optional.empty();
       }
       int run = (int) row.number("attempt_count") + 1;
@@ -295,6 +308,7 @@ public class PronunciationRepository {
         row.text("status"), row.text("error_code"), row.text("recognized_text"),
         (BigDecimal) row.data().get("overall_score"), (BigDecimal) row.data().get("accuracy"),
         (BigDecimal) row.data().get("fluency"), (BigDecimal) row.data().get("completeness"),
-        detail == null ? List.of() : Arrays.asList(json.readValue(detail, Word[].class)), row.text("created_at"));
+        detail == null ? List.of() : Arrays.asList(json.readValue(detail, Word[].class)), row.text("created_at"),
+        (BigDecimal) row.data().get("previous_overall"));
   }
 }

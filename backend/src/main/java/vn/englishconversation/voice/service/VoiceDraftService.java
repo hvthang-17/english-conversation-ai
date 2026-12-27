@@ -155,7 +155,7 @@ public class VoiceDraftService {
     return new VoiceDraft(Objects.toString(row.id(), null), expired ? "EXPIRED" : row.status(),
         expired ? null : row.draftTranscript(), expired ? null : row.draftUntil(),
         (int) row.durationMs(), row.errorCode(),
-        "FAILED".equals(row.status()) && row.retryable() && row.canReupload()
+        !expired && "FAILED".equals(row.status()) && row.retryable() && row.canReupload()
             && row.attemptCount() < config.maxAttempts,
         row.unknownOutcome(), row.retryAt());
   }
@@ -184,10 +184,25 @@ public class VoiceDraftService {
       sessions.requireVoiceMode(session);
       Work claimed = sessions.acceptLearner(owner, id, session, "audio:" + audioId, text, audioId, memory);
       voiceDrafts.confirmAudio(audioId);
+      voiceDrafts.expireSessionDrafts(id);
       pronunciation.schedule(id, audioId, assessPronunciation);
       return claimed;
     });
     return sessions.execute(owner, work);
+  }
+
+  public void discardByRequest(AccountPrincipal owner, long id, String clientRequestId) {
+    if (!clientRequestId.matches("[A-Za-z0-9_-]{8,64}"))
+      throw sessions.error(400, "INVALID_REQUEST_ID", "Mã yêu cầu bản ghi không hợp lệ.");
+    sessions.inTransaction().executeWithoutResult(ignored -> {
+      sessions.lock(owner, id);
+      sessions.expire(id);
+      voiceDrafts.priorAudio(id, clientRequestId).ifPresent(row -> {
+        if ("CONFIRMED".equals(row.status()))
+          throw sessions.error(409, "AUDIO_DISCARD_UNAVAILABLE", "Bản ghi đã được gửi.");
+        voiceDrafts.expireOperation(id, row.aiRequestId());
+      });
+    });
   }
 
   public void discardVoice(AccountPrincipal owner, long id, long audioId) {

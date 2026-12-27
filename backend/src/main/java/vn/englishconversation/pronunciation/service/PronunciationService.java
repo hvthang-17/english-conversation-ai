@@ -80,8 +80,8 @@ public class PronunciationService {
       var drill = store.activeDrill(drillId).orElseThrow(PronunciationService::missing);
       if (store.busy(user))
         throw new ApiException(409, "PRONUNCIATION_BUSY", "Một bản ghi đang được chấm. Hãy kiểm tra lịch sử.");
-      if (!store.reserveDaily(hash("pronunciation:user:" + user), dailyLimit))
-        throw new ApiException(429, "PRONUNCIATION_QUOTA", "Bạn đã dùng hết lượt chấm hôm nay.");
+      if (!reserveUserRequest(user))
+        throw userQuotaExceeded();
       String fileKey;
       try {
         fileKey = audio.save(wav.bytes());
@@ -125,6 +125,15 @@ public class PronunciationService {
     });
   }
 
+  // One reservation per new assessment, under the account lock. Provider retries share it.
+  boolean reserveUserRequest(long user) {
+    return store.reserveDaily(hash("pronunciation:user:" + user), dailyLimit);
+  }
+
+  private static ApiException userQuotaExceeded() {
+    return new ApiException(429, "PRONUNCIATION_QUOTA", "Bạn đã dùng hết lượt chấm phát âm hôm nay.");
+  }
+
   public boolean reserveProviderCall() {
     // Keep the existing shared quota bucket when switching pronunciation providers.
     return store.reserveDaily(hash("pronunciation:azure:global"), providerDailyLimit);
@@ -138,8 +147,9 @@ public class PronunciationService {
       throw new ApiException(503, "PRONUNCIATION_DISABLED", "Chấm phát âm chưa khả dụng.");
     if (store.busy(user))
       throw new ApiException(409, "PRONUNCIATION_BUSY", "Một bản ghi đang được chấm.");
-    if (!store.reserveDaily(hash("pronunciation:user:" + user), dailyLimit) || !reserveProviderCall())
-      throw new ApiException(429, "PRONUNCIATION_QUOTA", "Đã dùng hết lượt chấm hôm nay.");
+    if (!reserveUserRequest(user)) throw userQuotaExceeded();
+    if (!reserveProviderCall())
+      throw new ApiException(429, "PRONUNCIATION_PROVIDER_QUOTA", "Hệ thống đã dùng hết lượt chấm phát âm hôm nay.");
   }
 
   private String fingerprint(long user, long drill, String digest) {

@@ -85,13 +85,13 @@ export function AdminMetrics({ days, onSessionExpired }: SessionGuard & { days: 
           </tr>)}</tbody>
         </table>
       </div> : <p>Chưa có lượt gọi được ghi trong kỳ.</p>}
-      <p className="hint">Lỗi quota đếm theo lần gọi đã ghi nhận. Độ trễ và token chỉ tổng hợp những lần có số liệu. TTS tạo audio chưa có nhật ký lần gọi tại đây.</p>
+      <p className="hint">Lỗi hạn mức chỉ tính những lần đã gọi dịch vụ. Yêu cầu bị chặn trước khi gọi được loại khỏi thống kê. Độ trễ và token chỉ tổng hợp những lần có số liệu. TTS tạo audio chưa có nhật ký lần gọi tại đây.</p>
       </details>
       <details className="overview-ai-detail"><summary>Hạn mức ứng dụng đang đặt</summary>
         <ul>
           <li>Hội thoại: {limits.geminiGlobalPerMinute} lượt/phút toàn hệ thống, {limits.geminiUserPerMinute} lượt/phút mỗi người, {limits.geminiConcurrent} lượt đồng thời.
             {limits.geminiTotal > 0 ? ` Trần tổng ${limits.geminiTotal} lần gọi.` : ''}</li>
-          <li>Chấm phát âm: {limits.pronunciationUserPerDay} lượt/ngày mỗi người, {limits.pronunciationProviderPerDay} lượt/ngày toàn hệ thống.</li>
+          <li>Chấm phát âm dùng chung cho bài mẫu, hội thoại và đọc lại. Mỗi người có {limits.pronunciationUserPerDay} lượt/ngày. Hệ thống có {limits.pronunciationProviderPerDay} lần gọi/ngày, kể cả lần thử lại. Hạn mức đặt lại lúc 00:00 UTC.</li>
         </ul>
       </details>
     </section>

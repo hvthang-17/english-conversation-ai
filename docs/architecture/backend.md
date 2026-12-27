@@ -41,6 +41,14 @@ Bước reservation thuộc `ai/service/AiAdmissionService`: giữ GET_LOCK MySQ
 
 Mỗi buổi chỉ xử lý một lượt đang chờ theo thiết kế ban đầu; cần kiểm soát cạnh tranh ở backend, không chỉ disable nút. Retry phải phân biệt yêu cầu đã hoàn tất, đang chạy và thất bại. Chính sách lưu tin nhắn chờ phải được thiết kế cùng CHAT-01.
 
+## Hạn mức và lịch sử chấm phát âm
+
+Ba luồng chấm dùng chung bộ đếm ngày UTC trong `account_rate_limits`. Khi đã khóa tài khoản, `PronunciationService.reserveUserRequest` ghi một lượt cá nhân trong cùng giao dịch tạo yêu cầu. Với VOICE, worker khóa bản ghi đang chờ chuẩn bị và kiểm tra tệp trước khi ghi lượt. Hết hạn mức cá nhân thì xóa bản sao tạm và lưu lý do bỏ qua. Giao dịch tạo lượt CHAT đã kết thúc độc lập.
+
+Worker đặt chỗ trong hạn mức chung khi chuyển từng lần thử từ chờ sang đang chạy. Đọc lại đặt cả hai hạn mức khi nhận yêu cầu mới. Mã trùng hợp lệ trả kết quả đã ghi nhận. Dịch vụ chấm chạy ngoài giao dịch. Xem [hợp đồng chấm phát âm](../api/pronunciation.md#hạn-mức-chấm-phát-âm).
+
+Truy vấn chi tiết lọc theo người học và ID lượt. Truy vấn con tìm điểm tương thích gần nhất theo thứ tự ID giảm dần, dùng câu mẫu và cấu hình lưu tại thời điểm chấm. Danh sách phân trang không chạy truy vấn con này.
+
 ## Kiểm thử
 JUnit cho nghiệp vụ; Spring Boot Test/MockMvc cho HTTP và bảo mật; kiểm thử dữ liệu với MySQL tương thích khi có migration/query. Không gọi Gemini thật trong test mặc định.
 

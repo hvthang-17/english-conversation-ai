@@ -52,6 +52,12 @@ Từ BR-14, dùng `test-admission.ps1 -EvidenceDirectory '.runtime/br14/recheck'
 
 Khi hoàn thành, ghi lệnh đã chạy và kết quả; nêu lỗi do môi trường hoặc phần chưa chạy. Không viết test chỉ để khớp đúng câu chữ tài liệu hay lặp lại implementation.
 
+## Hồi quy hạn mức và so sánh điểm phát âm
+
+Sau khi build frontend, chạy `node scripts/phase2/browser/pronunciation-regression.mjs` từ gốc dự án. Chrome dùng API giả trên loopback để kiểm tra so sánh qua hai trang lịch sử, điểm 0, trường hợp thiếu điểm trước và khả năng tiếp tục VOICE khi hết lượt chấm.
+
+Trong `scripts/phase2/test-mysql.ps1`, hai lớp `PronunciationQuotaMysqlTest` và `PronunciationComparisonMysqlTest` dùng schema riêng và dịch vụ giả. Lớp đầu chạy đồng thời hai worker, kiểm tra thử lại, từ chối trước khi gọi và thống kê quản trị. Lớp sau kiểm tra chủ sở hữu, cấu hình chấm và thứ tự lượt qua nhiều trang. Dùng thêm `scripts/phase2/test-pronunciation.ps1` để kiểm tra profile G5.
+
 ## Baseline rà soát hệ thống T01
 
 Các script Chrome dùng Node 24.19+ trong nhánh 24 và Chrome cài trên máy, với build production và API base `/api/v1`. Đặt `CHROME_PATH` trỏ đến tệp thực thi nếu Chrome ở ngoài Program Files trên Windows hoặc ngoài `PATH` trên các hệ điều hành khác. Script mở Chrome headless với profile riêng, phục vụ `frontend/dist` trên loopback và dùng API/micro giả. Chạy ở gốc repository sau khi cài dependencies frontend.

@@ -158,6 +158,51 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acqu
     }
   }, [])
 
+  const [pendingClip, setPendingClip] = useState<Blob | null>(null)
+
+  async function submitClip() {
+    if (!pendingClip || checking) return
+    const blob = pendingClip
+    const version = generation.current
+    setPendingClip(null)
+    setError('')
+    setChecking(true)
+    try {
+      const wav = await toWave(blob, 30)
+      if (version !== generation.current) return
+      const form = new FormData()
+      form.set('file', wav, 'coach-retry.wav')
+      form.set('reference', reference)
+      form.set('clientRequestId', crypto.randomUUID())
+      const controller = new AbortController()
+      request.current = controller
+      const res = await mutateForm(`practice-sessions/${sessionId}/coach-practice`, form, controller.signal) as {
+        recognizedText?: string; overall?: number; accuracy?: number; fluency?: number
+        words?: { word: string; accuracy: number | null; errorCode: string | null; phonemes?: { expectedIpa: string; accuracy: number | null }[] }[]
+      }
+      if (version !== generation.current) return
+      setRetryResult({
+        status: 'SUCCEEDED',
+        overall: res.overall ?? null,
+        accuracy: res.accuracy ?? null,
+        fluency: res.fluency ?? null,
+        recognizedText: res.recognizedText ?? '',
+        words: (res.words ?? []).map(w => ({
+          word: w.word,
+          accuracy: w.accuracy ?? null,
+          errorCode: w.errorCode,
+          phonemes: (w.phonemes ?? []).map(p => ({ expectedIpa: p.expectedIpa, accuracy: p.accuracy })),
+        })),
+      })
+    } catch (failure) {
+      if (version !== generation.current) return
+      if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
+      else setError(failure instanceof Error ? failure.message : 'Chưa chấm được lần đọc lại.')
+    } finally {
+      if (version === generation.current) setChecking(false)
+    }
+  }
+
   async function toggleMic() {
     if (checking || starting) return
     if (recording && recorderRef.current) {
@@ -169,6 +214,8 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acqu
     const releaseMic = acquireMic()
     if (!releaseMic) return
     setError('')
+    setPendingClip(null)
+    setRetryResult(null)
     const version = generation.current
     setStarting(true)
     let stream: MediaStream | undefined
@@ -188,42 +235,8 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acqu
         if (version !== generation.current) return
         setRecording(false)
         const blob = new Blob(chunks, { type: recorder.mimeType || codec })
-        if (!blob.size) return
-        setChecking(true)
-        try {
-          const wav = await toWave(blob, 30)
-          if (version !== generation.current) return
-          const form = new FormData()
-          form.set('file', wav, 'coach-retry.wav')
-          form.set('reference', reference)
-          form.set('clientRequestId', crypto.randomUUID())
-          const controller = new AbortController()
-          request.current = controller
-          const res = await mutateForm(`practice-sessions/${sessionId}/coach-practice`, form, controller.signal) as {
-            recognizedText?: string; overall?: number; accuracy?: number; fluency?: number
-            words?: { word: string; accuracy: number | null; errorCode: string | null; phonemes?: { expectedIpa: string; accuracy: number | null }[] }[]
-          }
-          if (version !== generation.current) return
-          setRetryResult({
-            status: 'SUCCEEDED',
-            overall: res.overall ?? null,
-            accuracy: res.accuracy ?? null,
-            fluency: res.fluency ?? null,
-            recognizedText: res.recognizedText ?? '',
-            words: (res.words ?? []).map(w => ({
-              word: w.word,
-              accuracy: w.accuracy ?? null,
-              errorCode: w.errorCode,
-              phonemes: (w.phonemes ?? []).map(p => ({ expectedIpa: p.expectedIpa, accuracy: p.accuracy })),
-            })),
-          })
-        } catch (failure) {
-          if (version !== generation.current) return
-          if (failure instanceof ApiError && failure.status === 401) onSessionExpired()
-          else setError(failure instanceof Error ? failure.message : 'Chưa chấm được lần đọc lại.')
-        } finally {
-          if (version === generation.current) setChecking(false)
-        }
+        if (blob.size) setPendingClip(blob)
+        else setError('Bản ghi trống. Hãy ghi lại.')
       }
       recorder.onerror = () => {
         recorder.onstop = null
@@ -250,15 +263,20 @@ function CoachPracticeMic({ sessionId, reference, speech, onSessionExpired, acqu
   }
 
   return <div className="coach-retry-box">
-    <p className="coach-muted">Bản ghi chỉ được gửi khi bạn bấm chấm.</p>
+    <p className="coach-muted">Ghi tối đa 30 giây. Bản ghi chỉ được gửi khi bạn bấm “Gửi chấm”.</p>
     <div className="coach-section-title">
       <strong>Đọc lại câu này để kiểm tra</strong>
       <button type="button" className={recording ? 'button-danger coach-mic-btn' : 'button-primary coach-mic-btn'}
         disabled={checking || starting || micInUseByVoice} onClick={() => void toggleMic()}>
         <Icon name={recording ? 'close' : 'microphone'} size={20} />
-        {recording ? 'Dừng & chấm' : checking ? 'Đang chấm…' : starting ? 'Đang chờ quyền micro…' : 'Bấm đọc lại'}
+        {recording ? 'Dừng thu' : checking ? 'Đang chấm…' : starting ? 'Đang chờ quyền micro…' : pendingClip ? 'Ghi lại' : 'Bấm đọc lại'}
       </button>
     </div>
+    {pendingClip && <div className="actions">
+      <span role="status">Đã dừng thu. Bản ghi chưa được gửi.</span>
+      <button type="button" className="button-primary" onClick={() => void submitClip()}>Gửi chấm</button>
+      <button type="button" onClick={() => setPendingClip(null)}>Hủy bản đọc</button>
+    </div>}
     {micInUseByVoice ? <p role="status" className="coach-muted">Phần ghi hội thoại đang dùng micro.</p> : null}
     {error ? <p role="alert" className="form-error">{error}</p> : null}
     {retryResult ? <PronunciationDetails result={retryResult} content={reference} speech={speech} /> : null}
@@ -443,6 +461,8 @@ function pronunciationStatus(result: Pronunciation) {
   if (result.status === 'NOT_RECORDED') return 'Chưa có thông tin chấm phát âm cho lượt này.'
   if (result.status === 'INSUFFICIENT_EVIDENCE') return 'Hệ thống chưa nhận được đủ tiếng nói rõ để chấm. Hãy thử nói rõ hơn ở lượt tiếp theo.'
   switch (result.errorCode) {
+    case 'PRONUNCIATION_QUOTA': return 'Câu này chưa được chấm vì bạn đã hết lượt chấm phát âm trong ngày.'
+    case 'PRONUNCIATION_PROVIDER_QUOTA': return 'Khi bạn gửi câu này, hệ thống đã hết lượt chấm phát âm trong ngày.'
     case 'AZURE_QUOTA': return 'Đã chạm hạn mức chấm phát âm. Hãy thử sau.'
     case 'TOO_LONG': return 'Bản ghi vượt giới hạn chấm phát âm 30 giây.'
     case 'AUDIO_EXPIRED': return 'Bản ghi đã hết hạn để chấm phát âm.'

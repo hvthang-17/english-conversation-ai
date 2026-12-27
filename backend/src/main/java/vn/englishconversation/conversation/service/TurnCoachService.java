@@ -368,10 +368,11 @@ public class TurnCoachService {
       var replay = sessions.inTransaction().execute(ignored -> {
         sessions.lock(owner, sessionId);
         limits.expireCoachReading(owner.id(), work.request());
-        return new ReadingReplay(sessions.request(sessionId, work.request()).status(), store.result(work.request()));
+        return new ReadingReplay(sessions.request(sessionId, work.request()), store.result(work.request()));
       });
-      if ("UNKNOWN".equals(replay.status()))
+      if ("UNKNOWN".equals(replay.request().status()))
         throw new ApiException(409, "PRONUNCIATION_OUTCOME_UNKNOWN", "Chưa xác định được kết quả lần đọc. Hãy thu một bản mới để thử lại.");
+      if ("AZURE_QUOTA".equals(replay.request().errorCode())) throw providerQuotaExceeded();
       return replay.result().map(value -> json.readValue(value, Assessment.class)).orElseThrow(() ->
           new ApiException(409, "PRONUNCIATION_ALREADY_SUBMITTED", "Lần đọc này đang xử lý hoặc đã thất bại. Hãy đọc lại."));
     }
@@ -385,7 +386,7 @@ public class TurnCoachService {
       assessment = pron.assess(files.path(file), reference.strip(), "en-US");
       if (assessment == null) error = "INSUFFICIENT_EVIDENCE";
     } catch (PronunciationProvider.Failure e) {
-      error = "PRONUNCIATION_FAILED";
+      error = "AZURE_QUOTA".equals(e.getMessage()) ? "AZURE_QUOTA" : "PRONUNCIATION_FAILED";
       unknown = e.unknown();
     } catch (Exception e) {
       error = "PRONUNCIATION_FAILED";
@@ -408,11 +409,16 @@ public class TurnCoachService {
           (System.nanoTime() - started) / 1_000_000, null, null, failure, work.request(), 1);
       aiWork.completeRequest(status, false, failure, 0, work.request());
     }, () -> store.result(work.request()));
+    if ("AZURE_QUOTA".equals(failure) && !uncertain) throw providerQuotaExceeded();
     return result.map(value -> json.readValue(value, Assessment.class)).orElseThrow(() ->
         new ApiException(502, "PRONUNCIATION_FAILED", "Chưa chấm được phát âm. Hãy đọc lại một bản mới."));
   }
 
-  private record ReadingReplay(String status, Optional<String> result) {}
+  private record ReadingReplay(RequestState request, Optional<String> result) {}
+
+  private static ApiException providerQuotaExceeded() {
+    return new ApiException(429, "AZURE_QUOTA", "Dịch vụ chấm phát âm đã chạm hạn mức. Hãy thử sau.");
+  }
 
   private static ApiException pronunciationDisabled() {
     return new ApiException(503, "PRONUNCIATION_DISABLED", "Chấm phát âm chưa khả dụng.");

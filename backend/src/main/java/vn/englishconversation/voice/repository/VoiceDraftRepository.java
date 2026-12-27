@@ -60,7 +60,7 @@ public class VoiceDraftRepository {
   public void readyTranscript(String transcript,int ttl,long operation) {
     db.update("""
                 UPDATE audio_submissions SET status='READY',draft_transcript=?,
-                  transcript_expires_at=TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)) WHERE ai_request_id=?
+                  transcript_expires_at=TIMESTAMPADD(SECOND,?,UTC_TIMESTAMP(6)) WHERE ai_request_id=? AND status='TRANSCRIBING'
                 """, transcript, ttl, operation);
   }
 
@@ -83,7 +83,11 @@ public class VoiceDraftRepository {
         SELECT a.*, r.error_code, r.retryable, r.attempt_count,
           DATE_FORMAT(a.transcript_expires_at,'%Y-%m-%dT%H:%i:%sZ') AS draft_until,
           DATE_FORMAT(r.retry_not_before,'%Y-%m-%dT%H:%i:%sZ') AS retry_at,
-          COALESCE(a.transcript_expires_at<=UTC_TIMESTAMP(6),FALSE) AS draft_expired,
+          (COALESCE(a.transcript_expires_at<=UTC_TIMESTAMP(6),FALSE)
+            OR (a.status IN ('READY','FAILED') AND EXISTS (
+              SELECT 1 FROM conversation_turns newer
+              WHERE newer.session_id=a.session_id AND newer.turn_no>0
+                AND newer.ai_request_id>a.ai_request_id))) AS draft_expired,
           a.expires_at>UTC_TIMESTAMP(6) AS can_reupload,
           COALESCE(t.status='UNKNOWN',FALSE) AS unknown_outcome
         FROM audio_submissions a JOIN ai_requests r ON r.id=a.ai_request_id
@@ -101,6 +105,13 @@ public class VoiceDraftRepository {
           UPDATE audio_submissions SET status='CONFIRMED',draft_transcript=NULL,transcript_expires_at=NULL,
             confirmed_at=UTC_TIMESTAMP(6) WHERE id=?
           """, audio);
+  }
+
+  public void expireOperation(long session, long operation) {
+    db.update("""
+        UPDATE audio_submissions SET status='EXPIRED',draft_transcript=NULL,transcript_expires_at=NULL
+        WHERE session_id=? AND ai_request_id=? AND status IN ('TRANSCRIBING','READY','FAILED')
+        """, session, operation);
   }
 
   public void expireAudio(long audio) {

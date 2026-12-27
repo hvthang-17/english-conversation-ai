@@ -18,6 +18,7 @@ type Attempt = {
   overall: number | null; accuracy: number | null; fluency: number | null; completeness: number | null
 }
 type History = { attempts: Attempt[]; page: number; hasNext: boolean }
+type AttemptDetail = Attempt & { previousOverall: number | null }
 
 const api = 'pronunciation'
 const inProgress = (status: string) => status === 'PENDING' || status === 'RUNNING'
@@ -83,6 +84,7 @@ function statusText(status: string, error: string | null) {
   if (status === 'SUCCEEDED') return 'Đã chấm.'
   if (status === 'INSUFFICIENT_EVIDENCE') return 'Chưa đủ tiếng nói để chấm. Hãy thu lại ở nơi yên tĩnh.'
   if (status === 'UNKNOWN') return 'Chưa xác định được kết quả. Bạn có thể thu một bản mới.'
+  if (error === 'PRONUNCIATION_PROVIDER_QUOTA') return 'Khi xử lý bản ghi này, hệ thống đã hết lượt chấm phát âm trong ngày.'
   if (error === 'AZURE_QUOTA') return 'Dịch vụ đã chạm hạn mức. Hãy thử sau.'
   return 'Chấm thất bại. Bạn có thể nghe mẫu và thu một bản mới.'
 }
@@ -142,7 +144,7 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
   if (linkedAttemptId && /^[1-9]\d{0,18}$/.test(linkedAttemptId)) return <section className="pronunciation-screen">
     <a className="back-link" href="#/notifications"><Icon name="back" />Về thông báo</a>
     <PageHeading id="linked-pronunciation-title" title="Lượt luyện phát âm" />
-    <AttemptResult id={linkedAttemptId} previousAttempts={history?.attempts ?? []}
+    <AttemptResult key={linkedAttemptId} id={linkedAttemptId}
       onSessionExpired={onSessionExpired} onFinished={refresh} speech={speech} canPlay onPlay={speech.stop} />
     <a className="back-link" href="#/pronunciation">Mở lịch sử phát âm</a>
   </section>
@@ -183,7 +185,6 @@ export function PronunciationScreen({ onSessionExpired, lessonId, selectedDrillI
         }} /> : null}
 
       {attemptId !== undefined ? <AttemptResult key={attemptId} id={attemptId}
-        previousAttempts={history?.attempts ?? []}
         onSessionExpired={() => expired.current()} onFinished={refresh}
         speech={speech} canPlay={mic.phase === 'idle'} onPlay={() => preview.current?.pause()} /> : null}
     </div>{!lessonId && <section className="pronunciation-history" aria-labelledby="pronunciation-history-title">
@@ -323,11 +324,11 @@ function DrillRecorder({ drill, scoringAvailable, onSubmitted, onSessionExpired,
   </section>
 }
 
-function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, speech, canPlay, onPlay }: {
-  id: number | string; previousAttempts: Attempt[]; onSessionExpired: () => void; onFinished: () => void
+function AttemptResult({ id, onSessionExpired, onFinished, speech, canPlay, onPlay }: {
+  id: number | string; onSessionExpired: () => void; onFinished: () => void
   speech: ReturnType<typeof useSpeech>; canPlay: boolean; onPlay: () => void
 }) {
-  const [attempt, setAttempt] = useState<Attempt | null>(null)
+  const [attempt, setAttempt] = useState<AttemptDetail | null>(null)
   const [error, setError] = useState('')
   const [retry, setRetry] = useState(0)
   const callbacks = useRef({ onSessionExpired, onFinished })
@@ -339,7 +340,7 @@ function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, spe
     let wasPending = false
     async function load() {
       try {
-        const value = await getJson(`${api}/attempts/${id}`, action.signal) as Attempt
+        const value = await getJson(`${api}/attempts/${id}`, action.signal) as AttemptDetail
         if (action.signal.aborted) return
         setAttempt(value)
         if (inProgress(value.status)) {
@@ -381,13 +382,11 @@ function AttemptResult({ id, previousAttempts, onSessionExpired, onFinished, spe
           })}
         </dl>
         {(() => {
-          const prev = previousAttempts.find(a => a.id < attempt.id && a.drillId === attempt.drillId
-            && a.referenceText === attempt.referenceText && a.locale === attempt.locale
-            && a.assessmentVersion === attempt.assessmentVersion && a.status === 'SUCCEEDED' && a.overall !== null)
-          if (!prev || prev.overall === null || attempt.overall === null) return null
-          const delta = Math.round((attempt.overall - prev.overall) * 10) / 10
+          const { previousOverall, overall } = attempt
+          if (previousOverall == null || overall == null) return null
+          const delta = Math.round((overall - previousOverall) * 10) / 10
           return <p className="notice" role="status">
-            <strong>So sánh với lần trước:</strong> {prev.overall} → {attempt.overall}/100 ({delta >= 0 ? `+${delta}` : delta} điểm)
+            <strong>So sánh với lần trước:</strong> {previousOverall} → {overall}/100 ({delta >= 0 ? `+${delta}` : delta} điểm)
           </p>
         })()}
         {attempt.words.length ? <>
