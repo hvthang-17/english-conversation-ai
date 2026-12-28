@@ -111,7 +111,7 @@ function PlanContent({ id, initial, todayOnly, onCreated, onRefresh, onOpenPlan,
   const visibleItems = todayOnly ? [...todayItems, ...overdueItems] : progressItems
   const completedItems = progressItems.filter(item => item.status === 'COMPLETED').length
   const suggestions = useApiQuery<Recommendation[]>(recommendationPath + (plan?.focusSkill ? '?focus=' + plan.focusSkill : ''), onSessionExpired)
-  const scheduledSources = new Set(todayOnly ? visibleItems.filter(item => item.status === 'PLANNED')
+  const scheduledSources = new Set(todayOnly ? (detail?.items ?? []).filter(item => item.status === 'PLANNED')
     .map(item => item.lessonId ? 'LESSON:' + item.lessonId : 'REVIEW_ITEM:' + item.reviewItemId) : [])
   const availableSuggestions = (suggestions.data ?? []).filter(entry => !scheduledSources.has(entry.type + ':' + entry.id))
 

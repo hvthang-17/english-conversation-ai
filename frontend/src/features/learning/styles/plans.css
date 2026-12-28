@@ -18,7 +18,7 @@
 .plan-completion progress::-webkit-progress-value { background: var(--primary); }
 .plan-completion progress::-moz-progress-bar { background: var(--primary); }
 .plan-management-actions { gap: 8px; }
-.plan-icon-action { width: 40px; height: 40px; min-height: 40px; padding: 9px; }
+.plan-icon-action { width: 44px; height: 44px; min-height: 44px; padding: 11px; }
 .plan-goal { padding: 20px 24px; border-left: 3px solid var(--primary); background: var(--primary-soft); border-radius: 0 var(--radius-control) var(--radius-control) 0; overflow-wrap: anywhere; }
 .plan-goal > p { font-size: 1.25rem; font-weight: 600; margin: 0 0 12px; }
 .plan-context { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; color: var(--text-muted); font-size: var(--font-size-meta); }
