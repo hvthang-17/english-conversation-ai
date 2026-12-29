@@ -13,7 +13,7 @@ class StarterMaterialsMigrationMysqlTest {
   @Test
   void upgradeFromV8PreservesHistoryBookmarksAndInterestsAcrossRestart() {
     String url = System.getenv("G3_UPGRADE_DB_URL");
-    if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/g3_test_[0-9a-f]{12}\\?connectionTimeZone=UTC"))
+    if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:(3306|3307)/g3_test_[0-9a-f]{12}\\?connectionTimeZone=UTC"))
       throw new IllegalStateException("Use a dedicated G3 upgrade schema");
     var source = new DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"),
         System.getenv("SPRING_DATASOURCE_PASSWORD"));

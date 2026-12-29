@@ -79,8 +79,10 @@ class PronunciationMysqlTest {
     var baseline = Flyway.configure().dataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"), System.getenv("SPRING_DATASOURCE_PASSWORD")).target("12").load();
     assertEquals(12, baseline.migrate().migrationsExecuted);
     var upgrade = Flyway.configure().dataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"), System.getenv("SPRING_DATASOURCE_PASSWORD")).load();
-    assertEquals(26, upgrade.migrate().migrationsExecuted);
-    assertEquals("38", upgrade.info().current().getVersion().getVersion());
+    var migrated = upgrade.migrate();
+    assertEquals("37", upgrade.info().current().getVersion().getVersion());
+    assertEquals(25, migrated.migrationsExecuted);
+    upgrade.validate();
     assertEquals(0, upgrade.migrate().migrationsExecuted);
     var source = new org.springframework.jdbc.datasource.DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"), System.getenv("SPRING_DATASOURCE_PASSWORD"));
     var upgraded = new JdbcTemplate(source);

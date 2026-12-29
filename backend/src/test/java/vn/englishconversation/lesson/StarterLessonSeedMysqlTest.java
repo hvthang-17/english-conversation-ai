@@ -133,7 +133,7 @@ class StarterLessonSeedMysqlTest {
 
   private static DriverManagerDataSource testDatabase(String variable) {
     String url = System.getenv(variable);
-    if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/g2_seed_[0-9a-f]{12}\\?connectionTimeZone=UTC"))
+    if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:(3306|3307)/g2_seed_[0-9a-f]{12}\\?connectionTimeZone=UTC"))
       throw new IllegalStateException("Set " + variable + " to a dedicated local G2 seed schema");
     return new DriverManagerDataSource(url, System.getenv("SPRING_DATASOURCE_USERNAME"),
         System.getenv("SPRING_DATASOURCE_PASSWORD"));

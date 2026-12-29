@@ -39,7 +39,7 @@ class SessionMysqlTest {
   static void isolatedDatabase(
       org.springframework.test.context.DynamicPropertyRegistry properties) {
     String url = System.getenv("G1_TEST_DB_URL");
-    if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:3306/g1_test_[0-9a-f]{12}\\?connectionTimeZone=UTC"))
+    if (url == null || !url.matches("jdbc:mysql://127\\.0\\.0\\.1:(3306|3307)/g1_test_[0-9a-f]{12}\\?connectionTimeZone=UTC"))
       throw new IllegalStateException("Use the isolated G1 MySQL test database");
     properties.add("spring.datasource.url", () -> url);
   }

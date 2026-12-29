@@ -10,13 +10,13 @@ const { values } = parseArgs({ options: { baseline: { type: 'boolean' }, case: {
 // Executed before the application's first script in each fresh document.
 function installFixture(scenario, newReply, explanation, mutationReply) {
   const fixture = window.fixture = {
-    coachPosts: 0, deletes: 0, micStarts: 0, activeTracks: 0, peakTracks: 0, tracksStopped: 0,
+    coachPosts: 0, deletes: 0, micStarts: 0, activeTracks: 0, peakTracks: 0, tracksStopped: 0, turnKeys: [],
     explanationPosts: 0, explanationErrors: 0, explanationReadsAfterPost: 0,
     statusReads: 0, pendingStatusReads: 0, peakStatusReads: 0,
   }
   const sessionPath = '/api/v1/practice-sessions/1'
   const session = {
-    id: '1', status: 'ACTIVE', mode: 'VOICE', title: 'Practice fixture', selectedLevel: 'A2',
+    id: '1', status: 'ACTIVE', mode: scenario === 'lost-turn' ? 'TEXT' : 'VOICE', title: 'Practice fixture', selectedLevel: 'A2',
     learnerRole: 'Guest', aiRole: 'Server', communicationGoal: 'Order tea',
     contextDescription: 'At a cafe', learnerTurns: 1, maxLearnerTurns: 20, pronunciationAvailable: false,
     messages: [
@@ -28,6 +28,9 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
     turns: [{ clientRequestId: 'opening', requestId: '1', turnNo: 0, status: 'SUCCEEDED' }],
     operation: null, hint: null,
   }
+  // Keep the mock server's accepted turn across a full browser reload.
+  const savedTurn = scenario === 'lost-turn' && sessionStorage.getItem('fixture-saved-turn')
+  if (savedTurn) Object.assign(session, JSON.parse(savedTurn))
   if (scenario === 'coach-vocabulary') {
     session.learnerTurns = 2
     session.messages.push({ id: '4', sender: 'LEARNER', content: 'Yes, please.' },
@@ -98,11 +101,25 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
       return json({ ...session, id: '2', title: 'Second practice fixture', messages: session.messages.slice(0, 1) })
     }
     if (route === `${sessionPath}/turns` && options.method === 'POST') {
+      if (scenario === 'lost-turn') {
+        const { clientRequestId, content } = JSON.parse(options.body)
+        fixture.turnKeys.push(clientRequestId)
+        if (fixture.turnKeys.length === 1) {
+          session.turns.push({ clientRequestId, turnNo: 2, status: 'SUCCEEDED' })
+          session.messages.push({ id: '4', sender: 'LEARNER', content },
+            { id: '5', sender: 'ASSISTANT', content: mutationReply })
+          session.learnerTurns++
+          sessionStorage.setItem('fixture-saved-turn', JSON.stringify(session))
+          throw new TypeError('Fixture lost turn response')
+        }
+        if (fixture.turnKeys[0] !== clientRequestId) return json({}, 409)
+        return json(session)
+      }
       acceptedMessage = { id: '5', sender: 'LEARNER', content: JSON.parse(options.body).content }
       return json(latestSnapshot())
     }
     if (/\/messages\/\d+\/explanation$/.test(route)) {
-      if (scenario !== 'explanation-503') return explanationStatus('NOT_STARTED')
+      if (!['explanation-503', 'explanation-timeout'].includes(scenario)) return explanationStatus('NOT_STARTED')
       if (options.method === 'POST') {
         fixture.explanationPosts++
         return explanationStatus('RUNNING')
@@ -110,6 +127,12 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
       if (fixture.explanationPosts === 0) return explanationStatus('NOT_STARTED')
       fixture.explanationReadsAfterPost++
       if (fixture.explanationReadsAfterPost === 1) {
+        if (scenario === 'explanation-timeout') {
+          return new Promise((_, reject) => options.signal.addEventListener('abort', () => {
+            fixture.abortReason = options.signal.reason.name
+            reject(options.signal.reason)
+          }, { once: true }))
+        }
         fixture.explanationErrors++
         return json({ code: 'FIXTURE_UNAVAILABLE' }, 503)
       }
@@ -185,9 +208,10 @@ function installFixture(scenario, newReply, explanation, mutationReply) {
   }
 }
 
-const voiceLabels = { 'Ghi câu trả lời': 'Bắt đầu nói', 'Dừng ghi âm': 'Dừng nói' }
+// Only historical builds used these labels. Current tests must match the actual controls.
+const legacy = { 'Bắt đầu nói': 'Ghi câu trả lời', 'Dừng nói': 'Dừng ghi âm' }
 const button = label => `[...document.querySelectorAll('button')].find(button =>
-  ${JSON.stringify([label, voiceLabels[label] ?? label])}.includes(button.getAttribute('aria-label') ?? button.innerText.trim()))`
+  ${JSON.stringify(values.baseline && legacy[label] ? [label, legacy[label]] : [label])}.includes(button.getAttribute('aria-label') ?? button.innerText.trim()))`
 const hasReadyButton = label => `Boolean(${button(label)} && !${button(label)}.disabled)`
 const hasText = text => `Boolean(document.body?.innerText.includes(${JSON.stringify(text)}))`
 const transcriptHasNewReply = `Boolean(document.querySelector('.practice-transcript')?.textContent.includes(${JSON.stringify(newReply)}))`
@@ -203,7 +227,7 @@ async function explanation503(chrome) {
   await chrome.wait('window.fixture.explanationErrors === 1', 'injected explanation GET 503')
   await settle(chrome)
   const controls = () => chrome.js(`({
-    recordingEnabled: ${hasReadyButton('Ghi câu trả lời')},
+    recordingEnabled: ${hasReadyButton('Bắt đầu nói')},
     finishEnabled: ${hasReadyButton('Kết thúc buổi')},
   })`)
   const after503 = await controls()
@@ -219,7 +243,9 @@ async function explanation503(chrome) {
   }
   assert.equal(await chrome.js('window.fixture.explanationPosts'), 1, 'Recovery must use status reads')
   return {
-    pass: after503.recordingEnabled && after503.finishEnabled && recoveredAutomatically,
+    pass: after503.recordingEnabled && after503.finishEnabled && recoveredAutomatically &&
+      afterRecoveryWindow.recordingEnabled && afterRecoveryWindow.finishEnabled &&
+      readsBeforeManualReload === 2 && !await chrome.js(hasText('Chưa tải được trạng thái giải thích.')),
     reproduced: !afterRecoveryWindow.recordingEnabled && !afterRecoveryWindow.finishEnabled &&
       readsBeforeManualReload === 1 && recoveredManually,
     after503, afterRecoveryWindow, recoveredAutomatically, recoveredManually, readsBeforeManualReload,
@@ -268,16 +294,16 @@ async function pollingOrder(chrome) {
 async function microphoneOwnership(chrome) {
   await click(chrome, 'Phân tích câu này')
   await chrome.wait(`Boolean(${button('Bấm đọc lại')})`, 'Coach recorder')
-  await click(chrome, 'Ghi câu trả lời')
+  await click(chrome, 'Bắt đầu nói')
   await chrome.wait('window.fixture.activeTracks === 1', 'first microphone track')
-  await chrome.wait(hasReadyButton('Dừng ghi âm'), 'VOICE recorder running')
+  await chrome.wait(hasReadyButton('Dừng nói'), 'VOICE recorder running')
   if (await chrome.js(hasReadyButton('Bấm đọc lại'))) await click(chrome, 'Bấm đọc lại')
   await settle(chrome)
   const { micStarts, peakTracks, tracksStopped } = await chrome.js(`(() => {
     const { micStarts, peakTracks, tracksStopped } = window.fixture
     return { micStarts, peakTracks, tracksStopped }
   })()`)
-  const bothStopButtonsVisible = await chrome.js(`Boolean(${button('Dừng ghi âm')} && ${button('Dừng thu')})`)
+  const bothStopButtonsVisible = await chrome.js(`Boolean(${button('Dừng nói')} && ${button('Dừng thu')})`)
   const result = {
     pass: micStarts === 1 && peakTracks === 1 && !bothStopButtonsVisible,
     reproduced: micStarts === 2 && peakTracks === 2 && tracksStopped === 0 && bothStopButtonsVisible,
@@ -289,12 +315,12 @@ async function microphoneOwnership(chrome) {
     await chrome.js('window.fixture.holdPermission = true')
     await click(chrome, 'Bấm đọc lại')
     await chrome.wait('typeof window.fixture.grantPermission === "function"', 'Coach permission is pending')
-    await chrome.wait(`!${hasReadyButton('Ghi câu trả lời')}`, 'VOICE is blocked while Coach waits for permission')
-    await chrome.js(`${button('Ghi câu trả lời')}.click()`)
+    await chrome.wait(`${button('Bắt đầu nói')}?.disabled`, 'VOICE is blocked while Coach waits for permission')
+    await chrome.js(`${button('Bắt đầu nói')}.click()`)
     assert.equal(await chrome.js('window.fixture.micStarts'), 2)
     await chrome.js('window.fixture.grantPermission()')
     await click(chrome, 'Dừng thu')
-    await chrome.wait(`window.fixture.activeTracks === 0 && ${hasReadyButton('Ghi câu trả lời')}`, 'Coach released the microphone')
+    await chrome.wait(`window.fixture.activeTracks === 0 && ${hasReadyButton('Bắt đầu nói')}`, 'Coach released the microphone')
     assert.equal(await chrome.js('window.fixture.peakTracks'), 1)
     await chrome.wait(hasReadyButton('Gửi chấm'), 'manual confirmation')
     assert.equal(await chrome.js('window.fixture.coachPosts'), 0)
@@ -307,6 +333,8 @@ async function microphoneOwnership(chrome) {
     assert.equal(await chrome.js('window.fixture.coachPosts'), 0)
     await click(chrome, 'Gửi chấm')
     await chrome.wait('window.fixture.coachPosts === 1', 'explicit upload')
+    assert.equal(await chrome.js('window.fixture.tracksStopped'), 3)
+    assert.equal(await chrome.js('window.fixture.activeTracks'), 0)
     result.reverseOrderAndPermissionPassed = true
   }
   return result
@@ -380,7 +408,53 @@ async function unknownScope(chrome) {
   return { pass: true }
 }
 
+async function latePermission(chrome) {
+  await chrome.js('fixture.holdPermission = true')
+  await click(chrome, 'Bắt đầu nói')
+  await chrome.wait('typeof fixture.grantPermission === "function"', 'permission prompt')
+  await chrome.js("location.hash = '/practice/2'")
+  await chrome.wait(hasText('Second practice fixture'), 'new conversation')
+  await chrome.js('fixture.grantPermission()')
+  await chrome.wait('fixture.tracksStopped === 1 && fixture.activeTracks === 0', 'late stream released')
+  assert.equal(await chrome.js('Boolean(fixture.uploadKey)'), false)
+  await chrome.wait(hasReadyButton('Bắt đầu nói'), 'new conversation can record')
+  return { pass: true }
+}
+
+async function explanationTimeout(chrome) {
+  await click(chrome, 'Giải thích câu này')
+  await chrome.wait("fixture.abortReason === 'TimeoutError'", 'status GET deadline', 12_000)
+  await chrome.wait(hasText('Chưa tải được trạng thái giải thích.'), 'temporary status error')
+  assert.equal(await chrome.js(hasReadyButton('Bắt đầu nói')), true)
+  await chrome.wait(hasText(explanation), 'automatic recovery after timeout')
+  assert.deepEqual(await chrome.js('[fixture.explanationPosts, fixture.explanationReadsAfterPost]'), [1, 2])
+  return { pass: true }
+}
+
+async function lostTurn(chrome) {
+  await chrome.wait('document.querySelector("#practice-message") !== null', 'text input')
+  await chrome.js(`document.querySelector('#practice-message').focus()`)
+  await chrome.run('Input.insertText', { text: 'Another cup, please.' })
+  await click(chrome, 'Gửi tin nhắn')
+  await chrome.wait(hasText('Fixture lost turn response'), 'lost POST response')
+  assert.equal(await chrome.js("document.querySelector('#practice-message').value"), 'Another cup, please.')
+  await click(chrome, 'Gửi tin nhắn')
+  await chrome.wait("document.querySelector('#practice-message').value === ''", 'replayed send')
+  const keys = await chrome.js('fixture.turnKeys')
+  assert.ok(keys[0])
+  assert.deepEqual(keys, [keys[0], keys[0]])
+  await chrome.js('fixture.oldDocument = true')
+  await chrome.run('Page.reload', { ignoreCache: true })
+  await chrome.wait(`window.fixture && !fixture.oldDocument && ${hasText(mutationReply)}`, 'persisted reply')
+  assert.equal(await chrome.js("document.querySelectorAll('.practice-learner').length"), 2)
+  assert.deepEqual(await chrome.js('fixture.turnKeys'), [])
+  return { pass: true }
+}
+
 const scenarios = {
+  'lost-turn': lostTurn,
+  'late-permission': latePermission,
+  'explanation-timeout': explanationTimeout,
   'lost-upload': lostUpload,
   'deletion-scope': deletionScope,
   'unknown-scope': unknownScope,
@@ -390,7 +464,8 @@ const scenarios = {
   'polling-order': pollingOrder,
   'microphone-ownership': microphoneOwnership,
 }
-const names = values.case ? [values.case] : Object.keys(scenarios).filter(name => !values.baseline || name !== 'coach-retry')
+const baselineCases = ['explanation-503', 'polling-order', 'microphone-ownership']
+const names = values.case ? [values.case] : values.baseline ? baselineCases : Object.keys(scenarios)
 for (const name of names) {
   if (!Object.hasOwn(scenarios, name)) throw Error(`Unknown case: ${name}. Choose ${Object.keys(scenarios).join(', ')}.`)
 }

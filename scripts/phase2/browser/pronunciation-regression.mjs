@@ -43,6 +43,13 @@ function installFixture() {
         return Response.json({ page, hasNext: page === 0, attempts: attempts.slice(page * 15, page * 15 + 15) })
       }
       case '/api/v1/practice-sessions/1': return Response.json(practice)
+      case '/api/v1/practice-sessions/2': {
+        const limited = structuredClone(practice)
+        limited.id = '2'
+        limited.messages[1].pronunciation = { status: 'FAILED', errorCode: 'PRONUNCIATION_PROVIDER_QUOTA', overall: null }
+        return Response.json(limited)
+      }
+      case '/api/v1/practice-sessions/2/messages/3/explanation':
       case '/api/v1/practice-sessions/1/messages/3/explanation': return Response.json({ status: 'NOT_STARTED' })
     }
     const match = url.pathname.match(/^\/api\/v1\/pronunciation\/attempts\/(\d+)$/)
@@ -77,7 +84,10 @@ await withChrome('pronunciation', async chrome => {
   await chrome.wait("document.body.innerText.includes('bạn đã hết lượt chấm phát âm trong ngày')", 'personal quota message')
   await chrome.wait("[...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Bắt đầu nói' && !b.disabled)",
     'VOICE remains available')
-  const evidence = { pass: true, environment: chrome.environment, cases: ['pagination', 'zero', 'no-previous-score', 'voice-quota'] }
+  await chrome.js("location.hash = '/practice/2'")
+  await chrome.wait("document.body.innerText.includes('hệ thống đã hết lượt chấm phát âm trong ngày')", 'provider quota message')
+  assert.equal(await chrome.js("document.body.innerText.includes('bạn đã hết lượt chấm phát âm trong ngày')"), false)
+  const evidence = { pass: true, environment: chrome.environment, cases: ['pagination', 'zero', 'no-previous-score', 'voice-quota', 'provider-quota'] }
   await writeEvidence(chrome.directory, 'summary', evidence)
   console.log(JSON.stringify(evidence))
 })

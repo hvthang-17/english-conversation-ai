@@ -35,7 +35,8 @@ async function serve(api) {
       response.setHeader('Content-Security-Policy', "connect-src 'self'")
       response.setHeader('Cache-Control', 'no-store')
       if (route.startsWith('/api/')) {
-        const status = await api?.(route) ?? 404
+        const status = await api?.(route, request, response) ?? 404
+        if (response.writableEnded) return
         response.writeHead(status, { 'Content-Type': 'application/json' }).end('{}')
         return
       }
@@ -52,7 +53,8 @@ async function serve(api) {
         'Content-Length': bytes.length,
       }).end(bytes)
     } catch {
-      response.writeHead(404).end()
+      if (response.headersSent) response.destroy()
+      else response.writeHead(404).end()
     }
   })
   server.listen(0, '127.0.0.1')

@@ -1,5 +1,7 @@
 # Kiểm thử và xác minh
 
+[Hồi quy Phase 4](acceptance/phase4-regression.md) ghi cách chạy Chrome, kiểm thử backend theo module, đối chiếu từng test bị bỏ qua và kiểm tra 12 luồng G1–G10 trên schema riêng.
+
 Các ca hồi quy COACH, quota, kiểm tra đầu ra, micro và Python offline nằm trong [biên bản hồi quy](acceptance/coach-safety-regression.md). Xem [biên bản Chrome chạy thật](acceptance/g6-live-chrome.md) để tra kết quả gửi lượt đồng thời ở A2/B1 và luồng ghi âm đến điểm Azure.
 
 Scaffold đã có backend test JUnit/MockMvc trong profile bootstrap, frontend có typecheck/ESLint/build. P0 đã có kiểm thử HTTP, MySQL, frontend và fixture AI. Các ca nghiệp vụ theo nhóm nằm trong kế hoạch hiện tại.

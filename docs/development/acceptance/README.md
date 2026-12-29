@@ -1,5 +1,7 @@
 # Nghiệm thu chức năng G1–G10
 
+- [Hồi quy Phase 4 và 12 luồng xuyên suốt](phase4-regression.md)
+
 ## Theo tính năng
 
 - [Nghiệm thu G1 — Tài khoản và hồ sơ học viên](g1-account-acceptance.md)
